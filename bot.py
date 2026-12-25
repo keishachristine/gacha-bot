@@ -36,6 +36,17 @@ from discord.ext import commands
 from dotenv import load_dotenv
 from discord.ext import commands, tasks
 from battle import ELEMENT_STRONG_VS, BattleResult, TurnSnapshot, Unit, UnitSnapshot, run_battle
+from battle import (
+    ELEMENT_ORDER,
+    ELEMENT_STRONG_VS,
+    ELEMENT_WEAK_VS,
+    BattleResult,
+    TurnSnapshot,
+    Unit,
+    UnitSnapshot,
+    normalize_element,
+    run_battle,
+)
 from tower_system import (
     TOWER_COUNT,
     TOWER_CYCLE_DAYS,
@@ -264,33 +275,6 @@ ELEMENT_COLORS = {
     "Quantum": 0x5B5FC7,
     "Imaginary": 0xF4D03F,
 }
-
-
-ELEMENT_ORDER = list(ELEMENT_ICONS.keys())
-ELEMENT_LOOKUP = {el.lower(): el for el in ELEMENT_ORDER}
-ELEMENT_ALIASES = {
-    "phys": "Physical",
-    "phy": "Physical",
-    "elec": "Lightning",
-    "electro": "Lightning",
-    "ltg": "Lightning",
-    "quant": "Quantum",
-    "qua": "Quantum",
-    "img": "Imaginary",
-    "imag": "Imaginary",
-}
-
-ELEMENT_WEAK_VS: dict[str, list[str]] = {
-    el: [other for other, targets in ELEMENT_STRONG_VS.items() if el in targets]
-    for el in ELEMENT_ORDER
-}
-
-
-def normalize_element(element: str | None) -> str | None:
-    if not element:
-        return None
-    key = element.strip().lower()
-    return ELEMENT_LOOKUP.get(key) or ELEMENT_ALIASES.get(key)
 
 
 def el_icon(element: str) -> str:
@@ -813,6 +797,9 @@ def init_db():
                 PRIMARY KEY (user_id, game)
             )
         """)
+        cols = {row[1] for row in conn.execute("PRAGMA table_info(tower_progress)").fetchall()}
+        if "highest_diff" not in cols:
+            conn.execute("ALTER TABLE tower_progress ADD COLUMN highest_diff TEXT DEFAULT 'easy'")
         conn.execute("""
             CREATE TABLE IF NOT EXISTS cleared_towers (
                 user_id INTEGER,
@@ -1132,11 +1119,12 @@ def char_to_unit(
     ult_meta = ABILITIES.get(ult_id, {}) if ult_id else {}
     max_en = int(ult_meta.get("energy_cost", 100))
 
+    el = normalize_element(char.get("element")) or char["element"]
     return Unit(
         uid=uid,
         name=char["name"],
         team=team,
-        element=char["element"],
+        element=el,
         max_hp=st["hp"],
         base_atk=st["atk"],
         base_def=st["def"],
@@ -1144,7 +1132,7 @@ def char_to_unit(
         skill_id=char.get("skill"),
         ult_id=ult_id,
         max_energy=max_en,
-        weaknesses=char.get("weaknesses", []),
+        weaknesses=list(ELEMENT_WEAK_VS.get(el, [])),
     )
 
 # ---------- Interactive Battle Views ----------
@@ -3027,9 +3015,13 @@ def build_character_embed(
         if use_element_color
         else RARITY_COLORS[char["rarity"]]
     )
-    desc_line = f"**{game['name']}**\nElement: {el_icon(char['element'])} **{char['element']}**"
+    el = normalize_element(char.get("element")) or char["element"]
+    desc_line = f"**{game['name']}**\nElement: {el_icon(el)} **{el}**"
     if char.get("path"):
         desc_line += f" | Path: **{char['path']}**"
+    weak_list = ELEMENT_WEAK_VS.get(el, [])
+    if weak_list:
+        desc_line += f"\nWeak vs.: {format_element_list(weak_list)}"
 
     tags = []
     if copies is not None:
@@ -3561,9 +3553,10 @@ def build_tower_detail_embed(
     tnum = tower["tower"]
     enemy_lines = []
     for e in tower["enemies"]:
-        weak_list = ", ".join(f"{el_icon(w)} {w}" for w in (e.get("weaknesses") or [])) or "-"
+        el = normalize_element(e.get("element")) or e["element"]
+        weak_list = ", ".join(f"{el_icon(w)} {w}" for w in ELEMENT_WEAK_VS.get(el, [])) or "-"
         enemy_lines.append(
-            f"{el_icon(e['element'])} **{e['name']}** ({e['element']}) • Weak: {weak_list}\n"
+            f"{el_icon(el)} **{e['name']}** ({el}) • Weak: {weak_list}\n"
             f"└ {ICONS['skill']} {get_ability_name(e.get('skill'))} | {ICONS['ult']} {get_ability_name(e.get('ultimate'))}"
         )
 
@@ -3868,15 +3861,26 @@ async def start_tower_battle(
     if result.winner == "player":
         with sqlite3.connect(DB_PATH) as conn:
             conn.execute("BEGIN IMMEDIATE")
+            diff_rank = {d: i for i, d in enumerate(TOWER_DIFFICULTY_ORDER)}
+            new_rank = diff_rank[diff_key]
+
             row = conn.execute(
-                "SELECT highest_tower FROM tower_progress WHERE user_id=? AND game=?",
+                "SELECT highest_tower, COALESCE(highest_diff, 'easy') FROM tower_progress WHERE user_id=? AND game=?",
                 (user.id, game["id"]),
             ).fetchone()
-            prev = row[0] if row else 0
-            if tower_num > prev:
+            prev_tower, prev_diff = (row[0], row[1]) if row else (0, "easy")
+            prev_rank = diff_rank.get(prev_diff, -1) if row else -1
+
+            if (tower_num, new_rank) > (prev_tower, prev_rank):
                 conn.execute(
-                    "INSERT OR REPLACE INTO tower_progress (user_id, game, highest_tower) VALUES (?, ?, ?)",
-                    (user.id, game["id"], tower_num),
+                    """
+                    INSERT INTO tower_progress (user_id, game, highest_tower, highest_diff)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(user_id, game) DO UPDATE SET
+                        highest_tower = excluded.highest_tower,
+                        highest_diff = excluded.highest_diff
+                    """,
+                    (user.id, game["id"], tower_num, diff_key),
                 )
 
             is_first = mark_tower_cleared(conn, user.id, game["id"], cycle_id, tower_num, diff_key)
@@ -4142,7 +4146,7 @@ async def profile(
         ).fetchone()
         cleared_floors = get_cleared_floors(conn, target.id, game["id"])
         tower_row = conn.execute(
-            "SELECT highest_tower FROM tower_progress WHERE user_id=? AND game=?",
+            "SELECT difficulty, MAX(tower_num) FROM tower_season_clears WHERE user_id=? AND game=? GROUP BY difficulty",
             (target.id, game["id"]),
         ).fetchone()
         cycle_id, _, _ = ensure_tower_rotation(conn, game, TOWERS)
@@ -4817,15 +4821,17 @@ def build_dex_list_embed(game: dict, chars: list[dict], page: int) -> discord.Em
 
 
 def build_dex_detail_embed(char: dict) -> discord.Embed:
-    el = char.get("element", "Physical")
+    el = normalize_element(char.get("element")) or char.get("element", "Physical")
     path = char.get("path", "-")
     skill_name, skill_desc = _dex_ability_info(char.get("skill"))
     ult_name, ult_desc = _dex_ability_info(char.get("ultimate"))
+    weak_txt = format_element_list(ELEMENT_WEAK_VS.get(el, []))
 
     embed = discord.Embed(
         title=char["name"],
         description=(
             f"{el_icon(el)} **{el}** • **{path}**\n"
+            f"Weak vs.: {weak_txt}\n"
             f"{_dex_stats_line(char)}"
         ),
         color=0x5DADE2,
@@ -6286,18 +6292,19 @@ def build_raid_boss_unit(game: dict, char: dict, tier_key: str, cur_hp: int | No
     atk = max(1, round(int(char["atk"]) * t["atk_mult"]))
     defense = max(1, round(int(char["def"]) * t["def_mult"]))
     spd = max(1, round(int(char["spd"]) * t.get("spd_mult", 1.0)))
+    el = normalize_element(char.get("element")) or char["element"]
     unit = Unit(
         uid="raid_boss",
         name=f"[RAID] {char['name']}",
         team="enemy",
-        element=char["element"],
+        element=el,
         max_hp=max_hp,
         base_atk=atk,
         base_def=defense,
         base_spd=spd,
         skill_id=char.get("skill"),
         ult_id=char.get("ultimate"),
-        weaknesses=char.get("weaknesses", []),
+        weaknesses=list(ELEMENT_WEAK_VS.get(el, [])),
     )
     hp_now = max_hp if cur_hp is None else max(0, min(max_hp, cur_hp))
     unit.hp = hp_now
@@ -6823,16 +6830,12 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
     t = RAID_TIERS.get(tier_key, RAID_TIERS["easy"])
 
     boss_name = char["name"] if char else char_id
-    element = char["element"] if char else "Physical"
+    element = (normalize_element(char["element"]) or char["element"]) if char else "Physical"
     bar = make_bar(cur_hp, max_hp, 14)
     pct = (cur_hp / max_hp * 100) if max_hp > 0 else 0.0
     dmg_cap = max(1, round(max_hp * t["dmg_cap_pct"]))
 
-    weaknesses = (
-        list(dict.fromkeys(w for w in (char.get("weaknesses") or []) if w))
-        if char
-        else []
-    )
+    weaknesses = ELEMENT_WEAK_VS.get(element, [])
     weak_line = (
         f"\nWeakness: {' • '.join(f'{el_icon(w)} **{w}**' for w in weaknesses)}"
         if weaknesses

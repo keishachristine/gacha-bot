@@ -26,6 +26,32 @@ ELEMENT_STRONG_VS: dict[str, list[str]] = {
     "Imaginary": ["Quantum"],
 }
 
+ELEMENT_ORDER: tuple[str, ...] = tuple(ELEMENT_STRONG_VS.keys())
+ELEMENT_LOOKUP = {el.lower(): el for el in ELEMENT_ORDER}
+ELEMENT_ALIASES = {
+    "phys": "Physical",
+    "phy": "Physical",
+    "elec": "Lightning",
+    "electro": "Lightning",
+    "ltg": "Lightning",
+    "quant": "Quantum",
+    "qua": "Quantum",
+    "img": "Imaginary",
+    "imag": "Imaginary",
+}
+
+ELEMENT_WEAK_VS: dict[str, list[str]] = {
+    el: [other for other, targets in ELEMENT_STRONG_VS.items() if el in targets]
+    for el in ELEMENT_ORDER
+}
+
+
+def normalize_element(element: str | None) -> str | None:
+    if not element:
+        return None
+    key = element.strip().lower()
+    return ELEMENT_LOOKUP.get(key) or ELEMENT_ALIASES.get(key)
+
 def _add_mod(
     mod_list: list[dict],
     pct: float,
@@ -132,6 +158,11 @@ class Unit:
     total_dodges: int = 0
 
     def __post_init__(self) -> None:
+        norm_el = normalize_element(self.element)
+        if norm_el:
+            self.element = norm_el
+        if self.element in ELEMENT_WEAK_VS:
+            self.weaknesses = list(ELEMENT_WEAK_VS[self.element])
         if self.hp <= 0:
             self.hp = self.max_hp
 
@@ -572,7 +603,8 @@ def _apply_damage(
         if (
             attacker is not None
             and attacker.team != target.team
-            and target.element in ELEMENT_STRONG_VS.get(attacker.element, [])
+            and (normalize_element(target.element) or target.element)
+            in ELEMENT_STRONG_VS.get(normalize_element(attacker.element) or attacker.element, [])
         ):
             dmg *= 1.25  # sesuaikan multiplier sesuai balancing kamu
             weak_hit = True
@@ -1273,7 +1305,7 @@ def _cast_ultimate(state: BattleState, caster: Unit) -> None:
             highlight=True,
         )
         primary = _pick_lowest_hp_pct(enemies, respect_taunt=True)
-        _apply_damage(state, primary, caster.atk * 1.40, attacker=caster)
+        _apply_damage(state, primary, caster.atk * 1.40, attacker=caster, label="Combustion Blast")
         if primary.alive:
             _apply_damage(
                 state,
