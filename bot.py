@@ -508,12 +508,6 @@ def floor_first_clear_reward(floor_num: int) -> tuple[int, int]:
 def floor_replay_reward(floor_num: int) -> tuple[int, int]:
     return 40 + floor_num * 20, 1
 
-def tower_first_clear_reward(tower_num: int) -> tuple[int, int]:
-    return 480 + tower_num * 240, tower_num * 3
-
-def tower_replay_reward(tower_num: int) -> tuple[int, int]:
-    return 80 + tower_num * 40, 2
-
 
 def compute_stats(
     char: dict,
