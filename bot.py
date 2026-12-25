@@ -3818,12 +3818,12 @@ async def start_tower_battle(
 ) -> None:
     game = resolve_game(game_id)
     if not game or not game.get("characters"):
-        await channel.send(f"Game `{game_id}` belum punya karakter.")
+        await channel.send(f"Game `{game_id}` not found.")
         return
 
     diff_key = normalize_difficulty(difficulty)
     if not diff_key:
-        await channel.send("Difficulty harus salah satu dari: `easy`, `medium`, `hard`, `impossible`.")
+        await channel.send("Difficulty must be one of: `easy`, `medium`, `hard`, `impossible`.")
         return
 
     char_map = {c["id"]: c for c in game.get("characters", [])}
@@ -3842,7 +3842,7 @@ async def start_tower_battle(
 
     tower = next((t for t in rot_towers if t["tower"] == tower_num), None)
     if not tower:
-        await channel.send(f"Tower `{tower_num}` tidak ada. Pilih `1-{TOWER_COUNT}` lewat `{PREFIX}towers`.")
+        await channel.send(f"Tower `{tower_num}` not found. Choose `1-{TOWER_COUNT}` via `{PREFIX}towers`.")
         return
 
     selected_chars = [char_map[cid] for _, cid in rows if cid in char_map][:4]
