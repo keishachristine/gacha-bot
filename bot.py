@@ -36,6 +36,24 @@ from discord.ext import commands
 from dotenv import load_dotenv
 from discord.ext import commands, tasks
 from battle import ELEMENT_STRONG_VS, BattleResult, TurnSnapshot, Unit, UnitSnapshot, run_battle
+from tower_system import (
+    TOWER_COUNT,
+    TOWER_CYCLE_DAYS,
+    TOWER_DIFFICULTIES,
+    TOWER_DIFFICULTY_ORDER,
+    TOWER_TOTAL_CLEARS,
+    build_tower_enemy_unit,
+    bump_tower_cycle_offset,
+    ensure_tower_rotation,
+    get_season_clears,
+    init_tower_tables,
+    mark_tower_cleared,
+    next_difficulty,
+    normalize_difficulty,
+    scale_tower_enemy_stats,
+    tower_first_clear_reward,
+    tower_replay_reward,
+)
 from quests import (
     init_quest_tables,
     track_quest,
@@ -832,6 +850,7 @@ def init_db():
             )
         """)
         init_quest_tables(conn)
+        init_tower_tables(conn)
         conn.execute("""
             CREATE TABLE IF NOT EXISTS started_users (
                 user_id INTEGER NOT NULL,
@@ -1781,8 +1800,20 @@ async def start_test_battle(
             Unit("p3", "Test Bruiser", "player", "Quantum", 1380, 510, 520, 98, "mirror_grudge", "hollow_eclipse"),
             Unit("p4", "Test Wildcard", "player", "Fire", 1220, 500, 490, 103, "tactical_gambit", "ashen_pact"),
         ]
-        stage = TOWERS[-1] if TOWERS else FLOORS[-1]
-        enemies = [char_to_unit(e, f"e{i}", "enemy") for i, e in enumerate(stage["enemies"], 1)]
+        game = resolve_game(DEFAULT_GAME)
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            _, _, rot_towers = ensure_tower_rotation(conn, game, TOWERS)
+            conn.commit()
+        if rot_towers:
+            t12 = rot_towers[-1]
+            enemies = [
+                build_tower_enemy_unit(Unit, e, f"e{i}", t12["tower"], "medium", ABILITIES)
+                for i, e in enumerate(t12["enemies"], 1)
+            ]
+        else:
+            stage = FLOORS[-1]
+            enemies = [char_to_unit(e, f"e{i}", "enemy") for i, e in enumerate(stage["enemies"], 1)]
 
     result = run_battle(players, enemies, mode=mode)
     post_view = TestBattleEndView(owner_id=user.id, mode=mode)
@@ -3481,52 +3512,297 @@ class RosterView(OwnerView):
         self.page = 1
         await self._render(interaction)
 
+def build_tower_list_embed(
+    cycle_id: int,
+    next_reset_ts: int,
+    towers: list[dict],
+    clears: set[tuple[int, str]],
+    used_replays: int,
+    page: int = 1,
+) -> discord.Embed:
+    per_page = 6
+    total_pages = max(1, (len(towers) + per_page - 1) // per_page)
+    page = max(1, min(page, total_pages))
+    chunk = towers[(page - 1) * per_page : page * per_page]
+
+    lines = []
+    for t in chunk:
+        tnum = t["tower"]
+        marks = " ".join(
+            f"{TOWER_DIFFICULTIES[d]['short']}:{ICONS['cleared'] if (tnum, d) in clears else ICONS['pending']}"
+            for d in TOWER_DIFFICULTY_ORDER
+        )
+        enemy_preview = ", ".join(f"{el_icon(e['element'])} {e['name']}" for e in t["enemies"])
+        lines.append(
+            f"**Tower {tnum}** — {t['name']} ({ICONS['enemy']} {len(t['enemies'])})\n"
+            f"└ {marks}\n"
+            f"└ Musuh: {enemy_preview}"
+        )
+
+    embed = discord.Embed(
+        title=f"{ICONS['tower']} Battle Towers — Season #{cycle_id + 1}",
+        description=(
+            f"Progress: **`{len(clears)}/{TOWER_TOTAL_CLEARS}`** • "
+            f"Reset: <t:{next_reset_ts}:R> *(tiap {TOWER_CYCLE_DAYS} hari)*\n\n"
+            + "\n\n".join(lines)
+        ),
+        color=0x9B59B6,
+    )
+    embed.set_footer(
+        text=(
+            f"Page {page}/{total_pages} • Paid tower replays today: {used_replays}/{MAX_PAID_REPLAYS} • "
+            f"Pilih tower di dropdown atau ketik {PREFIX}tower <1-12> [easy|medium|hard|impossible]"
+        )
+    )
+    return embed
+
+
+def build_tower_detail_embed(
+    cycle_id: int,
+    next_reset_ts: int,
+    tower: dict,
+    clears: set[tuple[int, str]],
+    used_replays: int,
+) -> discord.Embed:
+    tnum = tower["tower"]
+    enemy_lines = []
+    for e in tower["enemies"]:
+        weak_list = ", ".join(f"{el_icon(w)} {w}" for w in (e.get("weaknesses") or [])) or "-"
+        enemy_lines.append(
+            f"{el_icon(e['element'])} **{e['name']}** ({e['element']}) • Weak: {weak_list}\n"
+            f"└ {ICONS['skill']} {get_ability_name(e.get('skill'))} | {ICONS['ult']} {get_ability_name(e.get('ultimate'))}"
+        )
+
+    diff_lines = []
+    for d in TOWER_DIFFICULTY_ORDER:
+        cfg = TOWER_DIFFICULTIES[d]
+        done = (tnum, d) in clears
+        mark = ICONS["cleared"] if done else ICONS["pending"]
+        if done:
+            rj, rs = tower_replay_reward(tnum, d)
+            rew = f"{ICONS['replay']} Replay: {ICONS['jade']} `{rj}` • {ICONS['shard']} `{rs}`"
+        else:
+            fj, fs = tower_first_clear_reward(tnum, d)
+            rew = f"{ICONS['trophy']} First Clear: {ICONS['jade']} `{fj}` • {ICONS['shard']} `{fs}`"
+        sample = scale_tower_enemy_stats(tower["enemies"][0], tnum, d) if tower["enemies"] else {"hp": 0, "atk": 0}
+        diff_lines.append(
+            f"{mark} {cfg['emoji']} **{cfg['label']}** — {rew} *(~{sample['hp']} HP / {sample['atk']} ATK)*"
+        )
+
+    embed = discord.Embed(
+        title=f"{ICONS['tower']} Tower {tnum}: {tower['name']} — Season #{cycle_id + 1}",
+        description=(
+            f"Mode: {ICONS['team']} `TEAM (4 vs {len(tower['enemies'])})` • "
+            f"Reset: <t:{next_reset_ts}:R>"
+        ),
+        color=0x9B59B6,
+    )
+    embed.add_field(
+        name=f"{ICONS['enemy']} Musuh Rotasi Ini ({len(tower['enemies'])})",
+        value="\n".join(enemy_lines)[:1024] or "Kosong",
+        inline=False,
+    )
+    embed.add_field(
+        name=f"{ICONS['target']} Pilih Difficulty",
+        value="\n".join(diff_lines)[:1024],
+        inline=False,
+    )
+    embed.set_footer(
+        text=(
+            f"Paid tower replays today: {used_replays}/{MAX_PAID_REPLAYS} • "
+            f"Klik tombol di bawah atau {PREFIX}tower {tnum} <easy|medium|hard|impossible>"
+        )
+    )
+    return embed
+
+
+class TowersView(OwnerView):
+    def __init__(self, owner_id: int, game_id: str, page: int = 1, selected_tower: int | None = None):
+        super().__init__(owner_id, timeout=VIEW_TIMEOUT)
+        self.game_id = game_id
+        self.page = max(1, page)
+        self.total_pages = 2
+        self.selected_tower = selected_tower
+        self.busy = False
+        self._load_and_build()
+
+    def _load_state(self):
+        game = resolve_game(self.game_id)
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            cycle_id, next_reset_ts, towers = ensure_tower_rotation(conn, game, TOWERS)
+            clears = get_season_clears(conn, self.owner_id, game["id"], cycle_id)
+            used_replays = get_replay_usage(conn, self.owner_id, game["id"], "tower")
+            conn.commit()
+        return cycle_id, next_reset_ts, towers, clears, used_replays
+
+    def _load_and_build(self) -> None:
+        cycle_id, next_reset_ts, towers, clears, used_replays = self._load_state()
+        self.clear_items()
+
+        if self.selected_tower is None:
+            per_page = 6
+            self.total_pages = max(1, (len(towers) + per_page - 1) // per_page)
+            self.page = max(1, min(self.page, self.total_pages))
+            chunk = towers[(self.page - 1) * per_page : self.page * per_page]
+
+            if chunk:
+                options = []
+                for t in chunk:
+                    tnum = t["tower"]
+                    done_cnt = sum(1 for d in TOWER_DIFFICULTY_ORDER if (tnum, d) in clears)
+                    options.append(
+                        discord.SelectOption(
+                            label=f"Tower {tnum} — {t['name']}"[:100],
+                            value=str(tnum),
+                            description=f"{done_cnt}/4 cleared • {len(t['enemies'])} enemies"[:100],
+                            emoji=btn_emoji("cleared") if done_cnt == 4 else btn_emoji("tower"),
+                        )
+                    )
+                sel = discord.ui.Select(
+                    placeholder="Pilih Tower untuk melihat musuh & difficulty...",
+                    options=options,
+                    min_values=1,
+                    max_values=1,
+                    row=0,
+                )
+                sel.callback = self._on_select_tower
+                self.add_item(sel)
+
+            prev_btn = discord.ui.Button(label="◀", style=discord.ButtonStyle.secondary, disabled=(self.page <= 1), row=1)
+            prev_btn.callback = self._on_prev
+            self.add_item(prev_btn)
+
+            page_btn = discord.ui.Button(label=f"{self.page}/{self.total_pages}", style=discord.ButtonStyle.secondary, disabled=True, row=1)
+            self.add_item(page_btn)
+
+            next_btn = discord.ui.Button(label="▶", style=discord.ButtonStyle.secondary, disabled=(self.page >= self.total_pages), row=1)
+            next_btn.callback = self._on_next
+            self.add_item(next_btn)
+
+            self.last_embed = build_tower_list_embed(cycle_id, next_reset_ts, towers, clears, used_replays, self.page)
+        else:
+            tower = next((t for t in towers if t["tower"] == self.selected_tower), None)
+            if tower is None:
+                self.selected_tower = None
+                self._load_and_build()
+                return
+
+            style_map = {
+                "easy": discord.ButtonStyle.success,
+                "medium": discord.ButtonStyle.primary,
+                "hard": discord.ButtonStyle.secondary,
+                "impossible": discord.ButtonStyle.danger,
+            }
+            for d in TOWER_DIFFICULTY_ORDER:
+                cfg = TOWER_DIFFICULTIES[d]
+                done = (tower["tower"], d) in clears
+                lbl = f"{cfg['label']} ✓" if done else cfg["label"]
+                btn = discord.ui.Button(label=lbl, style=style_map[d], emoji=cfg["emoji"], row=0)
+                btn.callback = self._make_diff_cb(d)
+                self.add_item(btn)
+
+            back_btn = discord.ui.Button(label="Back to Towers", style=discord.ButtonStyle.secondary, emoji=btn_emoji("tower"), row=1)
+            back_btn.callback = self._on_back
+            self.add_item(back_btn)
+
+            self.last_embed = build_tower_detail_embed(cycle_id, next_reset_ts, tower, clears, used_replays)
+
+    def _make_diff_cb(self, diff_key: str):
+        async def _cb(interaction: discord.Interaction):
+            if self.busy:
+                await interaction.response.defer()
+                return
+            self.busy = True
+            for item in self.children:
+                item.disabled = True
+            self.stop()
+            await interaction.response.edit_message(view=self)
+            await start_tower_battle(
+                interaction.channel, interaction.user, self.selected_tower, diff_key, self.game_id
+            )
+        return _cb
+
+    async def _on_select_tower(self, interaction: discord.Interaction):
+        self.selected_tower = int(interaction.data["values"][0])
+        self._load_and_build()
+        await interaction.response.edit_message(embed=self.last_embed, view=self)
+
+    async def _on_prev(self, interaction: discord.Interaction):
+        self.page = max(1, self.page - 1)
+        self._load_and_build()
+        await interaction.response.edit_message(embed=self.last_embed, view=self)
+
+    async def _on_next(self, interaction: discord.Interaction):
+        self.page = min(self.total_pages, self.page + 1)
+        self._load_and_build()
+        await interaction.response.edit_message(embed=self.last_embed, view=self)
+
+    async def _on_back(self, interaction: discord.Interaction):
+        self.selected_tower = None
+        self._load_and_build()
+        await interaction.response.edit_message(embed=self.last_embed, view=self)
+
+    async def on_timeout(self) -> None:
+        for item in self.children:
+            item.disabled = True
+        await safe_edit_view(self.message, self)
+
+
 class TowerEndView(OwnerView):
-    def __init__(self, owner_id: int, game_id: str, tower_num: int, won: bool):
+    def __init__(self, owner_id: int, game_id: str, tower_num: int, diff_key: str, won: bool):
         super().__init__(owner_id, timeout=VIEW_TIMEOUT)
         self.game_id = game_id
         self.tower_num = tower_num
+        self.diff_key = diff_key
         self.busy = False
+        d_label = TOWER_DIFFICULTIES[diff_key]["label"]
 
         retry_btn = discord.ui.Button(
-            label=f"Retry Tower {tower_num}",
+            label=f"Retry T{tower_num} ({d_label})",
             style=discord.ButtonStyle.secondary if won else discord.ButtonStyle.primary,
             emoji=btn_emoji("replay"),
         )
-        retry_btn.callback = self._on_retry
+        retry_btn.callback = self._make_start_cb(tower_num, diff_key)
         self.add_item(retry_btn)
 
-        sorted_towers = sorted(TOWERS, key=lambda t: t["tower"])
-        cur_idx = next((i for i, t in enumerate(sorted_towers) if t["tower"] == tower_num), None)
-        next_tower = (
-            sorted_towers[cur_idx + 1]
-            if (cur_idx is not None and cur_idx + 1 < len(sorted_towers))
-            else None
-        )
-        if next_tower is not None:
-            next_num = next_tower["tower"]
-            next_btn = discord.ui.Button(
-                label=f"Next Tower ({next_num})",
+        nxt_diff = next_difficulty(diff_key)
+        if nxt_diff:
+            nd_label = TOWER_DIFFICULTIES[nxt_diff]["label"]
+            nd_btn = discord.ui.Button(
+                label=f"Next Diff: {nd_label}",
                 style=discord.ButtonStyle.success if won else discord.ButtonStyle.secondary,
                 emoji=btn_emoji("next"),
             )
+            nd_btn.callback = self._make_start_cb(tower_num, nxt_diff)
+            self.add_item(nd_btn)
 
-            async def _on_next(interaction: discord.Interaction):
-                if self.busy:
-                    await interaction.response.defer()
-                    return
-                self.busy = True
-                disable_all_buttons(self)
-                self.stop()
-                await interaction.response.edit_message(view=self)
-                await start_tower_battle(
-                    interaction.channel, interaction.user, next_num, self.game_id
-                )
+        if tower_num < TOWER_COUNT:
+            nt_btn = discord.ui.Button(
+                label=f"Tower {tower_num + 1} ({d_label})",
+                style=discord.ButtonStyle.primary if (won and not nxt_diff) else discord.ButtonStyle.secondary,
+                emoji=btn_emoji("tower"),
+            )
+            nt_btn.callback = self._make_start_cb(tower_num + 1, diff_key)
+            self.add_item(nt_btn)
 
-            next_btn.callback = _on_next
-            self.add_item(next_btn)
+        list_btn = discord.ui.Button(label="Towers", style=discord.ButtonStyle.secondary, emoji=btn_emoji("map"))
+        list_btn.callback = self._on_list
+        self.add_item(list_btn)
 
-    async def _on_retry(self, interaction: discord.Interaction):
+    def _make_start_cb(self, tnum: int, dkey: str):
+        async def _cb(interaction: discord.Interaction):
+            if self.busy:
+                await interaction.response.defer()
+                return
+            self.busy = True
+            disable_all_buttons(self)
+            self.stop()
+            await interaction.response.edit_message(view=self)
+            await start_tower_battle(interaction.channel, interaction.user, tnum, dkey, self.game_id)
+        return _cb
+
+    async def _on_list(self, interaction: discord.Interaction):
         if self.busy:
             await interaction.response.defer()
             return
@@ -3534,29 +3810,32 @@ class TowerEndView(OwnerView):
         disable_all_buttons(self)
         self.stop()
         await interaction.response.edit_message(view=self)
-        await start_tower_battle(
-            interaction.channel, interaction.user, self.tower_num, self.game_id
-        )
+        page = ((self.tower_num - 1) // 6) + 1
+        view = TowersView(self.owner_id, self.game_id, page=page)
+        view.message = await interaction.followup.send(embed=view.last_embed, view=view, wait=True)
 
 
 async def start_tower_battle(
     channel: discord.abc.Messageable,
     user: discord.abc.User,
     tower_num: int,
+    difficulty: str = "easy",
     game_id: str = DEFAULT_GAME,
 ) -> None:
     game = resolve_game(game_id)
-    if not game:
-        await channel.send(f"Unknown game `{game_id}`.")
+    if not game or not game.get("characters"):
+        await channel.send(f"Game `{game_id}` belum punya karakter.")
         return
 
-    tower = next((t for t in TOWERS if t["tower"] == tower_num), None)
-    if not tower:
-        await channel.send(f"Tower `{tower_num}` doesn't exist. Check `{PREFIX}towers`.")
+    diff_key = normalize_difficulty(difficulty)
+    if not diff_key:
+        await channel.send("Difficulty harus salah satu dari: `easy`, `medium`, `hard`, `impossible`.")
         return
 
     char_map = {c["id"]: c for c in game.get("characters", [])}
     with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        cycle_id, _, rot_towers = ensure_tower_rotation(conn, game, TOWERS)
         rows = get_team_rows(conn, user.id, game["id"])
         inv_map = {
             cid: (copies, max(1, min(MAX_LEVEL, lvl)), asc)
@@ -3565,6 +3844,12 @@ async def start_tower_battle(
                 (user.id, game["id"]),
             ).fetchall()
         }
+        conn.commit()
+
+    tower = next((t for t in rot_towers if t["tower"] == tower_num), None)
+    if not tower:
+        await channel.send(f"Tower `{tower_num}` tidak ada. Pilih `1-{TOWER_COUNT}` lewat `{PREFIX}towers`.")
+        return
 
     selected_chars = [char_map[cid] for _, cid in rows if cid in char_map][:4]
     if not selected_chars:
@@ -3573,18 +3858,22 @@ async def start_tower_battle(
         )
         return
 
-    players = []
-    for i, c in enumerate(selected_chars, 1):
-        copies, lvl, asc = inv_map.get(c["id"], (1, 1, 0))
-        players.append(char_to_unit(c, f"p{i}", "player", copies=copies, level=lvl, ascension=asc))
-    enemies = [char_to_unit(e, f"e{i}", "enemy") for i, e in enumerate(tower["enemies"], 1)]
+    players = [
+        char_to_unit(c, f"p{i}", "player", *inv_map.get(c["id"], (1, 1, 0)))
+        for i, c in enumerate(selected_chars, 1)
+    ]
+    enemies = [
+        build_tower_enemy_unit(Unit, e, f"e{i}", tower_num, diff_key, ABILITIES)
+        for i, e in enumerate(tower["enemies"], 1)
+    ]
 
     result = run_battle(players, enemies, mode="team")
     reward_text = None
+    d_label = TOWER_DIFFICULTIES[diff_key]["label"]
 
     if result.winner == "player":
-        today = utc_today_str()
         with sqlite3.connect(DB_PATH) as conn:
+            conn.execute("BEGIN IMMEDIATE")
             row = conn.execute(
                 "SELECT highest_tower FROM tower_progress WHERE user_id=? AND game=?",
                 (user.id, game["id"]),
@@ -3596,21 +3885,13 @@ async def start_tower_battle(
                     (user.id, game["id"], tower_num),
                 )
 
-            cleared_before = conn.execute(
-                "SELECT 1 FROM cleared_towers WHERE user_id=? AND game=? AND tower_num=?",
-                (user.id, game["id"], tower_num),
-            ).fetchone()
-
-            if not cleared_before:
-                conn.execute(
-                    "INSERT INTO cleared_towers (user_id, game, tower_num) VALUES (?, ?, ?)",
-                    (user.id, game["id"], tower_num),
-                )
-                r_jades, r_shards = tower_first_clear_reward(tower_num)
+            is_first = mark_tower_cleared(conn, user.id, game["id"], cycle_id, tower_num, diff_key)
+            if is_first:
+                r_jades, r_shards = tower_first_clear_reward(tower_num, diff_key)
                 new_bal = add_jades(conn, user.id, game["id"], r_jades)
                 add_item(conn, user.id, game["id"], SHARD_ITEM, r_shards)
                 reward_text = (
-                    f"{ICONS['trophy']} **Tower First Clear!** {ICONS['jade']} +`{r_jades}` Jades • "
+                    f"{ICONS['trophy']} **Season First Clear ({d_label})!** {ICONS['jade']} +`{r_jades}` Jades • "
                     f"{ICONS['shard']} +`{r_shards}` {SHARD_ITEM}\n"
                     f"{ICONS['wallet']} Wallet: `{new_bal:,}` {ICONS['jade']} Jades"
                 )
@@ -3618,7 +3899,7 @@ async def start_tower_battle(
                 used = get_replay_usage(conn, user.id, game["id"], "tower")
                 if used < MAX_PAID_REPLAYS:
                     used = increment_replay_usage(conn, user.id, game["id"], "tower")
-                    r_jades, r_shards = tower_replay_reward(tower_num)
+                    r_jades, r_shards = tower_replay_reward(tower_num, diff_key)
                     new_bal = add_jades(conn, user.id, game["id"], r_jades)
                     add_item(conn, user.id, game["id"], SHARD_ITEM, r_shards)
                     reward_text = (
@@ -3639,12 +3920,13 @@ async def start_tower_battle(
         owner_id=user.id,
         game_id=game["id"],
         tower_num=tower_num,
+        diff_key=diff_key,
         won=(result.winner == "player"),
     )
     await play_battle_live(
         channel,
         user.id,
-        f"Tower {tower_num}: {tower['name']}",
+        f"Tower {tower_num} [{d_label}]: {tower['name']}",
         result,
         reward_text=reward_text,
         post_view=post_view,
@@ -3869,7 +4151,8 @@ async def profile(
             "SELECT highest_tower FROM tower_progress WHERE user_id=? AND game=?",
             (target.id, game["id"]),
         ).fetchone()
-        cleared_towers = get_cleared_towers(conn, target.id, game["id"])
+        cycle_id, _, _ = ensure_tower_rotation(conn, game, TOWERS)
+        season_clears = get_season_clears(conn, target.id, game["id"], cycle_id)
         fav_row = conn.execute(
             "SELECT char_id FROM user_favorites WHERE user_id=? AND game=?",
             (target.id, game["id"]),
@@ -3927,7 +4210,7 @@ async def profile(
         badges.append(f"{ICONS['jade']} E6 Collector")
     if FLOORS and len(cleared_floors) >= len(FLOORS):
         badges.append(f"{ICONS['map']} Floor Master")
-    if TOWERS and len(cleared_towers) >= len(TOWERS):
+    if len(season_clears) >= TOWER_TOTAL_CLEARS:
         badges.append(f"{ICONS['tower']} Tower Conqueror")
 
     desc = None
@@ -3957,7 +4240,7 @@ async def profile(
         name=f"{ICONS['tower']} Progression",
         value=(
             f"{ICONS['floor']} Floors: **`{len(cleared_floors)}/{len(FLOORS)}`** *(Best: {highest_floor})*\n"
-            f"{ICONS['tower']} Towers: **`{len(cleared_towers)}/{len(TOWERS)}`** *(Best: {highest_tower})*\n"
+            f"{ICONS['tower']} Towers: **`{len(season_clears)}/{TOWER_TOTAL_CLEARS}`** *(Best: T{highest_tower})*\n"
             f"{ICONS['box']} Roster: **`{owned_count}/{total_chars}`** *({total_copies} copies)*"
         ),
         inline=True,
@@ -5910,6 +6193,24 @@ async def admin_resetquest(ctx: commands.Context, member: discord.Member, period
     scope = target_period or "daily & weekly"
     await ctx.send(f"Reset quest ({scope}) untuk {member.mention} selesai ({deleted} baris dihapus).")
 
+@admin_group.command(name="resettower", aliases=["rerolltower"])
+@is_bot_admin()
+async def admin_resettower(ctx, game_id: str = DEFAULT_GAME):
+    game = resolve_game(game_id)
+    if not game:
+        await ctx.send(f"Unknown game `{game_id}`.")
+        return
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        bump_tower_cycle_offset(conn, game["id"])
+        cycle_id, next_reset_ts, towers = ensure_tower_rotation(conn, game, TOWERS)
+        conn.commit()
+    sample = ", ".join(e["name"] for e in towers[0]["enemies"]) if towers else "-"
+    await ctx.send(
+        f"{ICONS['cleared']} Tower di-reset ke **Season #{cycle_id + 1}** dengan karakter baru!\n"
+        f"Contoh Tower 1: {sample} • Reset jadwal berikutnya: <t:{next_reset_ts}:R>"
+    )
+
 @admin_group.command(name="wipe", aliases=["reset"])
 @is_bot_admin()
 async def admin_wipe(ctx, member: discord.Member):
@@ -5930,6 +6231,7 @@ async def admin_wipe(ctx, member: discord.Member):
             "active_banners",
             "user_favorites",
             "user_quests",
+            "tower_season_clears",
         ):
             conn.execute(f"DELETE FROM {table} WHERE user_id=? AND game=?", (member.id, game["id"]))
         for table in ("raid_spawn_cd", "raid_entries", "raid_attack_cd"):
@@ -5938,58 +6240,40 @@ async def admin_wipe(ctx, member: discord.Member):
 
     await ctx.send(f"{ICONS['cleared']} Wiped all **{game['name']}** data for {member.mention}.")
 
-@bot.command(name="towers")
-async def list_towers(ctx, game_id: str = DEFAULT_GAME):
+@bot.command(name="towers", aliases=["towerlist"])
+async def list_towers(ctx, page: int = 1, game_id: str = DEFAULT_GAME):
+    game = resolve_game(game_id)
+    if not game or not game.get("characters"):
+        await ctx.send(f"Game `{game_id}` tidak ditemukan atau belum punya karakter.")
+        return
+    view = TowersView(ctx.author.id, game["id"], page=page)
+    view.message = await ctx.send(embed=view.last_embed, view=view)
+
+@bot.command(name="tower")
+async def run_tower(ctx, tower_num: int, difficulty: str | None = None, game_id: str = DEFAULT_GAME):
+    if tower_num < 1 or tower_num > TOWER_COUNT:
+        await ctx.send(f"Tower harus di antara `1` dan `{TOWER_COUNT}`.")
+        return
     game = resolve_game(game_id)
     if not game:
         await ctx.send(f"Unknown game `{game_id}`.")
         return
-    if not TOWERS:
-        await ctx.send("No towers defined in `towers.json`.")
+
+    # Kalau difficulty tidak diketik, langsung buka menu 4 tombol difficulty
+    if difficulty is None:
+        view = TowersView(ctx.author.id, game["id"], selected_tower=tower_num)
+        view.message = await ctx.send(embed=view.last_embed, view=view)
         return
 
-    with sqlite3.connect(DB_PATH) as conn:
-        row = conn.execute(
-            "SELECT highest_tower FROM tower_progress WHERE user_id=? AND game=?",
-            (ctx.author.id, game["id"]),
-        ).fetchone()
-        cleared = get_cleared_towers(conn, ctx.author.id, game["id"])
-        used_replays = get_replay_usage(conn, ctx.author.id, game["id"], "tower")
-        conn.commit()
-
-    highest = row[0] if row else 0
-
-    lines = []
-    for t in TOWERS:
-        tnum = t["tower"]
-        mark = ICONS["cleared"] if tnum in cleared else ICONS["pending"]
-        if tnum in cleared:
-            rj, rs = tower_replay_reward(tnum)
-            rew = f"{ICONS['replay']} Replay: {ICONS['jade']} `{rj}` • {ICONS['shard']} `{rs}`"
-        else:
-            fj, fs = tower_first_clear_reward(tnum)
-            rew = f"{ICONS['trophy']} First Clear: {ICONS['jade']} `{fj}` • {ICONS['shard']} `{fs}`"
-        lines.append(
-            f"{mark} **Tower {tnum}** ({ICONS['team']} `TEAM`) — {t['name']} "
-            f"({ICONS['enemy']} {len(t['enemies'])})\n└ {rew}"
+    diff_key = normalize_difficulty(difficulty)
+    if not diff_key:
+        await ctx.send(
+            f"Difficulty `{difficulty}` tidak valid. Pakai: `easy`, `medium`, `hard`, atau `impossible` "
+            f"(bisa disingkat `e`, `m`, `h`, `imp`)."
         )
+        return
 
-    embed = discord.Embed(
-        title=f"{ICONS['tower']} Battle Towers (Team Mode)",
-        description="\n".join(lines),
-        color=0x9B59B6,
-    )
-    embed.set_footer(
-        text=(
-            f"Highest: Tower {highest} • Paid tower replays today: {used_replays}/{MAX_PAID_REPLAYS} • "
-            f"Run: {PREFIX}tower <num>"
-        )
-    )
-    await ctx.send(embed=embed)
-
-@bot.command(name="tower")
-async def run_tower(ctx, tower_num: int, game_id: str = DEFAULT_GAME):
-    await start_tower_battle(ctx.channel, ctx.author, tower_num, game_id)
+    await start_tower_battle(ctx.channel, ctx.author, tower_num, diff_key, game["id"])
 
 
 # ---------- Raid Boss System ----------
@@ -8231,7 +8515,7 @@ HELP_CATEGORIES = {
             ("floors", "", "List solo Floor stages"),
             ("floor", "<number>", "Start a solo Floor battle"),
             ("towers", "", "List team Tower stages"),
-            ("tower", "<number>", "Start a team Tower battle"),
+            ("tower <1-12> [easy|medium|hard|impossible]", "<number>", "Start a team Tower battle"),
             ("map", "", "View stage map / progression"),
             ("raid", "<subcommand>", "Server co-op Raid Boss mode"),
             ("testbattle", "[solo|team]", "Dummy battle simulation for testing skills"),
