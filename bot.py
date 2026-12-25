@@ -3530,14 +3530,14 @@ def build_tower_list_embed(
         lines.append(
             f"**Tower {tnum}** — {t['name']} ({ICONS['enemy']} {len(t['enemies'])})\n"
             f"└ {marks}\n"
-            f"└ Musuh: {enemy_preview}"
+            f"└ Enemies: {enemy_preview}"
         )
 
     embed = discord.Embed(
         title=f"{ICONS['tower']} Battle Towers — Season #{cycle_id + 1}",
         description=(
             f"Progress: **`{len(clears)}/{TOWER_TOTAL_CLEARS}`** • "
-            f"Reset: <t:{next_reset_ts}:R> *(tiap {TOWER_CYCLE_DAYS} hari)*\n\n"
+            f"Reset: <t:{next_reset_ts}:R>"
             + "\n\n".join(lines)
         ),
         color=0x9B59B6,
@@ -3545,7 +3545,7 @@ def build_tower_list_embed(
     embed.set_footer(
         text=(
             f"Page {page}/{total_pages} • Paid tower replays today: {used_replays}/{MAX_PAID_REPLAYS} • "
-            f"Pilih tower di dropdown atau ketik {PREFIX}tower <1-12> [easy|medium|hard|impossible]"
+            f"Choose tower in dropdown button or type {PREFIX}tower <1-12> [easy|medium|hard|impossible]"
         )
     )
     return embed
@@ -3592,19 +3592,19 @@ def build_tower_detail_embed(
         color=0x9B59B6,
     )
     embed.add_field(
-        name=f"{ICONS['enemy']} Musuh Rotasi Ini ({len(tower['enemies'])})",
-        value="\n".join(enemy_lines)[:1024] or "Kosong",
+        name=f"{ICONS['enemy']} Enemies",
+        value="\n".join(enemy_lines)[:1024] or "Empty",
         inline=False,
     )
     embed.add_field(
-        name=f"{ICONS['target']} Pilih Difficulty",
+        name=f"{ICONS['target']} Choose Difficulty",
         value="\n".join(diff_lines)[:1024],
         inline=False,
     )
     embed.set_footer(
         text=(
             f"Paid tower replays today: {used_replays}/{MAX_PAID_REPLAYS} • "
-            f"Klik tombol di bawah atau {PREFIX}tower {tnum} <easy|medium|hard|impossible>"
+            f"Click the button below or type {PREFIX}tower {tnum} <easy|medium|hard|impossible>"
         )
     )
     return embed
@@ -3654,7 +3654,7 @@ class TowersView(OwnerView):
                         )
                     )
                 sel = discord.ui.Select(
-                    placeholder="Pilih Tower untuk melihat musuh & difficulty...",
+                    placeholder="Choose Tower to view enemies & difficulty...",
                     options=options,
                     min_values=1,
                     max_values=1,
