@@ -1,0 +1,216 @@
+{
+  "abilities": {
+    "blood_toll": {
+      "name": "Blood Toll",
+      "slot": "skill",
+      "type": "damage",
+      "target": "single",
+      "energy_gain": 25,
+      "description": "Pay 10% current HP to deal 105% ATK + True DMG equal to 40% missing HP (1.3x in solo). Gains 35 total Energy instead of 25."
+    },
+    "slipstream_cut": {
+      "name": "Slipstream Cut",
+      "slot": "skill",
+      "type": "damage",
+      "target": "single",
+      "energy_gain": 30,
+      "description": "Deal 70% ATK + True DMG equal to 8x (Your SPD - Enemy SPD) when faster. Steals 8% SPD for 2 turns (max 3 stacks)."
+    },
+    "siphon_pulse": {
+      "name": "Siphon Pulse",
+      "slot": "skill",
+      "type": "damage",
+      "target": "single",
+      "energy_gain": 30,
+      "description": "Deal 65% ATK, drain 20 Energy (+10 self Energy; 10% DMG Reduction if target was at 0), +3% target Max HP True DMG per unique ally element (flat 10% in solo)."
+    },
+    "cinder_hex": {
+      "name": "Cinder Hex",
+      "slot": "skill",
+      "type": "damage",
+      "target": "single",
+      "energy_gain": 30,
+      "description": "Deal 60% ATK and apply 1 Hex stack (max 5). Each stack deals 3.5% Max HP True DMG/turn (capped at 1.2x caster ATK) and cuts healing & shields received by 15%."
+    },
+    "mirror_grudge": {
+      "name": "Mirror Grudge",
+      "slot": "skill",
+      "type": "damage",
+      "target": "single",
+      "energy_gain": 25,
+      "description": "Deal 55% ATK and enter Grudge until next turn: reflect 30% incoming DMG (45% in solo) as True DMG and borrow 15% of attacker's higher ATK/DEF gap for 2 turns."
+    },
+    "tactical_gambit": {
+      "name": "Tactical Gambit",
+      "slot": "skill",
+      "type": "damage",
+      "target": "single",
+      "energy_gain": 25,
+      "description": "Roll D12: 1-4 = 75% ATK + -15% DEF (2t); 5-9 = 95% ATK + 50% DEF Shield & +10 Energy to lowest ally; 10-12 = 130% ATK (30% DEF ignore), 12% HP heal to lowest ally, +15% team ATK (2t)."
+    },
+    "crimson_verdict": {
+      "name": "Crimson Verdict",
+      "slot": "ultimate",
+      "type": "damage",
+      "target": "single",
+      "energy_cost": 120,
+      "description": "Deal 210% ATK + True DMG equal to 18% target missing HP (+35% DMG if target below 35% HP). On kill: refund 25 Energy and heal 15% Max HP."
+    },
+    "hollow_eclipse": {
+      "name": "Hollow Eclipse",
+      "slot": "ultimate",
+      "type": "aura",
+      "target": "field",
+      "energy_cost": 130,
+      "max_active_per_team": 1,
+      "description": "2-round field (max 1/team): stores 30% of DMG taken + 20% of enemy healing. Detonates as uncapped True DMG to all enemies and heals team for 25% of the blast."
+    },
+    "chrono_debt": {
+      "name": "Chrono Debt",
+      "slot": "ultimate",
+      "type": "aura",
+      "target": "field",
+      "energy_cost": 130,
+      "max_active_per_team": 1,
+      "description": "Snapshots HP%. After 2 rounds, rewinds allies halfway to their highest HP% (min +12% HP heal), blasts enemies for 120% ATK + HP they healed, and gives team +12% SPD permanently (max 2 stacks)."
+    },
+    "ashen_pact": {
+      "name": "Ashen Pact",
+      "slot": "ultimate",
+      "type": "support",
+      "target": "team",
+      "energy_cost": 130,
+      "max_active_per_team": 1,
+      "description": "Heal lowest ally 18% Max HP (25% + +20% ATK in solo) and link team for 2 rounds (max 1/team): fatal hits leave each ally at 1 HP once with permanent +30% ATK & +20% SPD."
+    },
+    "overclock_override": {
+      "name": "Overclock Override",
+      "slot": "ultimate",
+      "type": "stance",
+      "target": "team",
+      "energy_cost": 140,
+      "description": "Alternates per cast (3t). Odd (Overdrive): +45% ATK, +15% SPD, 15% Lifesteal, +15% DMG taken. Even (Bastion): cleanse debuffs, +50% DEF, 8% Max HP regen/turn."
+    },
+    "sovereign_collapse": {
+      "name": "Sovereign Collapse",
+      "slot": "ultimate",
+      "type": "damage",
+      "target": "aoe",
+      "energy_cost": 130,
+      "description": "Deal 150% ATK AoE (220% focused in solo), strip enemy buffs, and lock enemy Energy for 1 turn. If team total stats are lower, gain +10% all stats (max 3 stacks); else +30% bonus True DMG."
+    },
+    "meteor_storm": {
+      "name": "Meteor Storm",
+      "slot": "skill",
+      "type": "damage",
+      "target": "bounce",
+      "energy_gain": 25,
+      "description": "Fire 5 hits (22% ATK each; 1st targets lowest HP%, rest random). Grants +2 Charging stacks (+1 extra if hitting 2+ enemies, max 5; decays 1/turn start), giving team +6% ATK per stack for 2 turns."
+    },
+    "one_time_offer": {
+      "name": "One-Time Offer",
+      "slot": "skill",
+      "type": "damage",
+      "target": "aoe",
+      "energy_gain": 25,
+      "description": "Deal 60% ATK AoE (85% in solo; +15% DMG vs targets at >=50% HP) and add 1 Interpretation stack (max 10). If any living enemy is <=50% HP, trigger a 35% ATK AoE follow-up and gain +5 Energy."
+    },
+    "intellectual_midwifery": {
+      "name": "Intellectual Midwifery",
+      "slot": "skill",
+      "type": "damage",
+      "target": "single",
+      "energy_gain": 25,
+      "description": "Deal 85% ATK and apply -10% DEF (2t). Triggers a 95% ATK follow-up (+10 Energy) with 40% base chance + 20% per debuff on target (max 100%)."
+    },
+    "petals_to_stream": {
+      "name": "Petals to Stream, Repose in Dream",
+      "slot": "ultimate",
+      "type": "aura",
+      "target": "field",
+      "energy_cost": 130,
+      "max_active_per_team": 1,
+      "description": "2-round field (max 1/team): delays enemies (-15 Energy, -12% SPD 2t). While active, ally non-True DMG ignores 25% DEF and deals +15% DMG. On expiry (or recast), deals 60% caster ATK True DMG AoE."
+    },
+    "complete_combustion": {
+      "name": "Complete Combustion",
+      "slot": "ultimate",
+      "type": "stance",
+      "target": "self",
+      "energy_cost": 140,
+      "description": "Cleanse self, heal 20% Max HP, blast enemies (140% ATK + 50% DEF True DMG primary, 70% ATK others). Enters Combustion (3 full turns): +35% SPD, +40% ATK, +45% DEF as flat ATK, 15% Lifesteal, and upgrades Blood Toll."
+    },
+    "told_ya_magic": {
+      "name": "Told Ya! Magic Happens",
+      "slot": "ultimate",
+      "type": "damage",
+      "target": "aoe",
+      "energy_cost": 120,
+      "description": "Add +2 Interpretation stacks to all enemies (max 10), gain +35% ATK (2 full turns), deal 115% ATK AoE (165% in solo) + 10% ATK True DMG per stack. Halves surviving stacks (min 1) and refunds 15 Energy."
+    },
+    "field_triage": {
+      "name": "Field Triage",
+      "slot": "skill",
+      "type": "support",
+      "target": "ally",
+      "energy_gain": 25,
+      "description": "Heal the lowest-HP% ally for 115% caster ATK and cleanse debuffs."
+    },
+    "arc_surge": {
+      "name": "Arc Surge",
+      "slot": "skill",
+      "type": "damage",
+      "target": "aoe",
+      "energy_gain": 25,
+      "description": "Deal 55% ATK AoE (85% ATK if solo target) and apply 1 Hex stack (max 5) to the highest-ATK enemy."
+    },
+    "renewal_wave": {
+      "name": "Renewal Wave",
+      "slot": "ultimate",
+      "type": "support",
+      "target": "all_allies",
+      "energy_cost": 120,
+      "description": "Heal all living allies for 95% caster ATK, cleanse debuffs, and grant 12% DMG Reduction for 2 turns."
+    },
+    "rupture_echo": {
+      "name": "Rupture Echo",
+      "slot": "ultimate",
+      "type": "damage",
+      "target": "aoe",
+      "energy_cost": 110,
+      "description": "Deal 110% ATK AoE, apply +15% DMG taken (2t), and trigger 1 instant Hex tick on afflicted targets without consuming stacks."
+    },
+    "iron_reprisal": {
+      "name": "Iron Reprisal",
+      "slot": "skill",
+      "type": "damage",
+      "target": "aoe",
+      "energy_gain": 20,
+      "description": "Deal 55% ATK AoE (80% ATK in solo) and consume Mark of Counter on enemies for +45% ATK bonus DMG per mark (max 2). Gain Counter Stance until next turn: 15% DMG Reduction; when hit, mark attacker and launch a counter for 70% ATK (+5 Energy)."
+    },
+    "sentinel_protocol": {
+      "name": "Sentinel Protocol",
+      "slot": "ultimate",
+      "type": "stance",
+      "target": "self",
+      "energy_cost": 120,
+      "description": "Gain 25% DMG Reduction, Taunt (higher aggro), and 2 Enhanced Counter charges (2 turns, max 2). While active, whenever the caster or any ally is hit (self-hit in solo), launch an Enhanced Counter: 120% ATK to attacker + 60% ATK to other enemies (+10 Energy) and apply Mark of Counter."
+    },
+    "aegis_vow": {
+      "name": "Aegis Vow",
+      "slot": "skill",
+      "type": "damage",
+      "target": "single",
+      "energy_gain": 20,
+      "description": "Deal 45% DEF DMG (75% DEF in solo), gain Taunt (higher aggro) and 25% DMG Reduction until next turn, and grant all living allies a Shield equal to 40% DEF (65% DEF in solo) for 2 turns. Gain +1 Bulwark stack (max 4); while Taunting, gain +1 stack (and +5 Energy) when hit."
+    },
+    "citadel_impact": {
+      "name": "Citadel Impact",
+      "slot": "ultimate",
+      "type": "damage",
+      "target": "aoe",
+      "energy_cost": 120,
+      "description": "Deal 85% ATK + 80% DEF AoE (120% ATK + 120% DEF in solo). Consume all Bulwark stacks (max 4) for +25% DEF bonus DMG per stack and refresh a team Shield equal to 30% DEF + 10% DEF per stack (50% + 15% in solo) for 2 turns."
+    }
+  }
+}

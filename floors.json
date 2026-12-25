@@ -1,0 +1,814 @@
+{
+  "floors": [
+    {
+      "floor": 1,
+      "map": "herta_space_station",
+      "name": "Storage Zone Patrol",
+      "enemies": [
+        {
+          "name": "Dan Heng",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 920,
+          "atk": 460,
+          "def": 380,
+          "spd": 104,
+          "skill": "slipstream_cut",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 2,
+      "map": "herta_space_station",
+      "name": "Supply Zone Ambush",
+      "enemies": [
+        {
+          "name": "March 7th",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Lightning"],
+          "hp": 1060,
+          "atk": 480,
+          "def": 470,
+          "spd": 97,
+          "skill": "mirror_grudge",
+          "ultimate": "ashen_pact"
+        }
+      ]
+    },
+    {
+      "floor": 3,
+      "map": "herta_space_station",
+      "name": "Base Zone Security",
+      "enemies": [
+        {
+          "name": "Arlan",
+          "element": "Lightning",
+          "weaknesses": ["Physical", "Ice"],
+          "hp": 1020,
+          "atk": 520,
+          "def": 340,
+          "spd": 100,
+          "skill": "blood_toll",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 4,
+      "map": "herta_space_station",
+      "name": "Master Control Lead",
+      "enemies": [
+        {
+          "name": "Asta",
+          "element": "Fire",
+          "weaknesses": ["Ice", "Quantum"],
+          "hp": 1180,
+          "atk": 525,
+          "def": 440,
+          "spd": 106,
+          "skill": "meteor_storm",
+          "ultimate": "overclock_override"
+        }
+      ]
+    },
+    {
+      "floor": 5,
+      "map": "herta_space_station",
+      "name": "Simulated Trial: Puppet",
+      "enemies": [
+        {
+          "name": "Herta",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Lightning"],
+          "hp": 1260,
+          "atk": 565,
+          "def": 420,
+          "spd": 100,
+          "skill": "one_time_offer",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 6,
+      "map": "herta_space_station",
+      "name": "Stellaron Vessel",
+      "enemies": [
+        {
+          "name": "Trailblazer (Destruction)",
+          "element": "Physical",
+          "weaknesses": ["Fire", "Ice", "Quantum"],
+          "hp": 1420,
+          "atk": 600,
+          "def": 460,
+          "spd": 100,
+          "skill": "blood_toll",
+          "ultimate": "overclock_override"
+        }
+      ]
+    },
+    {
+      "floor": 7,
+      "map": "herta_space_station",
+      "name": "Express Navigator",
+      "enemies": [
+        {
+          "name": "Himeko",
+          "element": "Fire",
+          "weaknesses": ["Physical", "Ice", "Lightning"],
+          "hp": 1520,
+          "atk": 660,
+          "def": 450,
+          "spd": 96,
+          "skill": "cinder_hex",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 8,
+      "map": "herta_space_station",
+      "name": "Gravitational Mentor",
+      "enemies": [
+        {
+          "name": "Welt",
+          "element": "Imaginary",
+          "weaknesses": ["Physical", "Ice", "Lightning"],
+          "hp": 1680,
+          "atk": 635,
+          "def": 490,
+          "spd": 102,
+          "skill": "siphon_pulse",
+          "ultimate": "chrono_debt"
+        }
+      ]
+    },
+    {
+      "floor": 9,
+      "map": "herta_space_station",
+      "name": "Scholar's Audit",
+      "enemies": [
+        {
+          "name": "Dr. Ratio",
+          "element": "Imaginary",
+          "weaknesses": ["Fire", "Lightning", "Quantum"],
+          "hp": 1840,
+          "atk": 700,
+          "def": 475,
+          "spd": 103,
+          "skill": "intellectual_midwifery",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 10,
+      "map": "herta_space_station",
+      "name": "Seclusion Zone Anomaly",
+      "enemies": [
+        {
+          "name": "Ruan Mei",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Lightning", "Imaginary"],
+          "hp": 2020,
+          "atk": 670,
+          "def": 510,
+          "spd": 104,
+          "skill": "siphon_pulse",
+          "ultimate": "petals_to_stream"
+        }
+      ]
+    },
+    {
+      "floor": 11,
+      "map": "herta_space_station",
+      "name": "Genius Society #83",
+      "enemies": [
+        {
+          "name": "The Herta",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Lightning", "Imaginary"],
+          "hp": 2380,
+          "atk": 735,
+          "def": 525,
+          "spd": 101,
+          "skill": "one_time_offer",
+          "ultimate": "told_ya_magic"
+        }
+      ]
+    },
+    {
+      "floor": 12,
+      "map": "jarilo_vi",
+      "name": "Boulder Town Challenger",
+      "enemies": [
+        {
+          "name": "Hook",
+          "element": "Fire",
+          "weaknesses": ["Physical", "Ice", "Wind"],
+          "hp": 2560,
+          "atk": 745,
+          "def": 490,
+          "spd": 96,
+          "skill": "cinder_hex",
+          "ultimate": "overclock_override"
+        }
+      ]
+    },
+    {
+      "floor": 13,
+      "map": "jarilo_vi",
+      "name": "Underworld Smuggler",
+      "enemies": [
+        {
+          "name": "Sampo",
+          "element": "Wind",
+          "weaknesses": ["Fire", "Lightning", "Quantum"],
+          "hp": 2680,
+          "atk": 775,
+          "def": 520,
+          "spd": 103,
+          "skill": "cinder_hex",
+          "ultimate": "rupture_echo"
+        }
+      ]
+    },
+    {
+      "floor": 14,
+      "map": "jarilo_vi",
+      "name": "Wildfire Clinic",
+      "enemies": [
+        {
+          "name": "Natasha",
+          "element": "Physical",
+          "weaknesses": ["Ice", "Lightning", "Quantum"],
+          "hp": 2860,
+          "atk": 720,
+          "def": 560,
+          "spd": 99,
+          "skill": "field_triage",
+          "ultimate": "ashen_pact"
+        }
+      ]
+    },
+    {
+      "floor": 15,
+      "map": "jarilo_vi",
+      "name": "Intelligence Officer",
+      "enemies": [
+        {
+          "name": "Pela",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Lightning", "Physical"],
+          "hp": 2940,
+          "atk": 805,
+          "def": 555,
+          "spd": 106,
+          "skill": "siphon_pulse",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 16,
+      "map": "jarilo_vi",
+      "name": "Neverwinter Encore",
+      "enemies": [
+        {
+          "name": "Serval",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice", "Physical"],
+          "hp": 3080,
+          "atk": 875,
+          "def": 530,
+          "spd": 105,
+          "skill": "arc_surge",
+          "ultimate": "rupture_echo"
+        }
+      ]
+    },
+    {
+      "floor": 17,
+      "map": "jarilo_vi",
+      "name": "Fight Club Champion",
+      "enemies": [
+        {
+          "name": "Luka",
+          "element": "Physical",
+          "weaknesses": ["Fire", "Lightning", "Wind"],
+          "hp": 3220,
+          "atk": 895,
+          "def": 585,
+          "spd": 104,
+          "skill": "cinder_hex",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 18,
+      "map": "jarilo_vi",
+      "name": "Outlying Snow Plains",
+      "enemies": [
+        {
+          "name": "Lynx",
+          "element": "Quantum",
+          "weaknesses": ["Ice", "Lightning", "Physical"],
+          "hp": 3400,
+          "atk": 815,
+          "def": 625,
+          "spd": 101,
+          "skill": "field_triage",
+          "ultimate": "renewal_wave"
+        }
+      ]
+    },
+    {
+      "floor": 19,
+      "map": "jarilo_vi",
+      "name": "Wildfire's Blade",
+      "enemies": [
+        {
+          "name": "Seele",
+          "element": "Quantum",
+          "weaknesses": ["Lightning", "Wind", "Imaginary"],
+          "hp": 3580,
+          "atk": 960,
+          "def": 590,
+          "spd": 115,
+          "skill": "slipstream_cut",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 20,
+      "map": "jarilo_vi",
+      "name": "Everwinter's Aegis",
+      "enemies": [
+        {
+          "name": "Trailblazer (Preservation)",
+          "element": "Fire",
+          "weaknesses": ["Ice", "Physical", "Quantum"],
+          "hp": 3980,
+          "atk": 930,
+          "def": 690,
+          "spd": 98,
+          "skill": "aegis_vow",
+          "ultimate": "citadel_impact"
+        }
+      ]
+    },
+    {
+      "floor": 21,
+      "map": "jarilo_vi",
+      "name": "Robot Settlement",
+      "enemies": [
+        {
+          "name": "Clara",
+          "element": "Physical",
+          "weaknesses": ["Ice", "Lightning", "Quantum"],
+          "hp": 4160,
+          "atk": 1045,
+          "def": 635,
+          "spd": 93,
+          "skill": "iron_reprisal",
+          "ultimate": "sentinel_protocol"
+        }
+      ]
+    },
+    {
+      "floor": 22,
+      "map": "jarilo_vi",
+      "name": "Silvermane Garrison",
+      "enemies": [
+        {
+          "name": "Gepard",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Lightning", "Imaginary"],
+          "hp": 4520,
+          "atk": 970,
+          "def": 785,
+          "spd": 95,
+          "skill": "mirror_grudge",
+          "ultimate": "hollow_eclipse"
+        }
+      ]
+    },
+    {
+      "floor": 23,
+      "map": "jarilo_vi",
+      "name": "Supreme Guardian",
+      "enemies": [
+        {
+          "name": "Bronya",
+          "element": "Wind",
+          "weaknesses": ["Physical", "Fire", "Imaginary"],
+          "hp": 4860,
+          "atk": 1060,
+          "def": 710,
+          "spd": 104,
+          "skill": "tactical_gambit",
+          "ultimate": "chrono_debt"
+        }
+      ]
+    },
+    {
+      "floor": 24,
+      "map": "xianzhou_luofu",
+      "name": "Starskiff Haven Act",
+      "enemies": [
+        {
+          "name": "Guinaifen",
+          "element": "Fire",
+          "weaknesses": ["Physical", "Wind", "Ice"],
+          "hp": 5120,
+          "atk": 1085,
+          "def": 690,
+          "spd": 107,
+          "skill": "arc_surge",
+          "ultimate": "rupture_echo"
+        }
+      ]
+    },
+    {
+      "floor": 25,
+      "map": "xianzhou_luofu",
+      "name": "Cloud Knight Recruit",
+      "enemies": [
+        {
+          "name": "Sushang",
+          "element": "Physical",
+          "weaknesses": ["Lightning", "Wind", "Fire"],
+          "hp": 5340,
+          "atk": 1125,
+          "def": 705,
+          "spd": 109,
+          "skill": "slipstream_cut",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 26,
+      "map": "xianzhou_luofu",
+      "name": "Celestial Jade Break",
+      "enemies": [
+        {
+          "name": "Qingque",
+          "element": "Quantum",
+          "weaknesses": ["Imaginary", "Lightning", "Wind"],
+          "hp": 5560,
+          "atk": 1165,
+          "def": 725,
+          "spd": 100,
+          "skill": "tactical_gambit",
+          "ultimate": "told_ya_magic"
+        }
+      ]
+    },
+    {
+      "floor": 27,
+      "map": "xianzhou_luofu",
+      "name": "Swordmaster Apprentice",
+      "enemies": [
+        {
+          "name": "March 7th (The Hunt)",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum", "Fire", "Ice"],
+          "hp": 5820,
+          "atk": 1190,
+          "def": 740,
+          "spd": 104,
+          "skill": "intellectual_midwifery",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 28,
+      "map": "xianzhou_luofu",
+      "name": "Sky-Faring Amicassador",
+      "enemies": [
+        {
+          "name": "Tingyun",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice", "Wind"],
+          "hp": 6040,
+          "atk": 1175,
+          "def": 745,
+          "spd": 114,
+          "skill": "tactical_gambit",
+          "ultimate": "overclock_override"
+        }
+      ]
+    },
+    {
+      "floor": 29,
+      "map": "xianzhou_luofu",
+      "name": "Sky-Faring Helm Master",
+      "enemies": [
+        {
+          "name": "Yukong",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum", "Ice", "Wind"],
+          "hp": 6300,
+          "atk": 1225,
+          "def": 755,
+          "spd": 109,
+          "skill": "meteor_storm",
+          "ultimate": "overclock_override"
+        }
+      ]
+    },
+    {
+      "floor": 30,
+      "map": "xianzhou_luofu",
+      "name": "Ten-Lords Brush",
+      "enemies": [
+        {
+          "name": "Hanya",
+          "element": "Physical",
+          "weaknesses": ["Lightning", "Wind", "Ice"],
+          "hp": 6540,
+          "atk": 1245,
+          "def": 765,
+          "spd": 112,
+          "skill": "siphon_pulse",
+          "ultimate": "overclock_override"
+        }
+      ]
+    },
+    {
+      "floor": 31,
+      "map": "xianzhou_luofu",
+      "name": "Ten-Lords Chains",
+      "enemies": [
+        {
+          "name": "Xueyi",
+          "element": "Quantum",
+          "weaknesses": ["Imaginary", "Ice", "Lightning"],
+          "hp": 6780,
+          "atk": 1285,
+          "def": 780,
+          "spd": 105,
+          "skill": "one_time_offer",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 32,
+      "map": "xianzhou_luofu",
+      "name": "Yaoqing Shadow Guard",
+      "enemies": [
+        {
+          "name": "Moze",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice", "Physical"],
+          "hp": 6980,
+          "atk": 1320,
+          "def": 760,
+          "spd": 113,
+          "skill": "intellectual_midwifery",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 33,
+      "map": "xianzhou_luofu",
+      "name": "Alchemy Commission Healer",
+      "enemies": [
+        {
+          "name": "Bailu",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice", "Quantum"],
+          "hp": 7420,
+          "atk": 1245,
+          "def": 825,
+          "spd": 101,
+          "skill": "tactical_gambit",
+          "ultimate": "ashen_pact"
+        }
+      ]
+    },
+    {
+      "floor": 34,
+      "map": "xianzhou_luofu",
+      "name": "Cloud Knight Lieutenant",
+      "enemies": [
+        {
+          "name": "Yanqing",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Physical", "Lightning"],
+          "hp": 7560,
+          "atk": 1390,
+          "def": 810,
+          "spd": 111,
+          "skill": "slipstream_cut",
+          "ultimate": "overclock_override"
+        }
+      ]
+    },
+    {
+      "floor": 35,
+      "map": "xianzhou_luofu",
+      "name": "Fyxestroll Garden Trial",
+      "enemies": [
+        {
+          "name": "Huohuo",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning", "Quantum"],
+          "hp": 7980,
+          "atk": 1300,
+          "def": 865,
+          "spd": 101,
+          "skill": "field_triage",
+          "ultimate": "renewal_wave"
+        }
+      ]
+    },
+    {
+      "floor": 36,
+      "map": "xianzhou_luofu",
+      "name": "Traveling Merchant",
+      "enemies": [
+        {
+          "name": "Luocha",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum", "Wind", "Physical"],
+          "hp": 8240,
+          "atk": 1395,
+          "def": 850,
+          "spd": 104,
+          "skill": "field_triage",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 37,
+      "map": "xianzhou_luofu",
+      "name": "Cauldron Master",
+      "enemies": [
+        {
+          "name": "Lingsha",
+          "element": "Fire",
+          "weaknesses": ["Physical", "Wind", "Quantum"],
+          "hp": 8520,
+          "atk": 1385,
+          "def": 885,
+          "spd": 101,
+          "skill": "field_triage",
+          "ultimate": "renewal_wave"
+        }
+      ]
+    },
+    {
+      "floor": 38,
+      "map": "xianzhou_luofu",
+      "name": "Foxian Tactician",
+      "enemies": [
+        {
+          "name": "Jiaoqiu",
+          "element": "Fire",
+          "weaknesses": ["Physical", "Wind", "Imaginary"],
+          "hp": 8800,
+          "atk": 1440,
+          "def": 900,
+          "spd": 102,
+          "skill": "arc_surge",
+          "ultimate": "rupture_echo"
+        }
+      ]
+    },
+    {
+      "floor": 39,
+      "map": "xianzhou_luofu",
+      "name": "Zhuming Sword Hunter",
+      "enemies": [
+        {
+          "name": "Yunli",
+          "element": "Physical",
+          "weaknesses": ["Lightning", "Wind", "Quantum"],
+          "hp": 9180,
+          "atk": 1520,
+          "def": 935,
+          "spd": 97,
+          "skill": "iron_reprisal",
+          "ultimate": "sentinel_protocol"
+        }
+      ]
+    },
+    {
+      "floor": 40,
+      "map": "xianzhou_luofu",
+      "name": "Reborn Embers",
+      "enemies": [
+        {
+          "name": "Fugue",
+          "element": "Fire",
+          "weaknesses": ["Physical", "Wind", "Lightning"],
+          "hp": 9380,
+          "atk": 1495,
+          "def": 955,
+          "spd": 105,
+          "skill": "intellectual_midwifery",
+          "ultimate": "petals_to_stream"
+        }
+      ]
+    },
+    {
+      "floor": 41,
+      "map": "xianzhou_luofu",
+      "name": "Master Diviner",
+      "enemies": [
+        {
+          "name": "Fu Xuan",
+          "element": "Quantum",
+          "weaknesses": ["Imaginary", "Wind", "Lightning"],
+          "hp": 9960,
+          "atk": 1410,
+          "def": 1085,
+          "spd": 103,
+          "skill": "aegis_vow",
+          "ultimate": "ashen_pact"
+        }
+      ]
+    },
+    {
+      "floor": 42,
+      "map": "xianzhou_luofu",
+      "name": "Vidyadhara High Elder",
+      "enemies": [
+        {
+          "name": "Dan Heng (Imbibitor Lunae)",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum", "Ice", "Lightning"],
+          "hp": 9980,
+          "atk": 1610,
+          "def": 945,
+          "spd": 105,
+          "skill": "one_time_offer",
+          "ultimate": "told_ya_magic"
+        }
+      ]
+    },
+    {
+      "floor": 43,
+      "map": "xianzhou_luofu",
+      "name": "The Merlin's Claw",
+      "enemies": [
+        {
+          "name": "Feixiao",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning", "Fire"],
+          "hp": 10220,
+          "atk": 1645,
+          "def": 965,
+          "spd": 115,
+          "skill": "intellectual_midwifery",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 44,
+      "map": "xianzhou_luofu",
+      "name": "Transcendent Flash",
+      "enemies": [
+        {
+          "name": "Jingliu",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Physical", "Quantum"],
+          "hp": 10540,
+          "atk": 1675,
+          "def": 990,
+          "spd": 101,
+          "skill": "blood_toll",
+          "ultimate": "complete_combustion"
+        }
+      ]
+    },
+    {
+      "floor": 45,
+      "map": "xianzhou_luofu",
+      "name": "Divine Foresight",
+      "enemies": [
+        {
+          "name": "Jing Yuan",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice", "Quantum"],
+          "hp": 11080,
+          "atk": 1710,
+          "def": 1030,
+          "spd": 104,
+          "skill": "meteor_storm",
+          "ultimate": "told_ya_magic"
+        }
+      ]
+    }
+  ]
+}
