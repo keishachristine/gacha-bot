@@ -12,6 +12,7 @@ import aiohttp
 import hashlib
 
 _VS_CACHE_DIR = Path("cache/vs_imgs")
+_VS_SMALL_DIR = Path("cache/vs_small")
 _VS_TIMEOUT = aiohttp.ClientTimeout(total=20, connect=8)
 
 try:
@@ -30,6 +31,8 @@ VS_ELEMENT_COLORS = {
     "Imaginary": (240, 200, 80),
 }
 _VS_IMG_CACHE: dict[str, bytes] = {}
+_VS_MIN_SIDE = 760  # the VS picture is 1280x720, so bigger art only wastes RAM
+_VS_SHRINK_LOCK = asyncio.Lock()  # shrink one image at a time (each is ~16 MB when opened)
 
 import discord
 from discord.ext import commands
@@ -2113,10 +2116,55 @@ def _read_local_image(src: str) -> bytes | None:
     return None
 
 
+def _shrink_vs_image(data: bytes) -> bytes:
+    """Trim empty borders and shrink the art so the cache stays small."""
+    if not HAS_PIL:
+        return data
+    try:
+        with Image.open(BytesIO(data)) as src_im:
+            im = src_im.convert("RGBA")
+        bbox = im.getbbox()
+        if bbox and bbox != (0, 0, im.width, im.height):
+            im = im.crop(bbox)
+        scale = _VS_MIN_SIDE / max(1, min(im.size))
+        if scale < 1:
+            size = (max(1, round(im.width * scale)), max(1, round(im.height * scale)))
+            im = im.resize(size, getattr(Image, "Resampling", Image).LANCZOS)
+        out = BytesIO()
+        im.save(out, format="WEBP", quality=92)
+        return out.getvalue()
+    except Exception as e:
+        print(f"[VS] Failed to shrink image: {type(e).__name__}: {e}")
+        return data
+
+
 async def _fetch_image_bytes(session, src: str, unit_name: str = "") -> bytes | None:
+    """Return the small version of an image: from RAM, then disk, then the original."""
     if src in _VS_IMG_CACHE:
         return _VS_IMG_CACHE[src]
 
+    small_file = _VS_SMALL_DIR / f"{hashlib.md5(src.encode('utf-8')).hexdigest()}.webp"
+    is_url = src.startswith(("http://", "https://"))
+    if is_url and small_file.exists() and small_file.stat().st_size > 0:
+        _VS_IMG_CACHE[src] = small_file.read_bytes()
+        return _VS_IMG_CACHE[src]
+
+    data = await _fetch_original_image_bytes(session, src, unit_name)
+    if not data:
+        return None
+    async with _VS_SHRINK_LOCK:
+        small = await asyncio.to_thread(_shrink_vs_image, data)
+    _VS_IMG_CACHE[src] = small
+    if is_url and small is not data:
+        try:
+            _VS_SMALL_DIR.mkdir(parents=True, exist_ok=True)
+            small_file.write_bytes(small)
+        except OSError:
+            pass
+    return small
+
+
+async def _fetch_original_image_bytes(session, src: str, unit_name: str = "") -> bytes | None:
     data = None
     if src.startswith(("http://", "https://")):
         _VS_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -2124,9 +2172,7 @@ async def _fetch_image_bytes(session, src: str, unit_name: str = "") -> bytes | 
 
         # Use local disk cache if previously downloaded
         if cache_file.exists() and cache_file.stat().st_size > 0:
-            data = cache_file.read_bytes()
-            _VS_IMG_CACHE[src] = data
-            return data
+            return cache_file.read_bytes()
 
         for attempt in range(2):
             try:
@@ -2153,8 +2199,6 @@ async def _fetch_image_bytes(session, src: str, unit_name: str = "") -> bytes | 
     else:
         data = _read_local_image(src)
 
-    if data:
-        _VS_IMG_CACHE[src] = data
     return data
 
 def _render_vs_sync(
