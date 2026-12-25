@@ -111,12 +111,14 @@ RAID_TIERS = {
         "atk_mult": 1.55,
         "def_mult": 1.55,
         "spd_mult": 1.10,
-        "dmg_cap_pct": 0.30,  
+        "dmg_cap_pct": 0.30,
         "max_party": 5,
         "jades": 600,
         "shards": 6,
-        "last_hit_jades": 160,
-        "duration_sec": 120 * 60,   
+        "last_hit_jades": 0,
+        "random_4_chance": 0.15,
+        "boss_drop_chance": 0.01,
+        "duration_sec": 120 * 60,
         "color": 0x2ECC71,
     },
     "medium": {
@@ -125,12 +127,14 @@ RAID_TIERS = {
         "atk_mult": 2.10,
         "def_mult": 1.95,
         "spd_mult": 1.15,
-        "dmg_cap_pct": 0.24,   
+        "dmg_cap_pct": 0.24,
         "max_party": 5,
         "jades": 1200,
         "shards": 12,
-        "last_hit_jades": 320,
-        "duration_sec": 120 * 60,   
+        "last_hit_jades": 0,
+        "random_4_chance": 0.30,
+        "boss_drop_chance": 0.03,
+        "duration_sec": 120 * 60,
         "color": 0x3498DB,
     },
     "hard": {
@@ -139,12 +143,14 @@ RAID_TIERS = {
         "atk_mult": 2.90,
         "def_mult": 2.70,
         "spd_mult": 1.30,
-        "dmg_cap_pct": 0.19,   
+        "dmg_cap_pct": 0.19,
         "max_party": 5,
         "jades": 2400,
         "shards": 24,
-        "last_hit_jades": 640,
-        "duration_sec": 150 * 60,  
+        "last_hit_jades": 0,
+        "random_4_chance": 0.50,
+        "boss_drop_chance": 0.05,
+        "duration_sec": 150 * 60,
         "color": 0xE67E22,
     },
     "impossible": {
@@ -157,8 +163,10 @@ RAID_TIERS = {
         "max_party": 5,
         "jades": 4800,
         "shards": 48,
-        "last_hit_jades": 1280,
-        "duration_sec": 180 * 60,  
+        "last_hit_jades": 0,
+        "random_4_chance": 0.75,
+        "boss_drop_chance": 0.10,
+        "duration_sec": 180 * 60,
         "color": 0xE74C3C,
     },
 }
@@ -3424,7 +3432,7 @@ def build_roster_embed(
 
     with sqlite3.connect(DB_PATH) as conn:
         char_rows = conn.execute(
-            "SELECT char_id, copies, COALESCE(level, 1) FROM inventory WHERE user_id=? AND game=?",
+            "SELECT char_id, copies, COALESCE(level, 1), COALESCE(ascension, 0) FROM inventory WHERE user_id=? AND game=?",
             (user.id, game["id"]),
         ).fetchall()
         item_rows = conn.execute(
@@ -3438,11 +3446,11 @@ def build_roster_embed(
         conn.commit()
 
     owned = [
-        (char_map[cid], copies, max(1, min(MAX_LEVEL, lvl)))
-        for cid, copies, lvl in char_rows
+        (char_map[cid], copies, max(1, min(MAX_LEVEL, lvl)), int(raw_asc))
+        for cid, copies, lvl, raw_asc in char_rows
         if cid in char_map
     ]
-    owned_ids = {c["id"] for c, _, _ in owned}
+    owned_ids = {c["id"] for c, _, _, _ in owned}
 
     if show_missing:
         missing = [c for c in all_chars if c["id"] not in owned_ids]
@@ -3480,7 +3488,7 @@ def build_roster_embed(
         return None, 1, 1
 
     owned.sort(key=lambda x: (-x[0]["rarity"], -x[2], x[0]["name"]))
-    total_copies = sum(copies for _, copies, _ in owned)
+    total_copies = sum(copies for _, copies, _, _ in owned)
 
     per_page = 5
     total_pages = max(1, (len(owned) + per_page - 1) // per_page)
@@ -3488,9 +3496,9 @@ def build_roster_embed(
     chunk = owned[(page - 1) * per_page : page * per_page]
 
     lines = []
-    for c, copies, lvl in chunk:
+    for c, copies, lvl, asc in chunk:
         stars = "★" * c["rarity"]
-        st = compute_stats(c, copies=copies, level=lvl)
+        st = compute_stats(c, copies=copies, level=lvl, ascension=asc)
         extra = f" / {c['path']}" if c.get("path") else ""
         team_tag = f" • **[Slot {slot_by_char[c['id']]}]**" if c["id"] in slot_by_char else ""
         skill_name = get_ability_name(c.get("skill"))
@@ -4348,7 +4356,7 @@ async def profile(
         name=f"{ICONS['tower']} Progression",
         value=(
             f"{ICONS['floor']} Floors: **`{len(cleared_floors)}/{len(FLOORS)}`** *(Best: {highest_floor})*\n"
-            f"{ICONS['tower']} Towers: **`{len(season_clears)}/{TOWER_TOTAL_CLEARS}`** *(Best: T{tower_best_txt})*\n"
+            f"{ICONS['tower']} Towers: **`{len(season_clears)}/{TOWER_TOTAL_CLEARS}`** *(Best: {tower_best_txt})*\n"
             f"{ICONS['box']} Roster: **`{owned_count}/{total_chars}`** *({total_copies} copies)*"
         ),
         inline=True,
@@ -5641,11 +5649,12 @@ async def card(ctx, *, query: str):
         if c:
             with sqlite3.connect(DB_PATH) as conn:
                 row = conn.execute(
-                    "SELECT copies, COALESCE(level, 1) FROM inventory WHERE user_id=? AND game=? AND char_id=?",
+                    "SELECT copies, COALESCE(level, 1), COALESCE(ascension, 0) FROM inventory WHERE user_id=? AND game=? AND char_id=?",
                     (ctx.author.id, game["id"], c["id"]),
                 ).fetchone()
             copies = row[0] if row else None
             lvl = max(1, min(MAX_LEVEL, row[1])) if row else 1
+            asc = max(min_ascension_for_level(lvl), min(MAX_ASCENSION, int(row[2]))) if row else 0
             if copies:
                 next_info = (
                     f"Next Lv: {shard_cost_for_next_level(lvl)} shards"
@@ -5662,6 +5671,7 @@ async def card(ctx, *, query: str):
                 footer_text=f"{owned_text} • Back: {PREFIX}roster",
                 copies=copies,
                 level=lvl,
+                ascension=asc,
                 use_element_color=True,
             )
             if file_obj is not None:
@@ -6940,16 +6950,19 @@ def try_join_raid(
         "plain_note": plain_note,
     }
 
-def distribute_pool(pool: int, rows: list[tuple[int, int]]) -> dict[int, int]:
-    total = sum(d for _, d in rows)
-    if pool <= 0 or total <= 0:
-        return {uid: 0 for uid, _ in rows}
-    exact = [(uid, pool * d / total) for uid, d in rows]
-    alloc = {uid: int(val) for uid, val in exact}
-    rem = pool - sum(alloc.values())
-    for uid, _ in sorted(exact, key=lambda x: (x[1] - int(x[1]), x[1]), reverse=True)[:rem]:
-        alloc[uid] += 1
-    return alloc
+def grant_raid_char_drop(conn, user_id: int, game_id: str, char: dict) -> str:
+    copies = add_character(conn, user_id, game_id, char["id"])
+    rarity = int(char.get("rarity", 4))
+    stars = f"{rarity}★"
+    if copies > MAX_COPIES:
+        ov_jades, ov_shards = OVERFLOW_REWARDS.get(rarity, (160, 3))
+        if ov_jades > 0:
+            add_jades(conn, user_id, game_id, ov_jades)
+        if ov_shards > 0:
+            add_item(conn, user_id, game_id, SHARD_ITEM, ov_shards)
+        return f"{stars} **{char['name']}** *(E{MAX_EIDOLON}+ → +{ov_jades} Jade, +{ov_shards} Shard)*"
+    tag = "NEW!" if copies == 1 else f"E{copies - 1}"
+    return f"{stars} **{char['name']}** *({tag})*"
 
 def compute_raid_view_timeout(raid_id: int) -> float:
     with sqlite3.connect(DB_PATH) as conn:
@@ -7103,10 +7116,14 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
         value=("\n".join(lines) or "*No damage dealt yet.*")[:1024],
         inline=False,
     )
-
+    r4_pct = int(round(t.get("random_4_chance", 0.0) * 100))
+    boss_pct = int(round(t.get("boss_drop_chance", 0.0) * 100))
+    boss_rarity = int(char.get("rarity", 4)) if char else 4
+    lh_part = f" • Last-Hit: +{ICONS['jade']} **`{t['last_hit_jades']:,}`**" if t.get("last_hit_jades", 0) > 0 else ""
     reward_line = (
-        f"Pool: {ICONS['jade']} **`{t['jades']:,}`** + {ICONS['shard']} **`{t['shards']}`** "
-        f"• Last-Hit: +{ICONS['jade']} **`{t['last_hit_jades']}`**"
+        f"Each Participant (`DMG > 0`):\n"
+        f"• {ICONS['jade']} **`+{t['jades']:,}`** Jade • {ICONS['shard']} **`+{t['shards']}`** {SHARD_ITEM} *(100%)*{lh_part}\n"
+        f"• Random `4★`: **`{r4_pct}%`** • `{boss_rarity}★` **{boss_name}**: **`{boss_pct}%`**"
     )
     embed.add_field(name=f"{ICONS['gift']} Rewards", value=reward_line, inline=False)
 
@@ -7528,6 +7545,7 @@ async def execute_raid_attack(
     committed = False
     abort_msg: str | None = None
     new_hp = cur_hp
+    payout_lines: list[str] = []
 
     try:
         players = [
@@ -7567,18 +7585,14 @@ async def execute_raid_attack(
         preview_defeated = preview_actual_dmg > 0 and preview_new_hp == 0
 
         if preview_defeated:
-            dmg_map = {uid: dmg for uid, dmg in existing_dmg_rows}
-            dmg_map[user.id] = dmg_map.get(user.id, 0) + preview_actual_dmg
-            preview_rows = [(uid, dmg) for uid, dmg in dmg_map.items() if dmg > 0]
-            jade_alloc = distribute_pool(t["jades"], preview_rows)
-            shard_alloc = distribute_pool(t["shards"], preview_rows)
-            payout_lines = [
-                f"<@{uid}>: +{jade_alloc[uid] + (t['last_hit_jades'] if uid == user.id else 0)} Jade, +{shard_alloc[uid]} Shard"
-                for uid, _ in sorted(preview_rows, key=lambda r: r[1], reverse=True)
-            ]
+            r4_pct = int(round(t.get("random_4_chance", 0.0) * 100))
+            boss_pct = int(round(t.get("boss_drop_chance", 0.0) * 100))
+            boss_rarity = int(char.get("rarity", 4))
             reward_text = (
                 f"{ICONS['trophy']} **LAST HIT:** {user.display_name} ({preview_actual_dmg:,} DMG{cap_note})\n"
-                + "\n".join(payout_lines[:8])
+                f"Each participant (`DMG > 0`): +{t['jades']:,} Jade, +{t['shards']} Shard (100%)\n"
+                f"Bonus rolls: `{r4_pct}%` Random 4★ • `{boss_pct}%` {boss_rarity}★ {char['name']}\n"
+                f"*(Actual rolled drops are shown on the Raid Clear board)*"
             )
         elif preview_actual_dmg == 0:
             ready_at = int(now + RAID_COOLDOWN_SEC)
@@ -7670,19 +7684,38 @@ async def execute_raid_attack(
 
                     if defeated_now:
                         rows = conn.execute(
-                            "SELECT user_id, damage FROM raid_damage WHERE raid_id=? AND damage > 0",
+                            """
+                            SELECT user_id, damage FROM raid_damage
+                            WHERE raid_id=? AND damage > 0
+                            ORDER BY damage DESC
+                            """,
                             (raid_id,),
                         ).fetchall()
-                        jade_alloc = distribute_pool(t["jades"], rows)
-                        shard_alloc = distribute_pool(t["shards"], rows)
+                        pool_4 = [c for c in game.get("characters", []) if c.get("rarity") == 4]
+                        r4_chance = float(t.get("random_4_chance", 0.0))
+                        boss_chance = float(t.get("boss_drop_chance", 0.0))
+                        lh_bonus = int(t.get("last_hit_jades", 0))
+
                         for uid, _ in rows:
-                            j_gain = jade_alloc[uid] + (t["last_hit_jades"] if uid == user.id else 0)
-                            s_gain = shard_alloc[uid]
+                            j_gain = int(t["jades"]) + (lh_bonus if uid == user.id else 0)
+                            s_gain = int(t["shards"])
                             track_quest(conn, uid, game["id"], "raid_clear", 1)
                             if j_gain > 0:
                                 add_jades(conn, uid, game["id"], j_gain)
                             if s_gain > 0:
                                 add_item(conn, uid, game["id"], SHARD_ITEM, s_gain)
+
+                            drops = [
+                                f"{ICONS['jade']} `+{j_gain:,}`",
+                                f"{ICONS['shard']} `+{s_gain}`",
+                            ]
+                            if pool_4 and random.random() < r4_chance:
+                                picked_4 = random.choice(pool_4)
+                                drops.append(grant_raid_char_drop(conn, uid, game["id"], picked_4))
+                            if random.random() < boss_chance:
+                                drops.append(grant_raid_char_drop(conn, uid, game["id"], char))
+
+                            payout_lines.append(f"<@{uid}>: " + " • ".join(drops))
 
                     conn.commit()
                     committed = True
@@ -7701,6 +7734,12 @@ async def execute_raid_attack(
             note=f"{user.display_name} landed the Last Hit ({actual_dmg:,} DMG)! Raid Boss defeated!",
         )
         if end_embed:
+            if payout_lines:
+                end_embed.add_field(
+                    name=f"{ICONS['trophy']} Payouts & Drops",
+                    value=_short_text("\n".join(payout_lines), 1020),
+                    inline=False,
+                )
             await channel.send(embed=end_embed)
     else:
         cur_status = get_raid_status(raid_id)
