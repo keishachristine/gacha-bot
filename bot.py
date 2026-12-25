@@ -6235,7 +6235,7 @@ async def admin_resetquest(ctx: commands.Context, member: discord.Member, period
         deleted = reset_user_quests(conn, member.id, game["id"], period=target_period)
         conn.commit()
     scope = target_period or "daily & weekly"
-    await ctx.send(f"Reset quest ({scope}) untuk {member.mention} selesai ({deleted} baris dihapus).")
+    await ctx.send(f"Reset quest ({scope}) for {member.mention} finished ({deleted} rows deleted).")
 
 @admin_group.command(name="resettower", aliases=["rerolltower"])
 @is_bot_admin()
@@ -6251,8 +6251,8 @@ async def admin_resettower(ctx, game_id: str = DEFAULT_GAME):
         conn.commit()
     sample = ", ".join(e["name"] for e in towers[0]["enemies"]) if towers else "-"
     await ctx.send(
-        f"{ICONS['cleared']} Tower di-reset ke **Season #{cycle_id + 1}** dengan karakter baru!\n"
-        f"Contoh Tower 1: {sample} • Reset jadwal berikutnya: <t:{next_reset_ts}:R>"
+        f"{ICONS['cleared']} Tower reset to **Season #{cycle_id + 1}** with new characters!\n"
+        f"Example Tower 1: {sample} • Next reset: <t:{next_reset_ts}:R>"
     )
 
 @admin_group.command(name="wipe", aliases=["reset"])

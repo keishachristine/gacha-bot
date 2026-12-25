@@ -14,7 +14,7 @@ DAILY_QUESTS: list[dict] = [
     {
         "id": "d_daily_claim",
         "metric": "daily_claim",
-        "title": "Claim `!daily` today",
+        "title": "Claim `,daily` today",
         "target": 1,
         "jades": 40,
         "shards": 3,
@@ -57,7 +57,7 @@ WEEKLY_QUESTS: list[dict] = [
     {
         "id": "w_daily_claim",
         "metric": "daily_claim",
-        "title": "Claim `!daily` on 5 days",
+        "title": "Claim `,daily` on 5 days",
         "target": 5,
         "jades": 200,
         "shards": 15,
@@ -89,7 +89,7 @@ WEEKLY_QUESTS: list[dict] = [
     {
         "id": "w_raid_clear",
         "metric": "raid_clear",
-        "title": "Help defeat 2× Raid Bosses (damage > 0)",
+        "title": "Help defeat 2× Raid Bosses",
         "target": 2,
         "jades": 320,
         "shards": 25,
@@ -384,7 +384,7 @@ def build_quest_embed(
     embed = discord.Embed(
         title=f"📋 {period_label} — {game['name']}",
         description=(
-            f"Progress: **{snap['done_count']}/{snap['total_count']}** selesai • "
+            f"Progress: **{snap['done_count']}/{snap['total_count']}** finished • "
             f"Reset: <t:{snap['reset_ts']}:R> (`00:00 UTC`)"
         ),
         color=color,
@@ -407,13 +407,13 @@ def build_quest_embed(
             f" `{bar}` **{q['progress']}/{q['target']}** — {reward}"
         )
 
-    embed.add_field(name="Daftar Quest", value="\n".join(lines), inline=False)
+    embed.add_field(name="Available Quests", value="\n".join(lines), inline=False)
 
     b = snap["bonus"]
     if b["claimed"]:
         b_status = f"{done_ic} Already claimed"
     elif b["claimable"]:
-        b_status = f"{gift_ic} **Siap diklaim!**"
+        b_status = f"{gift_ic} **Ready to claim!**"
     else:
         b_status = f"Complete **{b['threshold']}/{snap['total_count']}** quests to unlock"
 
@@ -431,11 +431,11 @@ def build_quest_embed(
     if snap["total_claimable"] > 0:
         embed.set_footer(
             text=(
-                f"Siap diklaim: {snap['total_claimable']} item "
+                f"Ready to claim: {snap['total_claimable']} item "
                 f"(+{snap['pending_jades']} Jade, +{snap['pending_shards']} Shard) • Period: {snap['period_key']}"
             )
         )
     else:
-        embed.set_footer(text=f"Period: {snap['period_key']} • Semua hadiah saat ini sudah up to date")
+        embed.set_footer(text=f"Period: {snap['period_key']} • All rewards are up to date")
 
     return embed
