@@ -1768,7 +1768,7 @@ async def start_test_battle(
             await channel.send("No floors defined in `floors.json`. Add `floors.json` and restart the bot.")
             return
         players = [
-            Unit("p1", "Test Bruiser", "player", "Ice", 1300, 580, 480, 108, "blood_toll", "crimson_verdict")
+            Unit("p1", "Test Bruiser", "player", "Ice", 1300, 580, 480, 108, skill_id="blood_toll", ult_id="crimson_verdict")
         ]
         floor = next((f for f in FLOORS if f.get("mode") == "solo"), FLOORS[0])
         enemies = [char_to_unit(e, f"e{i}", "enemy") for i, e in enumerate(floor["enemies"], 1)]
@@ -1777,10 +1777,10 @@ async def start_test_battle(
             await channel.send("No towers or floors defined in `towers.json` / `floors.json`.")
             return
         players = [
-            Unit("p1", "Test Executioner", "player", "Ice", 1180, 620, 430, 109, "blood_toll", "crimson_verdict"),
-            Unit("p2", "Test Assassin", "player", "Lightning", 1080, 560, 420, 118, "slipstream_cut", "chrono_debt"),
-            Unit("p3", "Test Bruiser", "player", "Quantum", 1380, 510, 520, 98, "mirror_grudge", "hollow_eclipse"),
-            Unit("p4", "Test Wildcard", "player", "Fire", 1220, 500, 490, 103, "tactical_gambit", "ashen_pact"),
+            Unit("p1", "Test Executioner", "player", "Ice", 1180, 620, 430, 109, skill_id="blood_toll", ult_id="crimson_verdict"),
+            Unit("p2", "Test Assassin", "player", "Lightning", 1080, 560, 420, 118, skill_id="slipstream_cut", ult_id="chrono_debt"),
+            Unit("p3", "Test Bruiser", "player", "Quantum", 1380, 510, 520, 98, skill_id="mirror_grudge", ult_id="hollow_eclipse"),
+            Unit("p4", "Test Wildcard", "player", "Fire", 1220, 500, 490, 103, skill_id="tactical_gambit", ult_id="ashen_pact"),
         ]
         game = resolve_game(DEFAULT_GAME)
         with sqlite3.connect(DB_PATH) as conn:
@@ -6292,6 +6292,8 @@ def build_raid_boss_unit(game: dict, char: dict, tier_key: str, cur_hp: int | No
     atk = max(1, round(int(char["atk"]) * t["atk_mult"]))
     defense = max(1, round(int(char["def"]) * t["def_mult"]))
     spd = max(1, round(int(char["spd"]) * t.get("spd_mult", 1.0)))
+    ult_id = char.get("ultimate")
+    max_en = int(ABILITIES.get(ult_id, {}).get("energy_cost", 100)) if ult_id else 100
     el = normalize_element(char.get("element")) or char["element"]
     unit = Unit(
         uid="raid_boss",
@@ -6303,7 +6305,8 @@ def build_raid_boss_unit(game: dict, char: dict, tier_key: str, cur_hp: int | No
         base_def=defense,
         base_spd=spd,
         skill_id=char.get("skill"),
-        ult_id=char.get("ultimate"),
+        ult_id=ult_id,
+        max_energy=max_en,
         weaknesses=list(ELEMENT_WEAK_VS.get(el, [])),
     )
     hp_now = max_hp if cur_hp is None else max(0, min(max_hp, cur_hp))
