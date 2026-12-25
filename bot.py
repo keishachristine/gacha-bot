@@ -8,6 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from io import BytesIO
+from contextlib import contextmanager
 import aiohttp
 import hashlib
 
@@ -16,7 +17,7 @@ _VS_SMALL_DIR = Path("cache/vs_small")
 _VS_TIMEOUT = aiohttp.ClientTimeout(total=20, connect=8)
 
 try:
-    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    from PIL import Image, ImageDraw, ImageFont
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
@@ -38,7 +39,6 @@ import discord
 from discord.ext import commands
 from dotenv import load_dotenv
 from discord.ext import commands, tasks
-from battle import ELEMENT_STRONG_VS, BattleResult, TurnSnapshot, Unit, UnitSnapshot, run_battle
 from battle import (
     ELEMENT_ORDER,
     ELEMENT_STRONG_VS,
@@ -868,7 +868,7 @@ def init_db():
             )
 
 
-START_EXEMPT_COMMANDS = {"start", "help"}  # hapus "help" kalau mau benar-benar cuma !start
+START_EXEMPT_COMMANDS = {"start"}  # hapus "help" kalau mau benar-benar cuma !start
 
 
 class NotStartedError(commands.CheckFailure):
@@ -1077,6 +1077,49 @@ def increment_replay_usage(conn, user_id: int, game_id: str, kind: str = "floor"
     return used
 
 # ---------- Helpers ----------
+@contextmanager
+def connect_db():
+    conn = sqlite3.connect(DB_PATH, timeout=10.0)
+    try:
+        with conn:
+            yield conn
+    finally:
+        conn.close()
+
+
+def _parse_color(raw, default: int = 0x9B59B6) -> int:
+    if isinstance(raw, int):
+        return max(0, min(0xFFFFFF, raw))
+    if isinstance(raw, str):
+        s = raw.strip().lstrip("#")
+        if s.lower().startswith("0x"):
+            s = s[2:]
+        try:
+            return max(0, min(0xFFFFFF, int(s, 16)))
+        except ValueError:
+            return default
+    return default
+
+
+def _clip_lines(lines: list[str], limit: int = 1024, empty: str = "None") -> str:
+    if not lines:
+        return empty
+    out: list[str] = []
+    used = 0
+    total = len(lines)
+    for idx, line in enumerate(lines):
+        sep = 1 if out else 0
+        rem = total - idx - 1
+        reserve = len(f"\n… (+{rem} more)") if rem > 0 else 0
+        if used + sep + len(line) + reserve > limit:
+            if not out:
+                return _short_text(line, limit)
+            out.append(f"… (+{total - idx} more)")
+            break
+        out.append(line)
+        used += sep + len(line)
+    return "\n".join(out)[:limit]
+
 def get_ability_name(ability_id: str | None) -> str:
     if not ability_id:
         return "None"
@@ -3051,6 +3094,7 @@ def build_character_embed(
     footer_text: str,
     copies: int | None = None,
     level: int = 1,
+    ascension: int | None = None,
     use_element_color: bool = False,
 ) -> tuple[discord.Embed, discord.File | None]:
     stars = "★" * char["rarity"]
@@ -3080,9 +3124,23 @@ def build_character_embed(
         color=color,
     )
 
-    if copies is not None and (copies > 1 or level > 1):
-        st = compute_stats(char, copies=copies, level=level)
-        stats_name = f"Combat Stats (Lv.{st['level']} • E{st['eidolon']})"
+    st = compute_stats(char, copies=copies, level=level, ascension=ascension) if copies is not None else None
+    tags = []
+    if st is not None:
+        tags.append(f"Lv.{st['level']}")
+        tags.append(f"A{st['ascension']}")
+        if copies > 1:
+            tags.append(f"E{st['eidolon']}")
+    tag_text = f" • {' '.join(tags)}" if tags else ""
+
+    embed = discord.Embed(
+        title=f"{stars} {char['name']}{tag_text}",
+        description=desc_line,
+        color=color,
+    )
+
+    if st is not None and (copies > 1 or st["level"] > 1 or st["ascension"] > 0):
+        stats_name = f"Combat Stats (Lv.{st['level']} • A{st['ascension']} • E{st['eidolon']})"
         stats_val = (
             f"{ICONS['hp']} HP `{st['hp']}` *({char['hp']})* • {ICONS['atk']} ATK `{st['atk']}` *({char['atk']})*\n"
             f"{ICONS['def']} DEF `{st['def']}` *({char['def']})* • {ICONS['spd']} SPD `{st['spd']}` *({char['spd']})*"
@@ -3569,15 +3627,16 @@ def build_tower_list_embed(
             f"└ Enemies: {enemy_preview}"
         )
 
+    tower_body = ("\n\n" + "\n\n".join(lines)) if lines else ""
     embed = discord.Embed(
         title=f"{ICONS['tower']} Battle Towers — Season #{cycle_id + 1}",
         description=(
             f"Progress: **`{len(clears)}/{TOWER_TOTAL_CLEARS}`** • "
-            f"Reset: <t:{next_reset_ts}:R>"
-            + "\n\n".join(lines)
+            f"Reset: <t:{next_reset_ts}:R>{tower_body}"
         ),
         color=0x9B59B6,
     )
+
     embed.set_footer(
         text=(
             f"Page {page}/{total_pages} • Paid tower replays today: {used_replays}/{MAX_PAID_REPLAYS} • "
@@ -4190,7 +4249,7 @@ async def profile(
         ).fetchone()
         cleared_floors = get_cleared_floors(conn, target.id, game["id"])
         tower_row = conn.execute(
-            "SELECT difficulty, MAX(tower_num) FROM tower_season_clears WHERE user_id=? AND game=? GROUP BY difficulty",
+            "SELECT highest_tower, COALESCE(highest_diff, 'easy') FROM tower_progress WHERE user_id=? AND game=?",
             (target.id, game["id"]),
         ).fetchone()
         cycle_id, _, _ = ensure_tower_rotation(conn, game, TOWERS)
@@ -4212,7 +4271,14 @@ async def profile(
     e6_count = sum(1 for v in valid_inv.values() if v[0] >= MAX_COPIES)
 
     highest_floor = floor_row[0] if floor_row else 0
-    highest_tower = tower_row[0] if tower_row else 0
+    highest_tower = int(tower_row[0]) if tower_row else 0
+    highest_diff = tower_row[1] if tower_row else "easy"
+    diff_cfg = TOWER_DIFFICULTIES.get(highest_diff)
+    tower_best_txt = (
+        f"T{highest_tower} ({diff_cfg['label']})"
+        if highest_tower > 0 and diff_cfg
+        else f"T{highest_tower}"
+    )
 
     # Active team (Slots 1-4) & embed accent from first filled slot
     team_lines = []
@@ -4282,7 +4348,7 @@ async def profile(
         name=f"{ICONS['tower']} Progression",
         value=(
             f"{ICONS['floor']} Floors: **`{len(cleared_floors)}/{len(FLOORS)}`** *(Best: {highest_floor})*\n"
-            f"{ICONS['tower']} Towers: **`{len(season_clears)}/{TOWER_TOTAL_CLEARS}`** *(Best: T{highest_tower})*\n"
+            f"{ICONS['tower']} Towers: **`{len(season_clears)}/{TOWER_TOTAL_CLEARS}`** *(Best: T{tower_best_txt})*\n"
             f"{ICONS['box']} Roster: **`{owned_count}/{total_chars}`** *({total_copies} copies)*"
         ),
         inline=True,
@@ -4577,16 +4643,6 @@ async def cooldown_cmd(ctx, game_id: str = DEFAULT_GAME):
         ),
         inline=False,
     )
-    embed.add_field(
-        name="📋 Daily Quests",
-        value=format_quest_summary_line(conn, ctx.author.id, game["id"], "daily"),
-        inline=False,
-    )
-    embed.add_field(
-        name="📋 Weekly Quests",
-        value=format_quest_summary_line(conn, ctx.author.id, game["id"], "weekly"),
-        inline=False,
-    )
 
     if ch_boss and ch_boss[3] in ("lobby", "active") and ch_boss[4]:
         b_game_id, b_char_id, b_tier, b_status, b_exp = ch_boss
@@ -4654,15 +4710,18 @@ def build_ability_list_embed() -> discord.Embed:
     )
     embed.add_field(
         name=f"{ICONS['skill']} Skills ({len(skills)})",
-        value="\n".join(skills) or "None",
+        value=_clip_lines(skills),
         inline=False,
     )
     embed.add_field(
         name=f"{ICONS['ult']} Ultimates ({len(ults)})",
-        value="\n".join(ults) or "None",
+        value=_clip_lines(ults),
         inline=False,
     )
-    embed.set_footer(text=f"Select an ability from the dropdown below to view its description • or {PREFIX}abilities <name/id>")
+    extra = " • Dropdown shows up to 25 each" if (len(skills) > 25 or len(ults) > 25) else ""
+    embed.set_footer(
+        text=f"Select an ability from the dropdown or type {PREFIX}abilities <name/id>{extra}"
+    )
     return embed
 
 
@@ -6032,6 +6091,7 @@ async def admin_group(ctx):
             f"`{PREFIX}admin resetdaily @user` — Reset daily & replay cooldowns\n"
             f"`{PREFIX}admin resetquest @user [daily|weekly]` — Reset specific quest cooldowns\n"
             f"`{PREFIX}admin resetraid @user` — Reset raid cooldowns & refill entries (5/5)\n"
+            f"`{PREFIX}admin resettower [game]` — Force-roll Tower rotation to a new season\n"
             f"`{PREFIX}admin wipe @user` — Delete all player data"
         ),
         color=0xE74C3C,
@@ -6044,12 +6104,28 @@ async def admin_group(ctx):
 async def admin_group_error(ctx, error):
     if isinstance(error, commands.CheckFailure):
         await ctx.send("This command is only for the **Bot Owner** or server **Administrators**.")
-    elif isinstance(error, commands.MemberNotFound):
+        return
+    if isinstance(error, commands.MemberNotFound):
         await ctx.send("User not found. Make sure you mention a valid `@user`.")
-    elif isinstance(error, commands.MissingRequiredArgument):
+        return
+    if isinstance(error, commands.MissingRequiredArgument):
         await ctx.send(f"Missing argument. Check `{PREFIX}admin` for command usage.")
-    elif isinstance(error, commands.BadArgument):
+        return
+    if isinstance(error, commands.BadArgument):
         await ctx.send(f"Invalid argument. Check `{PREFIX}admin` for command usage.")
+        return
+
+    orig = getattr(error, "original", error)
+    if isinstance(orig, discord.Forbidden):
+        await ctx.send("The bot does not have permission to perform this action in that channel.")
+        return
+    if isinstance(orig, sqlite3.Error):
+        print(f"[ADMIN DB ERROR] {ctx.command}: {orig!r}")
+        await ctx.send("A temporary database error occurred. Please try again shortly.")
+        return
+
+    print(f"[ADMIN ERROR] {ctx.command}: {orig!r}")
+    await ctx.send("An unexpected error occurred while running this admin command.")
 
 
 @admin_group.command(name="givechar", aliases=["addchar", "char"])
@@ -6258,29 +6334,78 @@ async def admin_resettower(ctx, game_id: str = DEFAULT_GAME):
 @admin_group.command(name="wipe", aliases=["reset"])
 @is_bot_admin()
 async def admin_wipe(ctx, member: discord.Member):
+    if get_user_attacking_raid_id(member.id) is not None:
+        await ctx.send(
+            f"Cannot wipe {member.mention} while their raid attack is still in progress."
+        )
+        return
+
     game = resolve_game(DEFAULT_GAME)
-    with sqlite3.connect(DB_PATH) as conn:
+    affected_raids: list[int] = []
+    with connect_db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         for table in (
-            "started_users",
-            "pity",
-            "inventory",
-            "item_inventory",
-            "teams",
-            "progress",
-            "cleared_floors",
-            "economy",
-            "tower_progress",
-            "cleared_towers",
-            "banner_pity",
-            "active_banners",
-            "user_favorites",
-            "user_quests",
-            "tower_season_clears",
+            "started_users", "pity", "inventory", "item_inventory", "teams",
+            "progress", "cleared_floors", "economy", "tower_progress",
+            "cleared_towers", "banner_pity", "active_banners",
+            "user_favorites", "user_quests", "tower_season_clears",
         ):
-            conn.execute(f"DELETE FROM {table} WHERE user_id=? AND game=?", (member.id, game["id"]))
+            conn.execute(
+                f"DELETE FROM {table} WHERE user_id=? AND game=?",
+                (member.id, game["id"]),
+            )
         for table in ("raid_spawn_cd", "raid_entries", "raid_attack_cd"):
             conn.execute(f"DELETE FROM {table} WHERE user_id=?", (member.id,))
+
+        raid_rows = conn.execute(
+            """
+            SELECT raid_id, leader_id, status FROM raid_bosses
+            WHERE leader_id=? OR raid_id IN (
+                SELECT raid_id FROM raid_members WHERE user_id=?
+            )
+            """,
+            (member.id, member.id),
+        ).fetchall()
+
+        conn.execute("DELETE FROM raid_damage WHERE user_id=?", (member.id,))
+        conn.execute("DELETE FROM raid_members WHERE user_id=?", (member.id,))
+
+        for r_id, leader_id, status in raid_rows:
+            if status in ("lobby", "active"):
+                affected_raids.append(r_id)
+                remaining = conn.execute(
+                    "SELECT user_id FROM raid_members WHERE raid_id=? ORDER BY joined_at ASC",
+                    (r_id,),
+                ).fetchall()
+                if not remaining:
+                    if status == "active":
+                        conn.execute("DELETE FROM raid_damage WHERE raid_id=?", (r_id,))
+                        conn.execute("DELETE FROM raid_members WHERE raid_id=?", (r_id,))
+                        conn.execute("DELETE FROM raid_bosses WHERE raid_id=?", (r_id,))
+                    else:
+                        conn.execute(
+                            "UPDATE raid_bosses SET leader_id=NULL, visibility='public' WHERE raid_id=?",
+                            (r_id,),
+                        )
+                elif leader_id == member.id:
+                    new_host_id = remaining[0][0]
+                    conn.execute(
+                        "UPDATE raid_members SET role='leader' WHERE raid_id=? AND user_id=?",
+                        (r_id, new_host_id),
+                    )
+                    conn.execute(
+                        "UPDATE raid_bosses SET leader_id=? WHERE raid_id=?",
+                        (new_host_id, r_id),
+                    )
+            elif leader_id == member.id:
+                conn.execute(
+                    "UPDATE raid_bosses SET leader_id=NULL WHERE raid_id=?",
+                    (r_id,),
+                )
         conn.commit()
+
+    for r_id in affected_raids:
+        await disable_old_raid_message(r_id)
 
     await ctx.send(f"{ICONS['cleared']} Wiped all **{game['name']}** data for {member.mention}.")
 
@@ -6998,7 +7123,6 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
         embed.set_footer(
             text=(
                 f"Attack: {PREFIX}raid attack • Leave: {PREFIX}raid leave • "
-                f"Cancel: {PREFIX}raid cancel"
             )
         )
     else:
@@ -7494,7 +7618,7 @@ async def execute_raid_attack(
             ).fetchone()
             if not boss_fresh:
                 conn.rollback()
-                abort_msg = "The Raid Boss has been canceled."
+                abort_msg = "The Raid Boss is no longer available."
             elif boss_fresh[1] == "expired":
                 conn.commit()
                 abort_msg = f"Time's up — Raid `#{raid_id}` has expired."
@@ -7625,7 +7749,7 @@ class RaidInviteView(discord.ui.View):
             ).fetchone()
             if not boss:
                 conn.rollback()
-                err_msg = "The raid has been canceled."
+                err_msg = "The raid no longer exists."
                 close_invite = True
             else:
                 game_id, tier_key, leader_id, status = boss
@@ -7943,7 +8067,6 @@ async def raid_spawn(ctx, tier: str = "easy", *, char_query: str | None = None):
             await ctx.send(
                 f"You already have an active raid (**`#{cur_raid}`**)! "
                 f"View it with `{PREFIX}raid`, leave it with `{PREFIX}raid leave` (sends it to `{PREFIX}raid lobbies`), "
-                f"or delete it with `{PREFIX}raid cancel`."
             )
             return
 
@@ -8174,35 +8297,6 @@ async def raid_attack_cmd(ctx):
     if not ok:
         await ctx.send(msg)
 
-
-@raid_group.command(name="cancel", aliases=["clear"])
-async def raid_cancel(ctx, raid_id: int | None = None):
-    is_adm = await is_raid_admin(ctx.bot, ctx.author)
-    with sqlite3.connect(DB_PATH) as conn:
-        target_id = raid_id if raid_id is not None else get_user_active_raid_id(conn, ctx.author.id)
-        if target_id is None:
-            await ctx.send("You are not in an active raid.")
-            return
-        expire_raid_if_needed(conn, target_id)
-        boss = conn.execute(
-            "SELECT leader_id, status FROM raid_bosses WHERE raid_id=?",
-            (target_id,),
-        ).fetchone()
-        if not boss:
-            await ctx.send(f"Raid `#{target_id}` not found.")
-            return
-        leader_id, _status = boss
-        if ctx.author.id != leader_id and not is_adm:
-            await ctx.send("Only the **Raid Host** or an Admin can cancel this raid.")
-            return
-        conn.execute("DELETE FROM raid_bosses WHERE raid_id=?", (target_id,))
-        conn.execute("DELETE FROM raid_damage WHERE raid_id=?", (target_id,))
-        conn.execute("DELETE FROM raid_members WHERE raid_id=?", (target_id,))
-        conn.commit()
-    await disable_old_raid_message(target_id)
-    await ctx.send(f"{ICONS['cleared']} Raid **`#{target_id}`** has been canceled.")
-
-
 @raid_group.command(name="invite")
 async def raid_invite(ctx, member: discord.Member):
     if member.bot:
@@ -8269,47 +8363,59 @@ async def raid_invite(ctx, member: discord.Member):
 
 @raid_group.command(name="kick")
 async def raid_kick(ctx, member: discord.Member):
-    with sqlite3.connect(DB_PATH) as conn:
+    is_adm = await is_raid_admin(ctx.bot, ctx.author)
+    err_msg: str | None = None
+    raid_id: int | None = None
+
+    with connect_db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         raid_id = get_user_active_raid_id(conn, ctx.author.id)
         if raid_id is None:
-            await ctx.send("You are not in an active raid.")
-            return
-        expire_raid_if_needed(conn, raid_id)
-        boss = conn.execute(
-            "SELECT leader_id, status FROM raid_bosses WHERE raid_id=?",
-            (raid_id,),
-        ).fetchone()
-        if not boss:
-            await ctx.send("Raid not found.")
-            return
-        leader_id, status = boss
-        if status == "expired":
-            await ctx.send("The raid has expired.")
-            return
-        if status not in ("lobby", "active"):
-            await ctx.send("The raid has already ended.")
-            return
-        if ctx.author.id != leader_id and not await is_raid_admin(ctx.bot, ctx.author):
-            await ctx.send("Only the **Raid Host** or an Admin can kick members.")
-            return
-        if member.id == leader_id:
-            await ctx.send(f"The host cannot be kicked. Use `{PREFIX}raid leave` or `{PREFIX}raid cancel`.")
-            return
-        if member.id in get_raid_attackers(raid_id):
-            await ctx.send(f"Cannot kick {member.mention} while their attack is still in progress.")
-            return
-        cur = conn.execute(
-            "DELETE FROM raid_members WHERE raid_id=? AND user_id=?",
-            (raid_id, member.id),
-        )
-        if cur.rowcount > 0:
-            conn.execute(
-                "DELETE FROM raid_damage WHERE raid_id=? AND user_id=?",
-                (raid_id, member.id),
-            )
-        conn.commit()
-    if cur.rowcount == 0:
-        await ctx.send(f"{member.mention} is not in Raid `#{raid_id}`.")
+            conn.commit()
+            err_msg = "You are not in an active raid."
+        else:
+            expire_raid_if_needed(conn, raid_id, commit=False)
+            boss = conn.execute(
+                "SELECT leader_id, status FROM raid_bosses WHERE raid_id=?",
+                (raid_id,),
+            ).fetchone()
+            if not boss:
+                conn.commit()
+                err_msg = "Raid not found."
+            else:
+                leader_id, status = boss
+                if status == "expired":
+                    conn.commit()
+                    err_msg = "The raid has expired."
+                elif status == "active":
+                    conn.commit()
+                    err_msg = "Cannot kick members after the raid has started."
+                elif status != "lobby":
+                    conn.commit()
+                    err_msg = "The raid has already ended."
+                elif ctx.author.id != leader_id and not is_adm:
+                    conn.commit()
+                    err_msg = "Only the **Raid Host** or an Admin can kick members."
+                elif member.id == leader_id:
+                    conn.commit()
+                    err_msg = f"The host cannot be kicked. Use `{PREFIX}raid leave`."
+                else:
+                    cur = conn.execute(
+                        "DELETE FROM raid_members WHERE raid_id=? AND user_id=?",
+                        (raid_id, member.id),
+                    )
+                    if cur.rowcount == 0:
+                        conn.commit()
+                        err_msg = f"{member.mention} is not in Raid `#{raid_id}`."
+                    else:
+                        conn.execute(
+                            "DELETE FROM raid_damage WHERE raid_id=? AND user_id=?",
+                            (raid_id, member.id),
+                        )
+                        conn.commit()
+
+    if err_msg:
+        await ctx.send(err_msg)
         return
     await ctx.send(f"{ICONS['cleared']} {member.mention} has been removed from Raid `#{raid_id}`.")
 
@@ -8559,7 +8665,7 @@ HELP_CATEGORIES = {
             ("floors", "", "List solo Floor stages"),
             ("floor", "<number>", "Start a solo Floor battle"),
             ("towers", "", "List team Tower stages"),
-            ("tower <1-12> [easy|medium|hard|impossible]", "<number>", "Start a team Tower battle"),
+            ("tower", "<1-12> [easy|medium|hard|impossible]", "Start a team Tower battle"),
             ("map", "", "View stage map / progression"),
             ("raid", "<subcommand>", "Server co-op Raid Boss mode"),
             ("testbattle", "[solo|team]", "Dummy battle simulation for testing skills"),
@@ -8576,7 +8682,7 @@ HELP_CATEGORIES = {
             ("help", "[command]", "Show this command guide"),
             ("cooldown", "", "Check active cooldowns & raid entries"),
             ("profile", "[@user] [game]", "View profile, economy, progression, & active team"),
-            ("setfav", "[game] <char|clear>", "Set showcase character for !profile"),
+            ("setfav", "[game] <char|clear>", f"Set showcase character for {PREFIX}profile"),
             ("quest", "[daily|weekly]", "View & claim Daily and Weekly Quests"),
         ],
     },
