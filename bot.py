@@ -37,10 +37,11 @@ _VS_MIN_SIDE = 760  # the VS picture is 1280x720, so bigger art only wastes RAM
 _VS_SHRINK_LOCK = asyncio.Lock()  # shrink one image at a time (each is ~16 MB when opened)
 
 import discord
-from discord.ext import commands
 from dotenv import load_dotenv
 from discord.ext import commands, tasks
 from battle import (
+    DEFAULT_CRIT_DMG,
+    DEFAULT_CRIT_RATE,
     ELEMENT_ORDER,
     ELEMENT_STRONG_VS,
     ELEMENT_WEAK_VS,
@@ -173,15 +174,15 @@ RAID_TIERS = {
 }
 RAID_COOLDOWN_SEC = 10 * 60             # 10 minutes attack cooldown per user
 RAID_LOBBY_DURATION_SEC = 60 * 60       # 60 minutes to start after spawn
-RAID_SPAWN_ADMIN_ONLY = False           # Set to True if only Admin/Owner can run !raid spawn
+RAID_SPAWN_ADMIN_ONLY = False           # Set to True if only Admin/Owner can run ,raid spawn
 RAID_SPAWN_COOLDOWN_SEC = 30 * 60       # 30 minutes spawn cooldown per user (Admin/Owner bypass)
 RAID_MAX_ENTRIES = 5                    # Max stored raid entries per user
 RAID_ENTRY_REGEN_SEC = 3 * 3600         # +1 entry every 3 hours (stops when 5/5)
 RAID_DEFAULT_VISIBILITY = "private"     # "private" (default saat spawn) atau "public"
-RAID_AUTO_SPAWN_INTERVAL_SEC = 15 * 60  # Jeda auto-spawn di !raid lobbies (15 menit)
+RAID_AUTO_SPAWN_INTERVAL_SEC = 15 * 60  # Jeda auto-spawn di ,raid lobbies (15 menit)
 RAID_AUTO_SPAWN_COUNT = 5               # Jumlah boss yang langsung muncul sekali auto-spawn
 RAID_AUTO_SPAWN_MAX_OPEN = 50            # Batas maksimal auto-lobby yang masih kosong/unclaimed
-RAID_AUTO_SPAWN_IN_LOOP = True          # True: tetap spawn diam-diam di background tiap 30 menit
+RAID_AUTO_SPAWN_IN_LOOP = True          # True: tetap spawn diam-diam di background tiap 15 menit
 RAID_AUTO_TIER_WEIGHTS = {
     "easy": 35,
     "medium": 35,
@@ -544,6 +545,37 @@ def get_eidolon_bonus(char: dict, eidolon: int) -> dict:
         "revive": rev,
     }
 
+def format_eidolon_bonuses(eb: dict, prev: dict | None = None) -> str:
+    def _pct_delta(key: str) -> int:
+        return round((eb[key] - (prev[key] if prev else 0.0)) * 100)
+
+    def _num_delta(key: str) -> int:
+        return int(eb[key] - (prev[key] if prev else 0))
+
+    parts = []
+    if (v := _pct_delta("stat_pct")) > 0:
+        parts.append(f"HP/ATK/DEF `+{v}%`")
+    if (v := _num_delta("spd")) > 0:
+        parts.append(f"SPD `+{v}`")
+    if (v := _pct_delta("crit_rate")) > 0:
+        parts.append(f"CRIT Rate `+{v}%`")
+    if (v := _pct_delta("crit_dmg")) > 0:
+        parts.append(f"CRIT DMG `+{v}%`")
+    if (v := _pct_delta("dmg_bonus")) > 0:
+        parts.append(f"DMG Bonus `+{v}%`")
+    if (v := _pct_delta("def_ignore")) > 0:
+        parts.append(f"DEF Ignore `+{v}%`")
+    if (v := _num_delta("start_energy")) > 0:
+        parts.append(f"Start EN `+{v}`")
+    if (v := _pct_delta("dmg_reduction")) > 0:
+        parts.append(f"DMG Reduction `+{v}%`")
+    if _pct_delta("open_shield_pct") > 0:
+        parts.append(f"Start Shield `{round(eb['open_shield_pct'] * 100)}% HP`")
+    if eb["revive"] and not (prev and prev["revive"]):
+        parts.append("Revive `1× (1 HP)`")
+
+    return " • ".join(parts) if parts else "None"
+
 def compute_stats(
     char: dict,
     copies: int = 1,
@@ -578,6 +610,7 @@ def compute_stats(
         "level": level,
         "ascension": asc,
         "level_cap": level_cap_for_ascension(asc),
+        "eidolon_bonus": eb,
     }
 
 def find_char(game: dict, query: str) -> dict | None:
@@ -917,7 +950,7 @@ def init_db():
             )
 
 
-START_EXEMPT_COMMANDS = {"start"}  # hapus "help" kalau mau benar-benar cuma !start
+START_EXEMPT_COMMANDS = {"start"}  # hapus "help" kalau mau benar-benar cuma ,start
 
 
 class NotStartedError(commands.CheckFailure):
@@ -3154,6 +3187,7 @@ def build_character_embed(
     level: int = 1,
     ascension: int | None = None,
     use_element_color: bool = False,
+    show_eidolon_bonus: bool = False,
 ) -> tuple[discord.Embed, discord.File | None]:
     stars = "★" * char["rarity"]
     color = (
@@ -3168,19 +3202,6 @@ def build_character_embed(
     weak_list = ELEMENT_WEAK_VS.get(el, [])
     if weak_list:
         desc_line += f"\nWeak vs.: {format_element_list(weak_list)}"
-
-    tags = []
-    if copies is not None:
-        tags.append(f"Lv.{level}")
-        if copies > 1:
-            tags.append(f"E{min(copies - 1, MAX_EIDOLON)}")
-    tag_text = f" • {' '.join(tags)}" if tags else ""
-
-    embed = discord.Embed(
-        title=f"{stars} {char['name']}{tag_text}",
-        description=desc_line,
-        color=color,
-    )
 
     st = compute_stats(char, copies=copies, level=level, ascension=ascension) if copies is not None else None
     tags = []
@@ -3197,12 +3218,34 @@ def build_character_embed(
         color=color,
     )
 
-    if st is not None and (copies > 1 or st["level"] > 1 or st["ascension"] > 0):
-        stats_name = f"Combat Stats (Lv.{st['level']} • A{st['ascension']} • E{st['eidolon']})"
-        stats_val = (
-            f"{ICONS['hp']} HP `{st['hp']}` *({char['hp']})* • {ICONS['atk']} ATK `{st['atk']}` *({char['atk']})*\n"
-            f"{ICONS['def']} DEF `{st['def']}` *({char['def']})* • {ICONS['spd']} SPD `{st['spd']}` *({char['spd']})*"
-        )
+    if st is not None:
+        if copies > 1 or st["level"] > 1 or st["ascension"] > 0:
+            stats_name = f"Combat Stats (Lv.{st['level']} • A{st['ascension']} • E{st['eidolon']})"
+            stats_val = (
+                f"{ICONS['hp']} HP `{st['hp']}` *({char['hp']})* • {ICONS['atk']} ATK `{st['atk']}` *({char['atk']})*\n"
+                f"{ICONS['def']} DEF `{st['def']}` *({char['def']})* • {ICONS['spd']} SPD `{st['spd']}` *({char['spd']})*"
+            )
+        else:
+            stats_name = "Base Stats (Lv.1 • A0 • E0)"
+            stats_val = (
+                f"{ICONS['hp']} HP `{char['hp']}` • {ICONS['atk']} ATK `{char['atk']}` • "
+                f"{ICONS['def']} DEF `{char['def']}` • {ICONS['spd']} SPD `{char['spd']}`"
+            )
+
+        if show_eidolon_bonus:
+            base_cr = round(DEFAULT_CRIT_RATE * 100)
+            base_cd = round(DEFAULT_CRIT_DMG * 100)
+            eb = st["eidolon_bonus"]
+            cr_bonus = round(eb["crit_rate"] * 100)
+            cd_bonus = round(eb["crit_dmg"] * 100)
+            total_cr = min(100, base_cr + cr_bonus)
+            total_cd = base_cd + cd_bonus
+            cr_note = f" *(+{cr_bonus}%)*" if cr_bonus > 0 else ""
+            cd_note = f" *(+{cd_bonus}%)*" if cd_bonus > 0 else ""
+            stats_val += (
+                f"\n{ICONS['target']} CRIT Rate `{total_cr}%`{cr_note} • "
+                f"{ICONS['ult']} CRIT DMG `{total_cd}%`{cd_note}"
+            )
     else:
         stats_name = "Base Stats"
         stats_val = (
@@ -3211,6 +3254,22 @@ def build_character_embed(
         )
 
     embed.add_field(name=stats_name, value=stats_val, inline=False)
+
+    if show_eidolon_bonus and st is not None:
+        cur_eid = st["eidolon"]
+        eb = st["eidolon_bonus"]
+        eid_lines = [
+            f"**Active (E{cur_eid}):** {format_eidolon_bonuses(eb)}"
+            if cur_eid > 0
+            else "**Active (E0):** None"
+        ]
+        if cur_eid < MAX_EIDOLON:
+            nxt_eb = get_eidolon_bonus(char, cur_eid + 1)
+            eid_lines.append(f"**Next (E{cur_eid + 1}):** {format_eidolon_bonuses(nxt_eb, prev=eb)}")
+        else:
+            eid_lines.append("**Max Eidolon Reached (E6)**")
+        embed.add_field(name=f"{ICONS['star']} Eidolon Bonus", value="\n".join(eid_lines), inline=False)
+
     embed.add_field(name=f"{ICONS['skill']} Skill", value=format_ability(char.get("skill")), inline=False)
     embed.add_field(name=f"{ICONS['ult']} Ultimate", value=format_ability(char.get("ultimate")), inline=False)
     embed.set_footer(text=footer_text)
@@ -3229,7 +3288,6 @@ def build_character_embed(
         embed.set_image(url=f"attachment://{filename}")
 
     return embed, file_obj
-
 
 def execute_pull_one(
     user: discord.abc.User, game: dict
@@ -5245,7 +5303,7 @@ class BannerView(OwnerView):
 
         if options:
             select = discord.ui.Select(
-                placeholder="Select active banner for !pull...",
+                placeholder="Select active banner for ,pull...",
                 min_values=1,
                 max_values=1,
                 options=options,
@@ -5264,7 +5322,7 @@ class BannerView(OwnerView):
         self.add_item(pull1_btn)
 
         pull10_btn = discord.ui.Button(
-            label=f"Pull 10x ({PULL_COST * 10})",
+            label=f"Pull 10x ({PULL10_COST:,})",
             style=discord.ButtonStyle.success,
             emoji="🌟",
             row=1,
@@ -5723,6 +5781,7 @@ async def card(ctx, *, query: str):
                 level=lvl,
                 ascension=asc,
                 use_element_color=True,
+                show_eidolon_bonus=True,
             )
             if file_obj is not None:
                 await ctx.send(embed=embed, file=file_obj)
@@ -6340,7 +6399,7 @@ async def admin_resetdaily(ctx, member: discord.Member):
         )
         conn.commit()
 
-    await ctx.send(f"{ICONS['cleared']} Reset `!daily` cooldown and daily replay limits for {member.mention}.")
+    await ctx.send(f"{ICONS['cleared']} Reset `,daily` cooldown and daily replay limits for {member.mention}.")
 
 @admin_group.command(name="resetraid", aliases=["raidcd", "resetentries"])
 @is_bot_admin()
@@ -6925,7 +6984,7 @@ def try_join_raid(
     guild_id: int | None,
     now: float | None = None,
 ) -> tuple[bool, str, dict | None]:
-    """Helper atomic join untuk !raid join dan dropdown !raid lobbies (tanpa commit)."""
+    """Helper atomic join untuk ,raid join dan dropdown ,raid lobbies (tanpa commit)."""
     if now is None:
         now = time.time()
     expire_raid_if_needed(conn, raid_id, commit=False, now=now)
@@ -7202,7 +7261,7 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
     elif status == "active":
         embed.set_footer(
             text=(
-                f"Attack: {PREFIX}raid attack • Leave: {PREFIX}raid leave • "
+                f"Attack: {PREFIX}raid attack • Leave: {PREFIX}raid leave"
             )
         )
     else:
@@ -7494,8 +7553,7 @@ async def raid_expiry_loop():
                 expired_list.append((r_id, ch_id, prev_status, mem_cnt))
 
         if RAID_AUTO_SPAWN_IN_LOOP:
-            for g in bot.guilds:
-                maybe_auto_spawn_raid(conn, None, channel_id=None, now=now)
+            maybe_auto_spawn_raid(conn, None, channel_id=None, now=now)
         conn.commit()
 
     for r_id, ch_id, prev_status, mem_cnt in expired_list:
@@ -7509,8 +7567,9 @@ async def raid_expiry_loop():
                 channel = await bot.fetch_channel(ch_id)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 continue
+        lobby_dur_label = format_duration(RAID_LOBBY_DURATION_SEC)
         reason = (
-            f"30-minute start deadline passed — Raid #{r_id} expired."
+            f"{lobby_dur_label} start deadline passed — Raid #{r_id} expired."
             if prev_status == "lobby"
             else f"Battle time ran out — Raid #{r_id} expired."
         )
@@ -8000,7 +8059,10 @@ class RaidView(discord.ui.View):
             leader_id, tier_key, status = boss
             if status == "expired":
                 conn.commit()
-                embed = build_raid_embed(self.raid_id, note="Raid expired after passing 30 minutes.")
+                embed = build_raid_embed(
+                    self.raid_id,
+                    note=f"Raid expired after passing {format_duration(RAID_LOBBY_DURATION_SEC)}.",
+                )
                 self.stop()
                 await interaction.response.edit_message(embed=embed, view=None)
                 return
@@ -8169,7 +8231,7 @@ async def raid_spawn(ctx, tier: str = "easy", *, char_query: str | None = None):
             conn.commit()
             await ctx.send(
                 f"You already have an active raid (**`#{cur_raid}`**)! "
-                f"View it with `{PREFIX}raid`, leave it with `{PREFIX}raid leave` (sends it to `{PREFIX}raid lobbies`), "
+                f"View it with `{PREFIX}raid` or leave it with `{PREFIX}raid leave` (sends it to `{PREFIX}raid lobbies`)."
             )
             return
 
@@ -8233,7 +8295,7 @@ async def raid_spawn(ctx, tier: str = "easy", *, char_query: str | None = None):
         note=(
             f"Spawned by {ctx.author.display_name} "
             f"(Entries: {entries_now}/{RAID_MAX_ENTRIES} — deducted on start) • "
-            f"Use !raid set public/private"
+            f"Use {PREFIX}raid set public/private"
         ),
     )
     view = RaidView(raid_id, status="lobby")
@@ -8577,7 +8639,7 @@ async def raid_leave(ctx):
                 conn.execute("DELETE FROM raid_bosses WHERE raid_id=?", (raid_id,))
                 deleted_raid = True
             else:
-                # Masih status 'lobby' -> kembalikan ke !raid lobbies supaya bisa diklaim orang lain
+                # Masih status 'lobby' -> kembalikan ke ,raid lobbies supaya bisa diklaim orang lain
                 conn.execute(
                     "UPDATE raid_bosses SET leader_id=NULL, visibility='public' WHERE raid_id=?",
                     (raid_id,),
@@ -8691,15 +8753,15 @@ class QuestView(OwnerView):
         await interaction.response.edit_message(embed=self.make_embed(snap), view=self)
 
         if res["jades_gained"] == 0 and res["shards_gained"] == 0:
-            await interaction.followup.send("Tidak ada reward quest yang siap diklaim.", ephemeral=True)
+            await interaction.followup.send("No reward quest that is ready to be claimed.", ephemeral=True)
             return
 
         label = "Daily" if self.period == "daily" else "Weekly"
         parts = []
         if res["claimed_titles"]:
-            parts.append(f"**{len(res['claimed_titles'])}** quest diklaim")
+            parts.append(f"**{len(res['claimed_titles'])}** quest claimed")
         if res["bonus_claimed_now"]:
-            parts.append(f"**Bonus Complete {label}** terbuka!")
+            parts.append(f"**Bonus Complete {label}** opened!")
         detail = " • ".join(parts)
 
         await interaction.followup.send(
