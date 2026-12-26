@@ -1211,12 +1211,15 @@ def get_ability_name(ability_id: str | None) -> str:
     return ability_id
 
 
-def format_ability(ability_id: str | None) -> str:
+def format_ability(ability_id: str | None, title_only: bool = False) -> str:
     if not ability_id:
         return "None assigned"
     ab = ABILITIES.get(ability_id)
     if not ab:
         return f"Missing ability ID: `{ability_id}`"
+
+    if title_only:
+        return f"**{ab['name']}**"
 
     meta = [ab.get("slot", "any").upper(), ab.get("target", "?")]
     if ab.get("energy_gain"):
@@ -3270,8 +3273,8 @@ def build_character_embed(
             eid_lines.append("**Max Eidolon Reached (E6)**")
         embed.add_field(name=f"{ICONS['star']} Eidolon Bonus", value="\n".join(eid_lines), inline=False)
 
-    embed.add_field(name=f"{ICONS['skill']} Skill", value=format_ability(char.get("skill")), inline=False)
-    embed.add_field(name=f"{ICONS['ult']} Ultimate", value=format_ability(char.get("ultimate")), inline=False)
+    embed.add_field(name=f"{ICONS['skill']} Skill", value=format_ability(char.get("skill"), title_only=True), inline=False)
+    embed.add_field(name=f"{ICONS['ult']} Ultimate", value=format_ability(char.get("ultimate"), title_only=True), inline=False)
     embed.set_footer(text=footer_text)
 
     icon = char.get("icon") or ""
