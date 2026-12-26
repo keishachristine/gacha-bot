@@ -5,6 +5,7 @@ import os
 import random
 import sqlite3
 import time
+import weakref
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from io import BytesIO
@@ -6724,6 +6725,7 @@ def get_raid_status(raid_id: int) -> str | None:
 
 ACTIVE_RAID_MESSAGES: dict[int, discord.Message] = {}  # keyed by raid_id
 ACTIVE_RAID_ATTACKERS: dict[int, set[int]] = {}  # {raid_id: {user_id, ...}}
+LIVE_RAID_VIEWS: "weakref.WeakSet[RaidView]" = weakref.WeakSet()
 
 
 def get_raid_attackers(raid_id: int) -> set[int]:
@@ -6750,16 +6752,28 @@ async def disable_old_raid_message(raid_id: int, exclude_id: int | None = None) 
     msg = ACTIVE_RAID_MESSAGES.get(raid_id)
     if msg is None or (exclude_id is not None and msg.id == exclude_id):
         return
+    ACTIVE_RAID_MESSAGES.pop(raid_id, None)
+    await _retire_raid_message(msg)
+
+
+async def _retire_raid_message(msg: discord.Message) -> None:
+    # Stop the old view too. Otherwise every old board of a raid times out at the
+    # same moment and edits its message, which hits Discord's rate limit (429).
+    for view in list(LIVE_RAID_VIEWS):
+        if view.message is not None and view.message.id == msg.id:
+            view.stop()
     try:
         await msg.edit(view=None)
     except (discord.NotFound, discord.Forbidden, discord.HTTPException):
         pass
-    ACTIVE_RAID_MESSAGES.pop(raid_id, None)
 
 
 async def remember_raid_message(raid_id: int, msg: discord.Message) -> None:
-    await disable_old_raid_message(raid_id, exclude_id=msg.id)
+    # Save the new board before any await, so two attacks at once cannot lose one.
+    old = ACTIVE_RAID_MESSAGES.get(raid_id)
     ACTIVE_RAID_MESSAGES[raid_id] = msg
+    if old is not None and old.id != msg.id:
+        await _retire_raid_message(old)
 
 def _auto_spawn_meta_key(guild_id: int | None) -> str:
     return f"raid_auto_spawn_ts:{guild_id if guild_id is not None else 'global'}"    
@@ -7902,6 +7916,7 @@ class RaidView(discord.ui.View):
         self.raid_id = raid_id
         self.message: discord.Message | None = None
         self.busy_users: set[int] = set()
+        LIVE_RAID_VIEWS.add(self)
 
         if status == "lobby":
             start_btn = discord.ui.Button(label="Start Raid", style=discord.ButtonStyle.success, emoji="▶️")
