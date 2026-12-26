@@ -503,6 +503,45 @@ def floor_first_clear_reward(floor_num: int) -> tuple[int, int]:
 def floor_replay_reward(floor_num: int) -> tuple[int, int]:
     return 40 + floor_num * 20, 1
 
+EIDOLON_CURVES = {
+    4: {
+        # (stat_pct, spd, crit_rate, crit_dmg, dmg_bonus, def_ignore, start_en, dr, open_shield, revive)
+        0: (0.00, 0, 0.00, 0.00, 0.00, 0.00, 0,  0.00, 0.00, False),
+        1: (0.04, 0, 0.00, 0.00, 0.00, 0.00, 15, 0.00, 0.00, False),
+        2: (0.08, 1, 0.05, 0.00, 0.00, 0.00, 15, 0.00, 0.00, False),
+        3: (0.12, 1, 0.05, 0.00, 0.05, 0.00, 15, 0.00, 0.00, False),
+        4: (0.16, 2, 0.05, 0.10, 0.05, 0.00, 15, 0.00, 0.00, False),
+        5: (0.20, 2, 0.05, 0.10, 0.08, 0.00, 15, 0.00, 0.00, False),
+        6: (0.24, 3, 0.08, 0.15, 0.10, 0.00, 25, 0.05, 0.00, False),
+    },
+    5: {
+        0: (0.00, 0, 0.00, 0.00, 0.00, 0.00, 0,  0.00, 0.00, False),
+        1: (0.05, 0, 0.08, 0.15, 0.00, 0.00, 20, 0.00, 0.00, False),
+        2: (0.10, 2, 0.08, 0.15, 0.00, 0.10, 20, 0.00, 0.00, False),
+        3: (0.15, 2, 0.08, 0.15, 0.06, 0.10, 20, 0.00, 0.00, False),
+        4: (0.20, 3, 0.12, 0.20, 0.06, 0.10, 20, 0.06, 0.15, False),
+        5: (0.25, 3, 0.12, 0.20, 0.12, 0.10, 20, 0.06, 0.15, False),
+        6: (0.30, 4, 0.15, 0.30, 0.15, 0.18, 40, 0.10, 0.15, True),
+    },
+}
+
+
+def get_eidolon_bonus(char: dict, eidolon: int) -> dict:
+    r = 5 if int(char.get("rarity", 4)) >= 5 else 4
+    e = max(0, min(MAX_EIDOLON, int(eidolon)))
+    stat_pct, spd, cr, cd, dmg_b, def_ign, start_en, dr, shd, rev = EIDOLON_CURVES[r][e]
+    return {
+        "stat_pct": stat_pct,
+        "spd": spd,
+        "crit_rate": cr,
+        "crit_dmg": cd,
+        "dmg_bonus": dmg_b,
+        "def_ignore": def_ign,
+        "start_energy": start_en,
+        "dmg_reduction": dr,
+        "open_shield_pct": shd,
+        "revive": rev,
+    }
 
 def compute_stats(
     char: dict,
@@ -524,9 +563,10 @@ def compute_stats(
         lvl_mult = 1.95 + 0.015 * (level - 20)
 
     asc_mult = lvl_mult + 0.03 * asc
-    eid_mult = 1.0 + 0.05 * eidolon
+    eb = get_eidolon_bonus(char, eidolon)
+    eid_mult = 1.0 + eb["stat_pct"]
     total_mult = asc_mult * eid_mult
-    spd_bonus = (min(level, 20) - 1) // 4 + max(0, level - 20) // 10 + eidolon // 2
+    spd_bonus = (min(level, 20) - 1) // 4 + max(0, level - 20) // 10 + eb["spd"]
 
     return {
         "hp": round(int(char["hp"]) * total_mult),
@@ -1173,6 +1213,7 @@ def char_to_unit(
     ult_meta = ABILITIES.get(ult_id, {}) if ult_id else {}
     max_en = int(ult_meta.get("energy_cost", 100))
 
+    eb = st["eidolon_bonus"]
     el = normalize_element(char.get("element")) or char["element"]
     return Unit(
         uid=uid,
@@ -1187,6 +1228,14 @@ def char_to_unit(
         ult_id=ult_id,
         max_energy=max_en,
         weaknesses=list(ELEMENT_WEAK_VS.get(el, [])),
+        energy=min(max_en, eb["start_energy"]),
+        shield=round(st["hp"] * eb["open_shield_pct"]),
+        bonus_crit_rate=eb["crit_rate"],
+        bonus_crit_dmg=eb["crit_dmg"],
+        bonus_def_ignore=eb["def_ignore"],
+        dmg_bonus=eb["dmg_bonus"],
+        dmg_reduction=eb["dmg_reduction"],
+        e6_revive=eb["revive"],
     )
 
 # ---------- Interactive Battle Views ----------

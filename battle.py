@@ -109,6 +109,12 @@ class Unit:
     crit_dmg: float = DEFAULT_CRIT_DMG
     evasion: float = 0.06
     accuracy: float = 0.0
+    bonus_crit_rate: float = 0.0
+    bonus_crit_dmg: float = 0.0
+    bonus_def_ignore: float = 0.0
+    dmg_bonus: float = 0.0
+    dmg_reduction: float = 0.0
+    e6_revive: bool = False
 
     hp: int = 0
     shield: int = 0
@@ -165,6 +171,9 @@ class Unit:
             self.weaknesses = list(ELEMENT_WEAK_VS[self.element])
         if self.hp <= 0:
             self.hp = self.max_hp
+            # di akhir Unit.__post_init__:
+        self.crit_rate = max(0.0, min(1.0, self.crit_rate + self.bonus_crit_rate))
+        self.crit_dmg = max(1.0, self.crit_dmg + self.bonus_crit_dmg)
 
     @property
     def atk(self) -> int:
@@ -593,11 +602,16 @@ def _apply_damage(
             and attacker.team != target.team
             and state.teams[attacker.team].ruan_mei is not None
         )
-        eff_def_ignore = min(1.0, def_ignore + (0.25 if rm_active else 0.0))
+        atk_ign = attacker.bonus_def_ignore if attacker is not None else 0.0
+        eff_def_ignore = min(1.0, def_ignore + atk_ign + (0.25 if rm_active else 0.0))
         eff_def = target.defense * max(0.0, 1.0 - eff_def_ignore)
         def_mult = 200.0 / (200.0 + eff_def)
         dmg *= def_mult
         dmg *= target.dmg_taken_mult
+        if attacker is not None and attacker.dmg_bonus > 0:
+            dmg *= 1.0 + attacker.dmg_bonus
+        if target.dmg_reduction > 0:
+            dmg *= max(0.10, 1.0 - target.dmg_reduction)
         if rm_active:
             dmg *= 1.15
         if (
@@ -696,6 +710,10 @@ def _apply_damage(
                 f"★ **Ashen Pact** saves **{target.name}** at 1 HP! (+30% ATK, +20% SPD)",
                 highlight=True,
             )
+        elif target.e6_revive:
+            target.hp = 1
+            target.e6_revive = False
+            state.log(f"★ **Eidolon 6** saves **{target.name}** at 1 HP!", highlight=True)
         else:
             target.hp = 0
             target.alive = False
