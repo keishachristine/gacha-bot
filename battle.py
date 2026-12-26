@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 MAX_ROUNDS = 20
 SUDDEN_DEATH_ROUND = 15
 RAID_AOE_SPLASH_MULT = 1.0  # 1.0 = 100% penuh ke semua party (turunkan ke 0.6–0.75 kalau terlalu sakit)
-RAID_BOSS_TRUE_DMG_MULT = 0.35  # Bos Raid cuma menerima 35% dari semua True DMG masuk
+RAID_BOSS_TRUE_DMG_MULT = 0.50  # Bos Raid cuma menerima 50% dari semua True DMG masuk
 RAID_BOSS_OUT_TRUE_DMG_CAP_PCT = 0.10  # Maks True DMG bos ke 1 pemain = 10% Max HP target
 DMG_VARIANCE = 0.07          # ±7% damage variance tiap hit
 DEFAULT_CRIT_RATE = 0.20     # 20% crit rate default
@@ -2358,7 +2358,7 @@ def run_battle(
             actor_uid=None,
             actor_name=None,
             actor_team=None,
-            events=[f"Battle begins!\\n**Turn Order:** {turn_order_text}"],
+            events=[f"Battle begins! **Turn Order:** {turn_order_text}"],
         )
     ]
 

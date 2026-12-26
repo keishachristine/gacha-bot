@@ -809,6 +809,276 @@
           "ultimate": "told_ya_magic"
         }
       ]
+    },
+    {
+      "floor": 46,
+      "map": "penacony",
+      "name": "Bloodhound Bartender",
+      "enemies": [
+        {
+          "name": "Gallagher",
+          "element": "Fire",
+          "weaknesses": ["Physical", "Wind", "Ice"],
+          "hp": 11520,
+          "atk": 1660,
+          "def": 1015,
+          "spd": 100,
+          "skill": "field_triage",
+          "ultimate": "pyre_nocturne"
+        }
+      ]
+    },
+    {
+      "floor": 47,
+      "map": "penacony",
+      "name": "Reverie Bellboy",
+      "enemies": [
+        {
+          "name": "Misha",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Physical", "Lightning"],
+          "hp": 11780,
+          "atk": 1745,
+          "def": 1005,
+          "spd": 98,
+          "skill": "meteor_storm",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 48,
+      "map": "penacony",
+      "name": "Emanator of Nihility",
+      "enemies": [
+        {
+          "name": "Acheron",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice", "Quantum"],
+          "hp": 12120,
+          "atk": 1825,
+          "def": 1045,
+          "spd": 104,
+          "skill": "dusk_severance",
+          "ultimate": "monochrome_finale"
+        }
+      ]
+    },
+    {
+      "floor": 49,
+      "map": "penacony",
+      "name": "Wrought in Iron",
+      "enemies": [
+        {
+          "name": "Archer",
+          "element": "Quantum",
+          "weaknesses": ["Imaginary", "Ice", "Lightning"],
+          "hp": 12460,
+          "atk": 1835,
+          "def": 1075,
+          "spd": 108,
+          "skill": "intellectual_midwifery",
+          "ultimate": "mirage_armory"
+        }
+      ]
+    },
+    {
+      "floor": 50,
+      "map": "penacony",
+      "name": "Knight of Beauty",
+      "enemies": [
+        {
+          "name": "Argenti",
+          "element": "Physical",
+          "weaknesses": ["Lightning", "Wind", "Fire"],
+          "hp": 12680,
+          "atk": 1910,
+          "def": 1030,
+          "spd": 106,
+          "skill": "one_time_offer",
+          "ultimate": "thorned_coronation"
+        }
+      ]
+    },
+    {
+      "floor": 51,
+      "map": "penacony",
+      "name": "All or Nothing",
+      "enemies": [
+        {
+          "name": "Aventurine",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum", "Ice", "Wind"],
+          "hp": 13240,
+          "atk": 1765,
+          "def": 1215,
+          "spd": 109,
+          "skill": "aegis_vow",
+          "ultimate": "citadel_impact"
+        }
+      ]
+    },
+    {
+      "floor": 52,
+      "map": "penacony",
+      "name": "Memokeeper's Arcana",
+      "enemies": [
+        {
+          "name": "Black Swan",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning", "Fire"],
+          "hp": 13380,
+          "atk": 1935,
+          "def": 1110,
+          "spd": 105,
+          "skill": "arc_surge",
+          "ultimate": "rupture_echo"
+        }
+      ]
+    },
+    {
+      "floor": 53,
+      "map": "penacony",
+      "name": "Galaxy Ranger's Duel",
+      "enemies": [
+        {
+          "name": "Boothill",
+          "element": "Physical",
+          "weaknesses": ["Lightning", "Wind", "Quantum"],
+          "hp": 13720,
+          "atk": 1970,
+          "def": 1105,
+          "spd": 111,
+          "skill": "deadeye_parley",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 54,
+      "map": "penacony",
+      "name": "Dazzling Ninjutsu",
+      "enemies": [
+        {
+          "name": "Rappa",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum", "Fire", "Ice"],
+          "hp": 13960,
+          "atk": 2045,
+          "def": 1130,
+          "spd": 100,
+          "skill": "one_time_offer",
+          "ultimate": "chroma_rampage"
+        }
+      ]
+    },
+    {
+      "floor": 55,
+      "map": "penacony",
+      "name": "Halovian Songbird",
+      "enemies": [
+        {
+          "name": "Robin",
+          "element": "Physical",
+          "weaknesses": ["Lightning", "Wind", "Ice"],
+          "hp": 14420,
+          "atk": 1995,
+          "def": 1165,
+          "spd": 106,
+          "skill": "silver_cadence",
+          "ultimate": "halcyon_crescendo"
+        }
+      ]
+    },
+    {
+      "floor": 56,
+      "map": "penacony",
+      "name": "Order's Conductor",
+      "enemies": [
+        {
+          "name": "Sunday",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum", "Lightning", "Wind"],
+          "hp": 14760,
+          "atk": 2030,
+          "def": 1200,
+          "spd": 100,
+          "skill": "vesper_edict",
+          "ultimate": "seventh_canticle"
+        }
+      ]
+    },
+    {
+      "floor": 57,
+      "map": "penacony",
+      "name": "King of Knights",
+      "enemies": [
+        {
+          "name": "Saber",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning", "Physical"],
+          "hp": 15140,
+          "atk": 2075,
+          "def": 1265,
+          "spd": 105,
+          "skill": "gale_scabbard",
+          "ultimate": "crownlight_cleave"
+        }
+      ]
+    },
+    {
+      "floor": 58,
+      "map": "penacony",
+      "name": "Masked Fool's Encore",
+      "enemies": [
+        {
+          "name": "Sparkle",
+          "element": "Quantum",
+          "weaknesses": ["Imaginary", "Wind", "Physical"],
+          "hp": 15680,
+          "atk": 1990,
+          "def": 1215,
+          "spd": 106,
+          "skill": "velvet_bluff",
+          "ultimate": "curtain_call"
+        }
+      ]
+    },
+    {
+      "floor": 59,
+      "map": "penacony",
+      "name": "Ever-Flame Dahlia",
+      "enemies": [
+        {
+          "name": "The Dahlia",
+          "element": "Fire",
+          "weaknesses": ["Physical", "Wind", "Quantum"],
+          "hp": 15820,
+          "atk": 2125,
+          "def": 1245,
+          "spd": 105,
+          "skill": "cinder_hex",
+          "ultimate": "pyre_nocturne"
+        }
+      ]
+    },
+    {
+      "floor": 60,
+      "map": "penacony",
+      "name": "Trailblaze: Watchmaker's Hat",
+      "enemies": [
+        {
+          "name": "Trailblazer (Harmony)",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum", "Fire", "Lightning"],
+          "hp": 16320,
+          "atk": 2060,
+          "def": 1340,
+          "spd": 110,
+          "skill": "meteor_storm",
+          "ultimate": "spotlight_encore"
+        }
+      ]
     }
   ]
 }

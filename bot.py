@@ -4812,34 +4812,43 @@ def find_ability(query: str) -> str | None:
     return None
 
 
-def build_ability_list_embed() -> discord.Embed:
-    skills = [
-        f"`{aid}` — **{ab['name']}** ({ICONS['energy']} +{ab.get('energy_gain', 35)} EN)"
-        for aid, ab in ABILITIES.items()
-        if ab.get("slot") == "skill"
-    ]
-    ults = [
-        f"`{aid}` — **{ab['name']}** ({ICONS['energy']} {ab.get('energy_cost', 100)} EN)"
-        for aid, ab in ABILITIES.items()
-        if ab.get("slot") == "ultimate"
-    ]
+ABILITIES_PER_PAGE = 10  # ubah ke 8 kalau mau lebih pendek di layar HP
+
+def _get_abilities_by_slot(tab: str) -> list[tuple[str, dict]]:
+    slot_name = "ultimate" if tab == "ultimate" else "skill"
+    return [(aid, ab) for aid, ab in ABILITIES.items() if ab.get("slot") == slot_name]
+
+
+def build_ability_list_embed(tab: str = "skill", page: int = 1) -> discord.Embed:
+    is_ult = tab == "ultimate"
+    items = _get_abilities_by_slot(tab)
+    total_pages = max(1, (len(items) + ABILITIES_PER_PAGE - 1) // ABILITIES_PER_PAGE)
+    page = max(1, min(page, total_pages))
+    chunk = items[(page - 1) * ABILITIES_PER_PAGE : page * ABILITIES_PER_PAGE]
+
+    icon = ICONS["ult"] if is_ult else ICONS["skill"]
+    label = "Ultimates" if is_ult else "Skills"
+    color = 0xE74C3C if is_ult else 0x3498DB
+
+    lines = []
+    for aid, ab in chunk:
+        en_txt = (
+            f"{ab.get('energy_cost', 100)} EN"
+            if is_ult
+            else f"+{ab.get('energy_gain', 35)} EN"
+        )
+        lines.append(f"**{ab.get('name', aid)}** — {ICONS['energy']} {en_txt}")
+
     embed = discord.Embed(
-        title=f"{ICONS['skill']} Shared Ability Pool ({len(ABILITIES)})",
-        color=0x9B59B6,
+        title=f"{icon} Shared Ability Pool — {label} ({len(items)})",
+        description="\n".join(lines) if lines else "None",
+        color=color,
     )
-    embed.add_field(
-        name=f"{ICONS['skill']} Skills ({len(skills)})",
-        value=_clip_lines(skills),
-        inline=False,
-    )
-    embed.add_field(
-        name=f"{ICONS['ult']} Ultimates ({len(ults)})",
-        value=_clip_lines(ults),
-        inline=False,
-    )
-    extra = " • Dropdown shows up to 25 each" if (len(skills) > 25 or len(ults) > 25) else ""
     embed.set_footer(
-        text=f"Select an ability from the dropdown or type {PREFIX}abilities <name/id>{extra}"
+        text=(
+            f"Page {page}/{total_pages} • Total: {len(ABILITIES)} abilities • "
+            f"Select below or type {PREFIX}abilities <name/id>"
+        )
     )
     return embed
 
@@ -4882,90 +4891,186 @@ def build_ability_detail_embed(ability_id: str) -> discord.Embed:
 
 
 class AbilitiesView(discord.ui.View):
-    def __init__(self, owner_id: int, selected_id: str | None = None):
+    def __init__(
+        self,
+        owner_id: int,
+        tab: str = "skill",
+        page: int = 1,
+        selected_id: str | None = None,
+    ):
         super().__init__(timeout=VIEW_TIMEOUT)
         self.owner_id = owner_id
+        self.tab = "ultimate" if tab == "ultimate" else "skill"
+        self.page = max(1, page)
+        self.total_pages = 1
+        self.selected_id = selected_id
         self.message: discord.Message | None = None
+        self._sync_items()
 
-        skill_items = [(aid, ab) for aid, ab in ABILITIES.items() if ab.get("slot") == "skill"]
-        ult_items = [(aid, ab) for aid, ab in ABILITIES.items() if ab.get("slot") == "ultimate"]
+    def current_embed(self) -> discord.Embed:
+        if self.selected_id and self.selected_id in ABILITIES:
+            return build_ability_detail_embed(self.selected_id)
+        return build_ability_list_embed(self.tab, self.page)
 
-        row = 0
-        if skill_items:
-            self._add_select("Select a Skill to view its description...", skill_items, "skill", row, selected_id)
-            row += 1
-        if ult_items:
-            self._add_select("Select an Ultimate to view its description...", ult_items, "ult", row, selected_id)
-            row += 1
+    def _sync_items(self) -> None:
+        self.clear_items()
+        skill_items = _get_abilities_by_slot("skill")
+        ult_items = _get_abilities_by_slot("ultimate")
+        items = ult_items if self.tab == "ultimate" else skill_items
+
+        self.total_pages = max(1, (len(items) + ABILITIES_PER_PAGE - 1) // ABILITIES_PER_PAGE)
+        self.page = max(1, min(self.page, self.total_pages))
+        chunk = items[(self.page - 1) * ABILITIES_PER_PAGE : self.page * ABILITIES_PER_PAGE]
+
+        is_ult = self.tab == "ultimate"
+        emoji_key = "ult" if is_ult else "skill"
+
+        # Row 0: Dropdown sesuai tab & halaman aktif (selalu <= ABILITIES_PER_PAGE)
+        if chunk:
+            options = []
+            for aid, ab in chunk:
+                en_txt = (
+                    f"{ab.get('energy_cost', 100)} EN"
+                    if is_ult
+                    else f"+{ab.get('energy_gain', 35)} EN"
+                )
+                target = ab.get("target", "?")
+                options.append(
+                    discord.SelectOption(
+                        label=ab.get("name", aid)[:100],
+                        value=aid,
+                        description=f"{aid} • {en_txt} • {target}"[:100],
+                        emoji=btn_emoji(emoji_key),
+                        default=(aid == self.selected_id),
+                    )
+                )
+            select = discord.ui.Select(
+                placeholder=(
+                    "Select an Ultimate to view its description..."
+                    if is_ult
+                    else "Select a Skill to view its description..."
+                ),
+                min_values=1,
+                max_values=1,
+                options=options,
+                row=0,
+            )
+            select.callback = self._on_select
+            self.add_item(select)
+
+        # Row 1: Tab Skills / Ultimates
+        skills_btn = discord.ui.Button(
+            label=f"Skills ({len(skill_items)})",
+            style=discord.ButtonStyle.primary if not is_ult else discord.ButtonStyle.secondary,
+            emoji=btn_emoji("skill"),
+            disabled=(not skill_items),
+            row=1,
+        )
+        skills_btn.callback = self._make_tab_cb("skill")
+        self.add_item(skills_btn)
+
+        ults_btn = discord.ui.Button(
+            label=f"Ultimates ({len(ult_items)})",
+            style=discord.ButtonStyle.primary if is_ult else discord.ButtonStyle.secondary,
+            emoji=btn_emoji("ult"),
+            disabled=(not ult_items),
+            row=1,
+        )
+        ults_btn.callback = self._make_tab_cb("ultimate")
+        self.add_item(ults_btn)
+
+        # Row 2: Pagination + Back to List
+        prev_btn = discord.ui.Button(
+            label="◀",
+            style=discord.ButtonStyle.secondary,
+            disabled=(self.page <= 1),
+            row=2,
+        )
+        prev_btn.callback = self._on_prev
+        self.add_item(prev_btn)
+
+        page_btn = discord.ui.Button(
+            label=f"{self.page}/{self.total_pages}",
+            style=discord.ButtonStyle.secondary,
+            disabled=True,
+            row=2,
+        )
+        self.add_item(page_btn)
+
+        next_btn = discord.ui.Button(
+            label="▶",
+            style=discord.ButtonStyle.secondary,
+            disabled=(self.page >= self.total_pages),
+            row=2,
+        )
+        next_btn.callback = self._on_next
+        self.add_item(next_btn)
 
         back_btn = discord.ui.Button(
             label="Back to List",
             style=discord.ButtonStyle.secondary,
             emoji="↩️",
-            disabled=(selected_id is None),
-            row=row,
+            disabled=(self.selected_id is None),
+            row=2,
         )
         back_btn.callback = self._on_back
         self.add_item(back_btn)
 
-    def _add_select(
-        self,
-        placeholder: str,
-        items: list[tuple[str, dict]],
-        emoji_key: str,
-        row: int,
-        selected_id: str | None,
-    ) -> None:
-        options = []
-        for aid, ab in items[:25]:
-            en_txt = (
-                f"{ab.get('energy_cost', 100)} EN"
-                if emoji_key == "ult"
-                else f"+{ab.get('energy_gain', 35)} EN"
-            )
-            target = ab.get("target", "?")
-            options.append(
-                discord.SelectOption(
-                    label=ab.get("name", aid)[:100],
-                    value=aid,
-                    description=f"{aid} • {en_txt} • {target}"[:100],
-                    emoji=btn_emoji(emoji_key),
-                    default=(aid == selected_id),
-                )
-            )
-
-        select = discord.ui.Select(
-            placeholder=placeholder,
-            min_values=1,
-            max_values=1,
-            options=options,
-            row=row,
-        )
-
-        async def _cb(interaction: discord.Interaction):
-            await self._on_select(interaction, select.values[0])
-
-        select.callback = _cb
-        self.add_item(select)
-
-    async def _on_select(self, interaction: discord.Interaction, aid: str) -> None:
-        detail_embed = build_ability_detail_embed(aid)
+    async def _check_owner(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
-            await interaction.response.send_message(embed=detail_embed, ephemeral=True)
+            await interaction.response.send_message(
+                "Only the player who ran this command can use these buttons.",
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    def _make_tab_cb(self, target_tab: str):
+        async def _cb(interaction: discord.Interaction) -> None:
+            if not await self._check_owner(interaction):
+                return
+            self.tab = target_tab
+            self.page = 1
+            self.selected_id = None
+            self._sync_items()
+            await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+        return _cb
+
+    async def _on_select(self, interaction: discord.Interaction) -> None:
+        aid = interaction.data["values"][0]
+        if interaction.user.id != self.owner_id:
+            await interaction.response.send_message(
+                embed=build_ability_detail_embed(aid),
+                ephemeral=True,
+            )
             return
-        self.stop()
-        new_view = AbilitiesView(self.owner_id, selected_id=aid)
-        new_view.message = interaction.message
-        await interaction.response.edit_message(embed=detail_embed, view=new_view)
+        self.selected_id = aid
+        self._sync_items()
+        await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+    async def _on_prev(self, interaction: discord.Interaction) -> None:
+        if not await self._check_owner(interaction):
+            return
+        self.page = max(1, self.page - 1)
+        self.selected_id = None
+        self._sync_items()
+        await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+    async def _on_next(self, interaction: discord.Interaction) -> None:
+        if not await self._check_owner(interaction):
+            return
+        self.page = min(self.total_pages, self.page + 1)
+        self.selected_id = None
+        self._sync_items()
+        await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
     async def _on_back(self, interaction: discord.Interaction) -> None:
-        if interaction.user.id != self.owner_id:
-            await interaction.response.send_message(embed=build_ability_list_embed(), ephemeral=True)
+        if not await self._check_owner(interaction):
             return
-        self.stop()
-        new_view = AbilitiesView(self.owner_id, selected_id=None)
-        new_view.message = interaction.message
-        await interaction.response.edit_message(embed=build_ability_list_embed(), view=new_view)
+        self.selected_id = None
+        self._sync_items()
+        await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
     async def on_timeout(self) -> None:
         for item in self.children:
@@ -4984,12 +5089,18 @@ async def list_abilities(ctx, *, query: str | None = None):
         if not aid:
             await ctx.send(f"Ability `{query}` not found. Check the list with `{PREFIX}abilities`.")
             return
-        view = AbilitiesView(ctx.author.id, selected_id=aid)
+        slot = ABILITIES[aid].get("slot", "skill")
+        tab = "ultimate" if slot == "ultimate" else "skill"
+        items = _get_abilities_by_slot(tab)
+        idx = next((i for i, (k, _) in enumerate(items) if k == aid), 0)
+        start_page = (idx // ABILITIES_PER_PAGE) + 1
+        view = AbilitiesView(ctx.author.id, tab=tab, page=start_page, selected_id=aid)
         view.message = await ctx.send(embed=build_ability_detail_embed(aid), view=view)
         return
 
-    view = AbilitiesView(ctx.author.id)
-    view.message = await ctx.send(embed=build_ability_list_embed(), view=view)
+    default_tab = "skill" if _get_abilities_by_slot("skill") else "ultimate"
+    view = AbilitiesView(ctx.author.id, tab=default_tab)
+    view.message = await ctx.send(embed=view.current_embed(), view=view)
 
 DEX_PER_PAGE = 8
 
