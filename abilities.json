@@ -211,6 +211,137 @@
       "target": "aoe",
       "energy_cost": 120,
       "description": "Deal 85% ATK + 80% DEF AoE (120% ATK + 120% DEF in solo). Consume all Bulwark stacks (max 4) for +25% DEF bonus DMG per stack and refresh a team Shield equal to 30% DEF + 10% DEF per stack (50% + 15% in solo) for 2 turns."
+    },
+    "thorned_coronation": {
+      "name": "Thorned Coronation",
+      "slot": "ultimate",
+      "type": "damage",
+      "target": "aoe",
+      "energy_cost": 120,
+      "description": "Alternates per cast. Odd: deal 115% ATK AoE (165% in solo) and gain +15% CRIT Rate (2t). Even: deal 150% ATK AoE (210% in solo) + 4 bounce hits (25% ATK each, 20% DEF ignore). On kill: refund 20 Energy."
+    },
+    "deadeye_parley": {
+      "name": "Deadeye Parley",
+      "slot": "skill",
+      "type": "damage",
+      "target": "single",
+      "energy_gain": 30,
+      "description": "Enter Duel with target (2t): gain 15% DMG Reduction vs other enemies and +1 Bounty stack (max 3; +1 extra on kill). Deal 80% ATK + 25% ATK True DMG per stack (1.25x in solo)."
+    },
+    "chroma_rampage": {
+      "name": "Chroma Rampage",
+      "slot": "ultimate",
+      "type": "stance",
+      "target": "self",
+      "energy_cost": 130,
+      "description": "Enter Overpaint (3 full turns): gain +25% SPD, +30% ATK, and 15% DEF ignore. Immediately launch a 110% ATK AoE slash (155% in solo) + 40% ATK True DMG to the highest-HP enemy."
+    },
+    "pyre_nocturne": {
+      "name": "Pyre Nocturne",
+      "slot": "ultimate",
+      "type": "aura",
+      "target": "field",
+      "energy_cost": 130,
+      "max_active_per_team": 1,
+      "description": "Apply -20% DEF (2t) to all enemies and open a 2-round field (max 1/team): ally hits against debuffed enemies trigger bonus Fire True DMG equal to 35% caster ATK (55% in solo) and heal the lowest-HP% ally for 4% caster ATK."
+    },
+    "spotlight_encore": {
+      "name": "Spotlight Encore",
+      "slot": "ultimate",
+      "type": "aura",
+      "target": "field",
+      "energy_cost": 120,
+      "max_active_per_team": 1,
+      "description": "2-round field (max 1/team): grant all allies Headliner (+10% SPD, +15% DMG). Whenever an ally attacks, deal bonus True DMG equal to 30% caster ATK (45% vs enemies <=50% HP; 55% in solo)."
+    },
+    "mirage_armory": {
+      "name": "Mirage Armory",
+      "slot": "ultimate",
+      "type": "damage",
+      "target": "single",
+      "energy_cost": 120,
+      "description": "Deal 190% ATK to target (+25% CRIT DMG on this hit) and gain 2 Charge stacks (max 4, 3t). Whenever an ally attacks (or on caster's turn in solo), consume 1 Charge to launch a 75% ATK follow-up (15% DEF ignore, +8 Energy)."
+    },
+    "dusk_severance": {
+      "name": "Dusk Severance",
+      "slot": "skill",
+      "type": "damage",
+      "target": "aoe",
+      "energy_gain": 30,
+      "description": "Deal 85% ATK to primary target and 45% ATK to other enemies (110% in solo), applying 1 Rift stack to each target hit (max 9). Gain +10 bonus Energy if primary target already had a debuff or stack."
+    },
+    "monochrome_finale": {
+      "name": "Monochrome Finale",
+      "slot": "ultimate",
+      "type": "damage",
+      "target": "aoe",
+      "energy_cost": 90,
+      "description": "Deal 140% ATK AoE (200% in solo) ignoring 25% DEF, consume all Rift stacks for +18% ATK True DMG per stack on each target, and apply +20% DMG taken (2t) on surviving enemies."
+    },
+    "silver_cadence": {
+      "name": "Silver Cadence",
+      "slot": "skill",
+      "type": "support",
+      "target": "team",
+      "energy_gain": 30,
+      "description": "Grant all living allies +25% DMG dealt and +12% ATK for 3 turns (in solo: +30% DMG and +20% ATK)."
+    },
+    "halcyon_crescendo": {
+      "name": "Halcyon Crescendo",
+      "slot": "ultimate",
+      "type": "aura",
+      "target": "field",
+      "energy_cost": 140,
+      "max_active_per_team": 1,
+      "description": "Enter Grand Chorus for 2 rounds (max 1/team): boost allies' ATK by 22% of caster ATK + 15% SPD, and deal 55% caster ATK bonus DMG (15% DEF ignore) whenever an ally attacks. Regenerates +8 Energy per ally attack (in solo: stay actionable and trigger bonus hit on own attacks)."
+    },
+    "vesper_edict": {
+      "name": "Vesper Edict",
+      "slot": "skill",
+      "type": "support",
+      "target": "ally",
+      "energy_gain": 30,
+      "description": "Target the highest-ATK living ally (self in solo): cleanse 1 debuff, grant +30% DMG dealt and +20% SPD (2t), and restore +10 Energy."
+    },
+    "seventh_canticle": {
+      "name": "Seventh Canticle",
+      "slot": "ultimate",
+      "type": "support",
+      "target": "ally",
+      "energy_cost": 130,
+      "description": "Target the highest-ATK living ally (self in solo): restore 25% of their max Energy (min +25 EN, capped at max) and grant Aureole for 3 turns (+15% CRIT Rate, +35% CRIT DMG; +20% ATK in solo)."
+    },
+    "velvet_bluff": {
+      "name": "Velvet Bluff",
+      "slot": "skill",
+      "type": "support",
+      "target": "ally",
+      "energy_gain": 30,
+      "description": "Target the highest-ATK living ally (self in solo): grant +40% CRIT DMG (2t) and +15% SPD (1t). Caster gains +1 Jest stack (max 3)."
+    },
+    "curtain_call": {
+      "name": "Curtain Call",
+      "slot": "ultimate",
+      "type": "support",
+      "target": "team",
+      "energy_cost": 110,
+      "description": "Restore +15 Energy to all other allies (self +15% ATK & +15 EN in solo) and grant team +20% DMG dealt & +10% CRIT Rate for 2t. If caster has 3 Jest stacks, consume them to boost DMG bonus to +35%."
+    },
+    "gale_scabbard": {
+      "name": "Gale Scabbard",
+      "slot": "skill",
+      "type": "damage",
+      "target": "aoe",
+      "energy_gain": 35,
+      "description": "Deal 75% ATK to primary target and 45% ATK to other enemies (105% in solo). Gain +1 Crest stack (max 3, +8% ATK per stack). At 3 stacks, consume all to gain +25 Energy and +15% DMG on next Ultimate."
+    },
+    "crownlight_cleave": {
+      "name": "Crownlight Cleave",
+      "slot": "ultimate",
+      "type": "damage",
+      "target": "aoe",
+      "energy_cost": 140,
+      "description": "Deal 175% ATK AoE (250% in solo) plus 4 random bounce hits (25% ATK each, 20% DEF ignore). Grant self +20% ATK & 15% DMG Reduction (2t) and refund 20 Energy."
     }
   }
 }

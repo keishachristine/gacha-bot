@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 MAX_ROUNDS = 20
 SUDDEN_DEATH_ROUND = 15
 RAID_AOE_SPLASH_MULT = 1.0  # 1.0 = 100% penuh ke semua party (turunkan ke 0.6–0.75 kalau terlalu sakit)
-RAID_BOSS_TRUE_DMG_MULT = 0.15  # Bos Raid cuma menerima 15% dari semua True DMG masuk
+RAID_BOSS_TRUE_DMG_MULT = 0.35  # Bos Raid cuma menerima 35% dari semua True DMG masuk
 RAID_BOSS_OUT_TRUE_DMG_CAP_PCT = 0.10  # Maks True DMG bos ke 1 pemain = 10% Max HP target
 DMG_VARIANCE = 0.07          # ±7% damage variance tiap hit
 DEFAULT_CRIT_RATE = 0.20     # 20% crit rate default
@@ -52,6 +52,7 @@ def normalize_element(element: str | None) -> str | None:
     key = element.strip().lower()
     return ELEMENT_LOOKUP.get(key) or ELEMENT_ALIASES.get(key)
 
+
 def _add_mod(
     mod_list: list[dict],
     pct: float,
@@ -73,7 +74,7 @@ def _add_mod(
     mod_list.append({"pct": pct, "turns": turns, "tag": tag})
 
 
-def _set_flat_mod(mod_list: list[dict], val: float, turns: int, tag: str) -> None:
+def _set_flat_mod(mod_list: list[dict], val: float, turns: int | None, tag: str) -> None:
     mod_list[:] = [m for m in mod_list if m.get("tag") != tag]
     if val != 0:
         mod_list.append({"val": val, "turns": turns, "tag": tag})
@@ -127,6 +128,10 @@ class Unit:
     dmg_taken_mods: list[dict] = field(default_factory=list)
     flat_atk_mods: list[dict] = field(default_factory=list)
     flat_def_mods: list[dict] = field(default_factory=list)
+    dmg_dealt_mods: list[dict] = field(default_factory=list)
+    crit_rate_mods: list[dict] = field(default_factory=list)
+    crit_dmg_mods: list[dict] = field(default_factory=list)
+    def_ignore_mods: list[dict] = field(default_factory=list)
 
     lifesteal_turns: int = 0
     lifesteal_pct: float = 0.0
@@ -157,6 +162,21 @@ class Unit:
     aegis_shield: int = 0
     aegis_shield_turns: int = 0
 
+    # Penacony / ability baru
+    thorned_count: int = 0
+    duel_target_uid: str | None = None
+    duel_turns: int = 0
+    bounty_stacks: int = 0
+    overpaint_turns: int = 0
+    mirage_charges: int = 0
+    mirage_turns: int = 0
+    rift_stacks: int = 0
+    jest_stacks: int = 0
+    crest_stacks: int = 0
+    next_ult_dmg_bonus: float = 0.0
+    aureole_turns: int = 0
+    grand_chorus_singing: bool = False
+
     total_dmg_dealt: int = 0
     total_heal_done: int = 0
 
@@ -171,7 +191,7 @@ class Unit:
             self.weaknesses = list(ELEMENT_WEAK_VS[self.element])
         if self.hp <= 0:
             self.hp = self.max_hp
-            # di akhir Unit.__post_init__:
+        # di akhir Unit.__post_init__:
         self.crit_rate = max(0.0, min(1.0, self.crit_rate + self.bonus_crit_rate))
         self.crit_dmg = max(1.0, self.crit_dmg + self.bonus_crit_dmg)
 
@@ -191,6 +211,22 @@ class Unit:
     def spd(self) -> int:
         mult = max(0.30, 1.0 + sum(m["pct"] for m in self.spd_mods))
         return max(1, round(self.base_spd * mult))
+
+    @property
+    def eff_dmg_bonus(self) -> float:
+        return max(0.0, self.dmg_bonus + sum(m["pct"] for m in self.dmg_dealt_mods))
+
+    @property
+    def eff_crit_rate(self) -> float:
+        return max(0.0, min(1.0, self.crit_rate + sum(m["pct"] for m in self.crit_rate_mods)))
+
+    @property
+    def eff_crit_dmg(self) -> float:
+        return max(1.0, self.crit_dmg + sum(m["pct"] for m in self.crit_dmg_mods))
+
+    @property
+    def eff_def_ignore(self) -> float:
+        return max(0.0, min(1.0, self.bonus_def_ignore + sum(m["pct"] for m in self.def_ignore_mods)))
 
     @property
     def dmg_taken_mult(self) -> float:
@@ -248,6 +284,9 @@ class TeamState:
     chrono: dict | None = None
     ashen_pact: dict | None = None
     ruan_mei: dict | None = None
+    pyre_nocturne: dict | None = None
+    spotlight_encore: dict | None = None
+    halcyon_crescendo: dict | None = None
 
 
 @dataclass
@@ -337,6 +376,26 @@ def _unit_tags(u: Unit) -> list[str]:
         tags.append("Taunt")
     if u.bulwark_stacks > 0:
         tags.append(f"Bwk×{u.bulwark_stacks}")
+    if u.duel_turns > 0:
+        tags.append(f"Duel {u.duel_turns}t")
+    if u.bounty_stacks > 0:
+        tags.append(f"Bty×{u.bounty_stacks}")
+    if u.overpaint_turns > 0:
+        tags.append(f"Paint {u.overpaint_turns}t")
+    if u.mirage_charges > 0:
+        tags.append(f"Mir×{u.mirage_charges}")
+    if u.rift_stacks > 0:
+        tags.append(f"Rift×{u.rift_stacks}")
+    if u.jest_stacks > 0:
+        tags.append(f"Jest×{u.jest_stacks}")
+    if u.crest_stacks > 0:
+        tags.append(f"Crest×{u.crest_stacks}")
+    if u.next_ult_dmg_bonus > 0:
+        tags.append("Ult+")
+    if u.aureole_turns > 0:
+        tags.append(f"Aur {u.aureole_turns}t")
+    if u.grand_chorus_singing:
+        tags.append("Singing")
     return tags
 
 
@@ -350,6 +409,12 @@ def _aura_tags(ts: TeamState) -> list[str]:
         auras.append(f"Ashen ({ts.ashen_pact['rounds_left']}r)")
     if ts.ruan_mei is not None:
         auras.append(f"Plum ({ts.ruan_mei['rounds_left']}r)")
+    if ts.pyre_nocturne is not None:
+        auras.append(f"Pyre ({ts.pyre_nocturne['rounds_left']}r)")
+    if ts.spotlight_encore is not None:
+        auras.append(f"Encore ({ts.spotlight_encore['rounds_left']}r)")
+    if ts.halcyon_crescendo is not None:
+        auras.append(f"Chorus ({ts.halcyon_crescendo['rounds_left']}r)")
     return auras
 
 
@@ -398,6 +463,7 @@ def _capture_snapshot(
         winner=winner,
     )
 
+
 def _pick_lowest_hp_pct(units: list[Unit], respect_taunt: bool = False) -> Unit:
     if respect_taunt:
         taunted = [u for u in units if u.taunt_active]
@@ -422,6 +488,20 @@ def _pick_hex_target(units: list[Unit], respect_taunt: bool = False) -> Unit:
     return min(units, key=lambda u: (u.hex_stacks, -u.max_hp, u.uid))
 
 
+def _pick_highest_atk(units: list[Unit]) -> Unit:
+    return max(units, key=lambda u: (u.atk, u.hp, u.uid))
+
+
+def _pick_support_ally(allies: list[Unit], caster: Unit, is_solo: bool) -> Unit:
+    if is_solo:
+        return caster
+    others = [a for a in allies if a.uid != caster.uid]
+    if not others:
+        return caster
+    active = [a for a in others if not a.grand_chorus_singing]
+    return _pick_highest_atk(active or others)
+
+
 def _grant_energy(unit: Unit, amount: int) -> int:
     if not unit.alive or unit.energy_lock_turns > 0 or amount <= 0:
         return 0
@@ -432,7 +512,15 @@ def _grant_energy(unit: Unit, amount: int) -> int:
 
 def _strip_buffs(target: Unit) -> int:
     removed = 0
-    for mod_list in (target.atk_mods, target.def_mods, target.spd_mods):
+    for mod_list in (
+        target.atk_mods,
+        target.def_mods,
+        target.spd_mods,
+        target.dmg_dealt_mods,
+        target.crit_rate_mods,
+        target.crit_dmg_mods,
+        target.def_ignore_mods,
+    ):
         before = len(mod_list)
         mod_list[:] = [m for m in mod_list if not (m["turns"] is not None and m["pct"] > 0)]
         removed += before - len(mod_list)
@@ -467,7 +555,15 @@ def _strip_buffs(target: Unit) -> int:
 
 def _cleanse_debuffs(unit: Unit) -> int:
     removed = 0
-    for mod_list in (unit.atk_mods, unit.def_mods, unit.spd_mods):
+    for mod_list in (
+        unit.atk_mods,
+        unit.def_mods,
+        unit.spd_mods,
+        unit.dmg_dealt_mods,
+        unit.crit_rate_mods,
+        unit.crit_dmg_mods,
+        unit.def_ignore_mods,
+    ):
         before = len(mod_list)
         mod_list[:] = [m for m in mod_list if not (m["turns"] is not None and m["pct"] < 0)]
         removed += before - len(mod_list)
@@ -489,7 +585,40 @@ def _cleanse_debuffs(unit: Unit) -> int:
     if unit.interpretation_stacks > 0:
         unit.interpretation_stacks = 0
         removed += 1
+    if unit.rift_stacks > 0:
+        unit.rift_stacks = 0
+        removed += 1
     return removed
+
+
+def _cleanse_one_debuff(unit: Unit) -> bool:
+    if unit.energy_lock_turns > 0:
+        unit.energy_lock_turns = 0
+        return True
+    if unit.hex_stacks > 0:
+        unit.hex_stacks = 0
+        return True
+    if unit.rift_stacks > 0:
+        unit.rift_stacks = 0
+        return True
+    if unit.interpretation_stacks > 0:
+        unit.interpretation_stacks = 0
+        return True
+    for i, m in enumerate(unit.dmg_taken_mods):
+        if m["turns"] is not None and m["pct"] > 0:
+            unit.dmg_taken_mods.pop(i)
+            return True
+    for mod_list in (unit.def_mods, unit.spd_mods, unit.atk_mods):
+        for i, m in enumerate(mod_list):
+            if m["turns"] is not None and m["pct"] < 0:
+                mod_list.pop(i)
+                return True
+    for flat_list in (unit.flat_atk_mods, unit.flat_def_mods):
+        for i, m in enumerate(flat_list):
+            if m["turns"] is not None and m["val"] < 0:
+                flat_list.pop(i)
+                return True
+    return False
 
 
 def _apply_shield(
@@ -545,6 +674,7 @@ def _apply_heal(
 
     return recovered
 
+
 def _count_debuffs(target: Unit) -> int:
     count = 0
     for mod_list in (target.atk_mods, target.def_mods, target.spd_mods):
@@ -558,7 +688,10 @@ def _count_debuffs(target: Unit) -> int:
         count += 1
     if target.interpretation_stacks > 0:
         count += 1
+    if target.rift_stacks > 0:
+        count += 1
     return count
+
 
 def _apply_damage(
     state: BattleState,
@@ -570,6 +703,7 @@ def _apply_damage(
     is_triggered: bool = False,
     label: str = "",
     is_ultimate: bool | None = None,
+    extra_crit_dmg: float = 0.0,
 ) -> tuple[int, bool]:
     if not target.alive or raw_dmg <= 0:
         return 0, False
@@ -602,16 +736,30 @@ def _apply_damage(
             and attacker.team != target.team
             and state.teams[attacker.team].ruan_mei is not None
         )
-        atk_ign = attacker.bonus_def_ignore if attacker is not None else 0.0
+        atk_ign = attacker.eff_def_ignore if attacker is not None else 0.0
         eff_def_ignore = min(1.0, def_ignore + atk_ign + (0.25 if rm_active else 0.0))
         eff_def = target.defense * max(0.0, 1.0 - eff_def_ignore)
         def_mult = 200.0 / (200.0 + eff_def)
         dmg *= def_mult
         dmg *= target.dmg_taken_mult
-        if attacker is not None and attacker.dmg_bonus > 0:
-            dmg *= 1.0 + attacker.dmg_bonus
+        if attacker is not None:
+            atk_dmg_bonus = attacker.eff_dmg_bonus
+            if (
+                attacker.team != target.team
+                and state.teams[attacker.team].spotlight_encore is not None
+            ):
+                atk_dmg_bonus += 0.15
+            if atk_dmg_bonus > 0:
+                dmg *= 1.0 + atk_dmg_bonus
         if target.dmg_reduction > 0:
             dmg *= max(0.10, 1.0 - target.dmg_reduction)
+        if (
+            target.duel_turns > 0
+            and attacker is not None
+            and attacker.team != target.team
+            and attacker.uid != target.duel_target_uid
+        ):
+            dmg *= 0.85
         if rm_active:
             dmg *= 1.15
         if (
@@ -641,10 +789,10 @@ def _apply_damage(
                 hit_tag = "graze"
             else:
                 dmg *= random.uniform(1.0 - DMG_VARIANCE, 1.0 + DMG_VARIANCE)
-                crit_rate = attacker.crit_rate + (WEAKNESS_CRIT_BONUS if weak_hit else 0.0)
+                crit_rate = attacker.eff_crit_rate + (WEAKNESS_CRIT_BONUS if weak_hit else 0.0)
                 crit_rate = max(0.0, min(1.0, crit_rate))
                 if random.random() < crit_rate:
-                    dmg *= attacker.crit_dmg
+                    dmg *= max(1.0, attacker.eff_crit_dmg + extra_crit_dmg)
                     hit_tag = "crit"
                     attacker.total_crits += 1
 
@@ -663,6 +811,18 @@ def _apply_damage(
         dmg *= 1.0 + 0.15 * (state.round_num - SUDDEN_DEATH_ROUND)
 
     dmg_int = max(1, round(dmg))
+
+    # Catat target unik yang kena hit langsung pada aksi ini (untuk trigger field / Mirage Armory)
+    action_hits = getattr(state, "_action_hit_targets", None)
+    if (
+        action_hits is not None
+        and not is_triggered
+        and attacker is not None
+        and attacker.team != target.team
+        and dmg_int > 0
+        and target.uid not in action_hits
+    ):
+        action_hits.append(target.uid)
 
     if is_true:
         shield_used = 0
@@ -719,6 +879,10 @@ def _apply_damage(
             target.alive = False
             killed = True
             state.log(f"✖ **{target.name}** is defeated!", highlight=True)
+            for u in state.units:
+                if u.duel_target_uid == target.uid:
+                    u.duel_target_uid = None
+                    u.duel_turns = 0
 
     if (
         target.alive
@@ -831,6 +995,137 @@ def _apply_damage(
                 attacker.counter_mark = min(2, attacker.counter_mark + 1)
             _grant_energy(target, 5)
     return dmg_int, killed
+
+
+def _resolve_ally_attack_triggers(
+    state: BattleState,
+    actor: Unit,
+    hit_target_uids: list[str],
+    skip_mirage_uids: set[str] | None = None,
+) -> None:
+    if not hit_target_uids:
+        return
+    ts = state.teams[actor.team]
+    is_solo = state.is_solo_side(actor.team)
+    unit_map = {u.uid: u for u in state.units}
+    living_hits = [
+        unit_map[uid]
+        for uid in hit_target_uids
+        if uid in unit_map and unit_map[uid].alive
+    ]
+    if not living_hits:
+        return
+
+    # 1) Pyre Nocturne — per unique living debuffed enemy hit
+    if ts.pyre_nocturne is not None:
+        pn = ts.pyre_nocturne
+        caster_atk = pn["caster_atk"]
+        mult = 0.55 if is_solo else 0.35
+        pn_caster = unit_map.get(pn.get("caster_uid", ""))
+        src = pn_caster if (pn_caster is not None and pn_caster.team == actor.team) else actor
+        for t in list(living_hits):
+            if not t.alive or _count_debuffs(t) <= 0:
+                continue
+            _apply_damage(
+                state,
+                t,
+                caster_atk * mult,
+                attacker=src,
+                is_true=True,
+                is_triggered=True,
+                label="Pyre Nocturne",
+            )
+            allies_now = state.living(actor.team)
+            if allies_now:
+                low_ally = _pick_lowest_hp_pct(allies_now)
+                healed = _apply_heal(state, low_ally, caster_atk * 0.04, healer=src)
+                if healed > 0:
+                    state.log(f"+ {low_ally.name} heals **{healed}** HP *(Pyre Nocturne)*")
+
+    living_hits = [t for t in living_hits if t.alive]
+    if not living_hits:
+        return
+
+    # 2) Spotlight Encore — per unique living enemy hit
+    if ts.spotlight_encore is not None:
+        se = ts.spotlight_encore
+        caster_atk = se["caster_atk"]
+        se_caster = unit_map.get(se.get("caster_uid", ""))
+        src = se_caster if (se_caster is not None and se_caster.team == actor.team) else actor
+        for t in list(living_hits):
+            if not t.alive:
+                continue
+            if is_solo:
+                mult = 0.55
+            else:
+                mult = 0.45 if t.hp_pct <= 0.50 else 0.30
+            _apply_damage(
+                state,
+                t,
+                caster_atk * mult,
+                attacker=src,
+                is_true=True,
+                is_triggered=True,
+                label="Spotlight Encore",
+            )
+
+    living_hits = [t for t in living_hits if t.alive]
+    if not living_hits:
+        return
+
+    # 3) Halcyon Crescendo (Grand Chorus) — 1x per ally attack action
+    if ts.halcyon_crescendo is not None:
+        hc = ts.halcyon_crescendo
+        caster_atk = hc["caster_atk"]
+        hc_caster = unit_map.get(hc.get("caster_uid", ""))
+        src = hc_caster if (hc_caster is not None and hc_caster.team == actor.team) else actor
+        t = living_hits[0]
+        _apply_damage(
+            state,
+            t,
+            caster_atk * 0.55,
+            attacker=src,
+            def_ignore=0.15,
+            is_triggered=True,
+            label="Grand Chorus",
+        )
+        if hc_caster is not None and hc_caster.alive:
+            en = _grant_energy(hc_caster, 8)
+            if en > 0:
+                state.log(f"+ {hc_caster.name} gains `+{en}` EN *(Grand Chorus)*")
+
+    living_hits = [t for t in living_hits if t.alive]
+    if not living_hits:
+        return
+
+    # 4) Mirage Armory — 1x per ally attack action (self turn only when solo)
+    skip = skip_mirage_uids or set()
+    archers = [
+        a for a in state.living(actor.team)
+        if a.mirage_charges > 0 and a.uid not in skip and (is_solo or a.uid != actor.uid)
+    ]
+    for arch in archers:
+        rem_enemies = [t for t in living_hits if t.alive] or state.enemies_of(arch)
+        if not rem_enemies:
+            break
+        t = rem_enemies[0]
+        arch.mirage_charges -= 1
+        state.log(
+            f"↳ **{arch.name}** triggers **Mirage Follow-up**! *({arch.mirage_charges} Charge left)*",
+            highlight=True,
+        )
+        _apply_damage(
+            state,
+            t,
+            arch.atk * 0.75,
+            attacker=arch,
+            def_ignore=0.15,
+            is_triggered=True,
+            label="Mirage Follow-up",
+        )
+        en = _grant_energy(arch, 8)
+        if en > 0:
+            state.log(f"+ {arch.name} gains `+{en}` EN *(Mirage Follow-up)*")
 
 
 # ---------- Skills ----------
@@ -1117,6 +1412,142 @@ def _cast_skill(state: BattleState, caster: Unit) -> None:
             state, target, caster.defense * dmg_mult, attacker=caster, label="Aegis Vow"
         )
         _grant_energy(caster, 20)
+
+    # ---------- 6 Skill Baru ----------
+    elif sid == "deadeye_parley":
+        target = _pick_lowest_hp_pct(enemies, respect_taunt=True)
+        caster.duel_target_uid = target.uid
+        caster.duel_turns = 3  # 2 full turn setelah _process_turn_end
+        caster.bounty_stacks = min(3, caster.bounty_stacks + 1)
+        true_mult = 0.25 * caster.bounty_stacks * (1.25 if is_solo else 1.0)
+        state.log(
+            f"**{caster.name}** `({caster.spd} SPD)` uses **Deadeye Parley** "
+            f"*(Duel {target.name}, Bounty `{caster.bounty_stacks}/3`)*"
+        )
+        _, killed1 = _apply_damage(
+            state, target, caster.atk * 0.80, attacker=caster, label="Deadeye Parley"
+        )
+        killed2 = False
+        if target.alive:
+            _, killed2 = _apply_damage(
+                state,
+                target,
+                caster.atk * true_mult,
+                attacker=caster,
+                is_true=True,
+                label=f"Bounty ×{caster.bounty_stacks}",
+            )
+        if killed1 or killed2:
+            old_b = caster.bounty_stacks
+            caster.bounty_stacks = min(3, caster.bounty_stacks + 1)
+            if caster.bounty_stacks > old_b:
+                state.log(f"+ Bounty Kill! {caster.name} Bounty: `{caster.bounty_stacks}/3`")
+        _grant_energy(caster, 30)
+
+    elif sid == "dusk_severance":
+        primary = _pick_lowest_hp_pct(enemies, respect_taunt=True)
+        had_debuff = _count_debuffs(primary) > 0 or primary.rift_stacks > 0
+        state.log(
+            f"**{caster.name}** `({caster.spd} SPD)` uses **Dusk Severance**"
+            f"{' *(Debuffed +10 EN)*' if had_debuff else ''}"
+        )
+        if is_solo:
+            dmg_int, _ = _apply_damage(
+                state, primary, caster.atk * 1.10, attacker=caster, label="Dusk Severance"
+            )
+            if dmg_int > 0 and primary.alive:
+                primary.rift_stacks = min(9, primary.rift_stacks + 1)
+                state.log(f"+ {primary.name} Rift: `{primary.rift_stacks}/9`")
+        else:
+            targets = [primary] + [e for e in enemies if e.uid != primary.uid and e.alive]
+            for idx, e in enumerate(targets):
+                mult = 0.85 if idx == 0 else 0.45
+                dmg_int, _ = _apply_damage(
+                    state, e, caster.atk * mult, attacker=caster, label="Dusk Severance"
+                )
+                if dmg_int > 0 and e.alive:
+                    e.rift_stacks = min(9, e.rift_stacks + 1)
+                    state.log(f"+ {e.name} Rift: `{e.rift_stacks}/9`")
+        _grant_energy(caster, 30 + (10 if had_debuff else 0))
+
+    elif sid == "silver_cadence":
+        dmg_pct = 0.30 if is_solo else 0.25
+        atk_pct = 0.20 if is_solo else 0.12
+        state.log(
+            f"**{caster.name}** `({caster.spd} SPD)` uses **Silver Cadence** "
+            f"*(+{round(dmg_pct * 100)}% DMG, +{round(atk_pct * 100)}% ATK 3t)*"
+        )
+        for a in allies:
+            t = 4 if a.uid == caster.uid else 3
+            _add_mod(a.dmg_dealt_mods, dmg_pct, t, "silver_cadence_dmg", replace_tag=True)
+            _add_mod(a.atk_mods, atk_pct, t, "silver_cadence_atk", replace_tag=True)
+        _grant_energy(caster, 30)
+
+    elif sid == "vesper_edict":
+        target = _pick_support_ally(allies, caster, is_solo)
+        cleansed = _cleanse_one_debuff(target)
+        t = 3 if target.uid == caster.uid else 2
+        _add_mod(target.dmg_dealt_mods, 0.30, t, "vesper_dmg", replace_tag=True)
+        _add_mod(target.spd_mods, 0.20, t, "vesper_spd", replace_tag=True)
+        en_t = _grant_energy(target, 10)
+        cl_txt = ", cleansed 1" if cleansed else ""
+        state.log(
+            f"**{caster.name}** `({caster.spd} SPD)` uses **Vesper Edict** on **{target.name}** "
+            f"*(+30% DMG, +20% SPD 2t, +{en_t} EN{cl_txt})*"
+        )
+        _grant_energy(caster, 30)
+
+    elif sid == "velvet_bluff":
+        target = _pick_support_ally(allies, caster, is_solo)
+        t_cd = 3 if target.uid == caster.uid else 2
+        t_spd = 2 if target.uid == caster.uid else 1
+        _add_mod(target.crit_dmg_mods, 0.40, t_cd, "velvet_cd", replace_tag=True)
+        _add_mod(target.spd_mods, 0.15, t_spd, "velvet_spd", replace_tag=True)
+        caster.jest_stacks = min(3, caster.jest_stacks + 1)
+        state.log(
+            f"**{caster.name}** `({caster.spd} SPD)` uses **Velvet Bluff** on **{target.name}** "
+            f"*(+40% CRIT DMG 2t, +15% SPD 1t • Jest `{caster.jest_stacks}/3`)*"
+        )
+        _grant_energy(caster, 30)
+
+    elif sid == "gale_scabbard":
+        primary = _pick_lowest_hp_pct(enemies, respect_taunt=True)
+        state.log(f"**{caster.name}** `({caster.spd} SPD)` uses **Gale Scabbard**")
+        if is_solo:
+            _apply_damage(
+                state, primary, caster.atk * 1.05, attacker=caster, label="Gale Scabbard"
+            )
+        else:
+            _apply_damage(
+                state, primary, caster.atk * 0.75, attacker=caster, label="Gale Scabbard"
+            )
+            for other in [e for e in enemies if e.uid != primary.uid and e.alive]:
+                _apply_damage(
+                    state, other, caster.atk * 0.45, attacker=caster, label="Gale Blast"
+                )
+        _grant_energy(caster, 35)
+        caster.crest_stacks = min(3, caster.crest_stacks + 1)
+        if caster.crest_stacks >= 3:
+            caster.crest_stacks = 0
+            caster.atk_mods[:] = [m for m in caster.atk_mods if m.get("tag") != "crest_atk"]
+            bonus_en = _grant_energy(caster, 25)
+            caster.next_ult_dmg_bonus = 0.15
+            state.log(
+                f"★ **Crest Burst!** {caster.name} consumes 3 Crest → `+{bonus_en}` EN & `+15%` next Ult DMG!",
+                highlight=True,
+            )
+        else:
+            _add_mod(
+                caster.atk_mods,
+                0.08 * caster.crest_stacks,
+                None,
+                "crest_atk",
+                replace_tag=True,
+            )
+            state.log(
+                f"+ {caster.name} Crest `{caster.crest_stacks}/3` (`+{8 * caster.crest_stacks}% ATK`)"
+            )
+
     else:
         target = _pick_lowest_hp_pct(enemies, respect_taunt=True)
         state.log(f"**{caster.name}** `({caster.spd} SPD)` strikes {target.name}")
@@ -1125,322 +1556,593 @@ def _cast_skill(state: BattleState, caster: Unit) -> None:
 
 
 # ---------- Ultimates ----------
-def _cast_ultimate(state: BattleState, caster: Unit) -> None:
+def _cast_ultimate(state: BattleState, caster: Unit) -> set[str]:
     enemies = state.enemies_of(caster)
     allies = state.allies_of(caster)
     if not enemies:
-        return
+        return set()
 
     uid = caster.ult_id or ""
     is_solo = state.is_solo_side(caster.team)
     team_state = state.teams[caster.team]
+    skip_mirage_uids: set[str] = set()
     caster.energy = 0
 
-    if uid == "crimson_verdict":
-        target = _pick_lowest_hp_pct(enemies, respect_taunt=True)
-        low_bonus = 1.35 if target.hp_pct < 0.35 else 1.0
-        missing = target.max_hp - target.hp
+    ult_bonus_applied = False
+    if caster.next_ult_dmg_bonus > 0:
+        _add_mod(
+            caster.dmg_dealt_mods,
+            caster.next_ult_dmg_bonus,
+            None,
+            "_crest_next_ult",
+            replace_tag=True,
+        )
         state.log(
-            f"⚡ **{caster.name}** `({caster.spd} SPD)` unleashes **CRIMSON VERDICT**!",
-            highlight=True,
+            f"+ {caster.name} unleashes **Crest Surge** (`+{round(caster.next_ult_dmg_bonus * 100)}%` Ult DMG)!"
         )
-        _, killed1 = _apply_damage(
-            state, target, caster.atk * 2.10 * low_bonus, attacker=caster, label="Verdict"
-        )
-        killed2 = False
-        if target.alive:
-            _, killed2 = _apply_damage(
-                state,
-                target,
-                missing * 0.18 * low_bonus,
-                attacker=caster,
-                is_true=True,
-                label="Execute True",
-            )
-        if killed1 or killed2:
-            en = _grant_energy(caster, 25)
-            healed = _apply_heal(state, caster, caster.max_hp * 0.15, healer=caster)
-            state.log(
-                f"★ Kill Reset! {caster.name} refunds `+{en}` EN & heals **{healed}** HP",
-                highlight=True,
-            )
+        caster.next_ult_dmg_bonus = 0.0
+        ult_bonus_applied = True
 
-    elif uid == "hollow_eclipse":
-        if team_state.eclipse is not None:
-            bonus = caster.atk * 0.50
-            team_state.eclipse["stored"] += bonus
+    try:
+        if uid == "crimson_verdict":
+            target = _pick_lowest_hp_pct(enemies, respect_taunt=True)
+            low_bonus = 1.35 if target.hp_pct < 0.35 else 1.0
+            missing = target.max_hp - target.hp
             state.log(
-                f"⚡ **{caster.name}** surges **HOLLOW ECLIPSE** *(+{round(bonus)} charge)*",
+                f"⚡ **{caster.name}** `({caster.spd} SPD)` unleashes **CRIMSON VERDICT**!",
                 highlight=True,
             )
-        else:
-            team_state.eclipse = {
-                "rounds_left": 2,
-                "stored": 0.0,
-                "caster_name": caster.name,
-            }
-            state.log(
-                f"⚡ **{caster.name}** raises **HOLLOW ECLIPSE** *(2 rounds)*",
-                highlight=True,
+            _, killed1 = _apply_damage(
+                state, target, caster.atk * 2.10 * low_bonus, attacker=caster, label="Verdict"
             )
-
-    elif uid == "chrono_debt":
-        if team_state.chrono is not None:
-            state.log(
-                f"⚡ **{caster.name}** accelerates **CHRONO DEBT**!",
-                highlight=True,
-            )
-            for e in list(enemies):
-                _apply_damage(state, e, caster.atk * 1.10, attacker=caster, label="Chrono Pulse")
-        else:
-            team_state.chrono = {
-                "rounds_left": 2,
-                "caster_atk": float(caster.atk),
-                "caster_name": caster.name,
-                "ally_peak_pct": {a.uid: a.hp_pct for a in allies},
-                "enemy_healed": 0.0,
-            }
-            state.log(
-                f"⚡ **{caster.name}** casts **CHRONO DEBT** *(rewinds in 2 rounds)*",
-                highlight=True,
-            )
-
-    elif uid == "ashen_pact":
-        ally = _pick_lowest_hp_pct(allies)
-        heal_pct = 0.25 if is_solo else 0.18
-        healed = _apply_heal(state, ally, ally.max_hp * heal_pct, healer=caster)
-        if is_solo:
-            _add_mod(ally.atk_mods, 0.20, 2, "ashen_solo_atk", replace_tag=True)
-        team_state.ashen_pact = {"rounds_left": 2, "caster_name": caster.name}
-        extra = " +20% ATK (2t)" if is_solo else ""
-        state.log(
-            f"⚡ **{caster.name}** invokes **ASHEN PACT** *(2r)* — {ally.name} `+{healed}` HP{extra}",
-            highlight=True,
-        )
-
-    elif uid == "overclock_override":
-        caster.overclock_count += 1
-        if caster.overclock_count % 2 == 1:
-            for a in allies:
-                _add_mod(a.atk_mods, 0.45, 3, "overdrive_atk", replace_tag=True)
-                _add_mod(a.spd_mods, 0.15, 3, "overdrive_spd", replace_tag=True)
-                _add_mod(a.dmg_taken_mods, 0.15, 3, "overdrive_vuln", replace_tag=True)
-                a.lifesteal_turns = 3
-                a.lifesteal_pct = 0.15
-            state.log(
-                f"⚡ **{caster.name}** triggers **OVERCLOCK: OVERDRIVE** *(team +45% ATK, +15% SPD, 15% Lifesteal)*",
-                highlight=True,
-            )
-        else:
-            for a in allies:
-                _cleanse_debuffs(a)
-                _add_mod(a.def_mods, 0.50, 3, "bastion_def", replace_tag=True)
-                a.regen_turns = 3
-                a.regen_pct = 0.08
-            state.log(
-                f"⚡ **{caster.name}** triggers **OVERCLOCK: BASTION** *(cleanse, +50% DEF, 8% regen)*",
-                highlight=True,
-            )
-
-    elif uid == "sovereign_collapse":
-        my_total = sum(a.total_stats for a in allies)
-        en_total = sum(e.total_stats for e in enemies)
-        underdog = my_total < en_total
-        mult = 2.20 if is_solo else 1.50
-        targets = [_pick_lowest_hp_pct(enemies, respect_taunt=True)] if is_solo else list(enemies)
-
-        state.log(
-            f"⚡ **{caster.name}** drops **SOVEREIGN COLLAPSE** *({'Underdog' if underdog else 'Dominant'})*",
-            highlight=True,
-        )
-        for e in targets:
-            _strip_buffs(e)
-            e.energy_lock_turns = 1
-            _apply_damage(state, e, caster.atk * mult, attacker=caster, label="Collapse")
-            if not underdog and e.alive:
-                _apply_damage(
+            killed2 = False
+            if target.alive:
+                _, killed2 = _apply_damage(
                     state,
-                    e,
-                    caster.atk * mult * 0.30,
+                    target,
+                    missing * 0.18 * low_bonus,
                     attacker=caster,
                     is_true=True,
-                    label="Collapse Bonus",
+                    label="Execute True",
                 )
-        if underdog:
-            for a in allies:
-                if a.sovereign_stacks < 3:
-                    a.sovereign_stacks += 1
-                    bonus_hp = round(a.max_hp * 0.10)
-                    a.max_hp += bonus_hp
-                    a.hp = min(a.max_hp, a.hp + bonus_hp)
-                    _add_mod(a.atk_mods, 0.10, None, f"sov_atk_{a.sovereign_stacks}")
-                    _add_mod(a.def_mods, 0.10, None, f"sov_def_{a.sovereign_stacks}")
-                    _add_mod(a.spd_mods, 0.10, None, f"sov_spd_{a.sovereign_stacks}")
-            state.log("+ Underdog boost: team `+10%` all stats!", highlight=True)
+            if killed1 or killed2:
+                en = _grant_energy(caster, 25)
+                healed = _apply_heal(state, caster, caster.max_hp * 0.15, healer=caster)
+                state.log(
+                    f"★ Kill Reset! {caster.name} refunds `+{en}` EN & heals **{healed}** HP",
+                    highlight=True,
+                )
 
-    elif uid == "petals_to_stream":
-        if team_state.ruan_mei is not None:
-            team_state.ruan_mei["rounds_left"] = 2
+        elif uid == "hollow_eclipse":
+            if team_state.eclipse is not None:
+                bonus = caster.atk * 0.50
+                team_state.eclipse["stored"] += bonus
+                state.log(
+                    f"⚡ **{caster.name}** surges **HOLLOW ECLIPSE** *(+{round(bonus)} charge)*",
+                    highlight=True,
+                )
+            else:
+                team_state.eclipse = {
+                    "rounds_left": 2,
+                    "stored": 0.0,
+                    "caster_name": caster.name,
+                }
+                state.log(
+                    f"⚡ **{caster.name}** raises **HOLLOW ECLIPSE** *(2 rounds)*",
+                    highlight=True,
+                )
+
+        elif uid == "chrono_debt":
+            if team_state.chrono is not None:
+                state.log(
+                    f"⚡ **{caster.name}** accelerates **CHRONO DEBT**!",
+                    highlight=True,
+                )
+                for e in list(enemies):
+                    _apply_damage(state, e, caster.atk * 1.10, attacker=caster, label="Chrono Pulse")
+            else:
+                team_state.chrono = {
+                    "rounds_left": 2,
+                    "caster_atk": float(caster.atk),
+                    "caster_name": caster.name,
+                    "ally_peak_pct": {a.uid: a.hp_pct for a in allies},
+                    "enemy_healed": 0.0,
+                }
+                state.log(
+                    f"⚡ **{caster.name}** casts **CHRONO DEBT** *(rewinds in 2 rounds)*",
+                    highlight=True,
+                )
+
+        elif uid == "ashen_pact":
+            ally = _pick_lowest_hp_pct(allies)
+            heal_pct = 0.25 if is_solo else 0.18
+            healed = _apply_heal(state, ally, ally.max_hp * heal_pct, healer=caster)
+            if is_solo:
+                _add_mod(ally.atk_mods, 0.20, 2, "ashen_solo_atk", replace_tag=True)
+            team_state.ashen_pact = {"rounds_left": 2, "caster_name": caster.name}
+            extra = " +20% ATK (2t)" if is_solo else ""
             state.log(
-                f"⚡ **{caster.name}** blooms **PETALS TO STREAM** *(refresh + Rebloom!)*",
+                f"⚡ **{caster.name}** invokes **ASHEN PACT** *(2r)* — {ally.name} `+{healed}` HP{extra}",
                 highlight=True,
             )
-            for e in list(enemies):
-                _apply_damage(
-                    state,
-                    e,
-                    caster.atk * 0.60,
-                    attacker=caster,
-                    is_true=True,
-                    is_triggered=True,
-                    label="Rebloom",
+
+        elif uid == "overclock_override":
+            caster.overclock_count += 1
+            if caster.overclock_count % 2 == 1:
+                for a in allies:
+                    _add_mod(a.atk_mods, 0.45, 3, "overdrive_atk", replace_tag=True)
+                    _add_mod(a.spd_mods, 0.15, 3, "overdrive_spd", replace_tag=True)
+                    _add_mod(a.dmg_taken_mods, 0.15, 3, "overdrive_vuln", replace_tag=True)
+                    a.lifesteal_turns = 3
+                    a.lifesteal_pct = 0.15
+                state.log(
+                    f"⚡ **{caster.name}** triggers **OVERCLOCK: OVERDRIVE** *(team +45% ATK, +15% SPD, 15% Lifesteal)*",
+                    highlight=True,
                 )
-        else:
-            team_state.ruan_mei = {
-                "rounds_left": 2,
-                "caster_atk": float(caster.atk),
-                "caster_name": caster.name,
-            }
-            for e in enemies:
-                e.energy = max(0, e.energy - 15)
-                _add_mod(e.spd_mods, -0.12, 2, "ruan_mei_delay", replace_tag=True)
+            else:
+                for a in allies:
+                    _cleanse_debuffs(a)
+                    _add_mod(a.def_mods, 0.50, 3, "bastion_def", replace_tag=True)
+                    a.regen_turns = 3
+                    a.regen_pct = 0.08
+                state.log(
+                    f"⚡ **{caster.name}** triggers **OVERCLOCK: BASTION** *(cleanse, +50% DEF, 8% regen)*",
+                    highlight=True,
+                )
+
+        elif uid == "sovereign_collapse":
+            my_total = sum(a.total_stats for a in allies)
+            en_total = sum(e.total_stats for e in enemies)
+            underdog = my_total < en_total
+            mult = 2.20 if is_solo else 1.50
+            targets = [_pick_lowest_hp_pct(enemies, respect_taunt=True)] if is_solo else list(enemies)
+
             state.log(
-                f"⚡ **{caster.name}** unfolds **PETALS TO STREAM** *(2r: +25% DEF Ignore, +15% DMG, enemies delayed)*",
+                f"⚡ **{caster.name}** drops **SOVEREIGN COLLAPSE** *({'Underdog' if underdog else 'Dominant'})*",
                 highlight=True,
             )
-
-    elif uid == "complete_combustion":
-        _cleanse_debuffs(caster)
-        healed = _apply_heal(state, caster, caster.max_hp * 0.20, healer=caster)
-        caster.combustion_turns = 4  # turun jadi 3 full turn setelah _process_turn_end
-        _add_mod(caster.spd_mods, 0.35, 4, "combustion_spd", replace_tag=True)
-        _add_mod(caster.atk_mods, 0.40, 4, "combustion_atk", replace_tag=True)
-        _set_flat_mod(caster.flat_atk_mods, round(caster.defense * 0.45), 4, "combustion_def_atk")
-        caster.lifesteal_turns = max(caster.lifesteal_turns, 4)
-        caster.lifesteal_pct = max(caster.lifesteal_pct, 0.15)
-        state.log(
-            f"⚡ **{caster.name}** ignites **COMPLETE COMBUSTION** *(+{healed} HP, +35% SPD, +40% ATK, DEF→ATK)*",
-            highlight=True,
-        )
-        primary = _pick_lowest_hp_pct(enemies, respect_taunt=True)
-        _apply_damage(state, primary, caster.atk * 1.40, attacker=caster, label="Combustion Blast")
-        if primary.alive:
-            _apply_damage(
-                state,
-                primary,
-                caster.defense * 0.50,
-                attacker=caster,
-                is_true=True,
-                label="Super Break",
-            )
-        for other in [e for e in enemies if e.uid != primary.uid and e.alive]:
-            _apply_damage(state, other, caster.atk * 0.70, attacker=caster, label="Combustion Blast")
-
-    elif uid == "told_ya_magic":
-        mult = 1.65 if is_solo else 1.15
-        _add_mod(caster.atk_mods, 0.35, 3, "the_herta_atk", replace_tag=True)
-        state.log(
-            f"⚡ **{caster.name}** casts **TOLD YA! MAGIC HAPPENS** *(+2 Interpretation, +35% ATK)*",
-            highlight=True,
-        )
-        for e in list(enemies):
-            e.interpretation_stacks = min(10, e.interpretation_stacks + 2)
-            stacks = e.interpretation_stacks
-            _apply_damage(state, e, caster.atk * mult, attacker=caster, label="Magic Happens")
-            if e.alive and stacks > 0:
-                _apply_damage(
-                    state,
-                    e,
-                    caster.atk * 0.10 * stacks,
-                    attacker=caster,
-                    is_true=True,
-                    label=f"Interpretation ×{stacks}",
-                )
-            if e.alive:
-                e.interpretation_stacks = max(1, stacks // 2)
-        en = _grant_energy(caster, 15)
-        state.log(f"+ {caster.name} refunds `+{en}` EN")
-
-    elif uid == "renewal_wave":
-        living_allies = [a for a in allies if a.alive] or [caster]
-        state.log(
-            f"⚡ **{caster.name}** `({caster.spd} SPD)` unleashes **RENEWAL WAVE!**",
-            highlight=True,
-        )
-        for a in living_allies:
-            cleansed = _cleanse_debuffs(a)
-            healed = _apply_heal(state, a, caster.atk * 0.95, healer=caster)
-            _add_mod(a.dmg_taken_mods, -0.12, 2, "renewal_dr", replace_tag=True)
-            parts = []
-            if healed > 0:
-                parts.append(f"+**{healed}** HP")
-            if cleansed > 0:
-                parts.append(f"cleansed {cleansed}")
-            parts.append("12% DR 2t")
-            state.log(f"↳ {a.name}: {', '.join(parts)}")
-
-    elif uid == "rupture_echo":
-        living_enemies = [e for e in enemies if e.alive]
-        state.log(
-            f"⚡ **{caster.name}** `({caster.spd} SPD)` unleashes **RUPTURE ECHO!**",
-            highlight=True,
-        )
-        for e in list(living_enemies):
-            if not e.alive:
-                continue
-            _apply_damage(state, e, caster.atk * 1.10, attacker=caster, label="Rupture Echo")
-            if e.alive:
-                _add_mod(e.dmg_taken_mods, 0.15, 2, "rupture_vuln", replace_tag=True)
-                if e.hex_stacks > 0:
-                    cap_atk = e.hex_cap_atk if e.hex_cap_atk > 0 else caster.atk
-                    per_stack = min(e.max_hp * 0.035, cap_atk * 1.2)
+            for e in targets:
+                _strip_buffs(e)
+                e.energy_lock_turns = 1
+                _apply_damage(state, e, caster.atk * mult, attacker=caster, label="Collapse")
+                if not underdog and e.alive:
                     _apply_damage(
                         state,
                         e,
-                        per_stack * e.hex_stacks,
+                        caster.atk * mult * 0.30,
+                        attacker=caster,
+                        is_true=True,
+                        label="Collapse Bonus",
+                    )
+            if underdog:
+                for a in allies:
+                    if a.sovereign_stacks < 3:
+                        a.sovereign_stacks += 1
+                        bonus_hp = round(a.max_hp * 0.10)
+                        a.max_hp += bonus_hp
+                        a.hp = min(a.max_hp, a.hp + bonus_hp)
+                        _add_mod(a.atk_mods, 0.10, None, f"sov_atk_{a.sovereign_stacks}")
+                        _add_mod(a.def_mods, 0.10, None, f"sov_def_{a.sovereign_stacks}")
+                        _add_mod(a.spd_mods, 0.10, None, f"sov_spd_{a.sovereign_stacks}")
+                state.log("+ Underdog boost: team `+10%` all stats!", highlight=True)
+
+        elif uid == "petals_to_stream":
+            if team_state.ruan_mei is not None:
+                team_state.ruan_mei["rounds_left"] = 2
+                state.log(
+                    f"⚡ **{caster.name}** blooms **PETALS TO STREAM** *(refresh + Rebloom!)*",
+                    highlight=True,
+                )
+                for e in list(enemies):
+                    _apply_damage(
+                        state,
+                        e,
+                        caster.atk * 0.60,
                         attacker=caster,
                         is_true=True,
                         is_triggered=True,
-                        label=f"Hex Echo ×{e.hex_stacks}",
+                        label="Rebloom",
                     )
-    elif uid == "sentinel_protocol":
-        caster.sentinel_turns = 2
-        caster.sentinel_charges = 2
-        _add_mod(caster.dmg_taken_mods, -0.25, 2, "sentinel_dr", replace_tag=True)
-        state.log(
-            f"⚡ **{caster.name}** activates **SENTINEL PROTOCOL** *(25% DR, 2 Enhanced Counters)*",
-            highlight=True,
-        )
-    elif uid == "citadel_impact":
-        stacks = min(4, caster.bulwark_stacks)
-        caster.bulwark_stacks = 0
-        atk_mult = 1.20 if is_solo else 0.85
-        def_dmg_mult = (1.20 if is_solo else 0.80) + 0.25 * stacks
-        def_sh_mult = (0.50 if is_solo else 0.30) + (0.15 if is_solo else 0.10) * stacks
-        raw_dmg = caster.atk * atk_mult + caster.defense * def_dmg_mult
-        stack_txt = f" *(consumed {stacks} Bulwark)*" if stacks > 0 else ""
-        state.log(
-            f"⚡ **{caster.name}** unleashes **CITADEL IMPACT**!{stack_txt}",
-            highlight=True,
-        )
-        for e in list(enemies):
-            if not e.alive:
-                continue
-            label = f"Citadel +{stacks} Bwk" if stacks > 0 else "Citadel Impact"
-            _apply_damage(state, e, raw_dmg, attacker=caster, label=label)
-        for a in allies:
-            if not a.alive:
-                continue
-            sh_turns = 3 if a.uid == caster.uid else 2
-            delta = _apply_shield(
-                a, caster.defense * def_sh_mult, turns=sh_turns, refresh_tag="aegis"
+            else:
+                team_state.ruan_mei = {
+                    "rounds_left": 2,
+                    "caster_atk": float(caster.atk),
+                    "caster_name": caster.name,
+                }
+                for e in enemies:
+                    e.energy = max(0, e.energy - 15)
+                    _add_mod(e.spd_mods, -0.12, 2, "ruan_mei_delay", replace_tag=True)
+                state.log(
+                    f"⚡ **{caster.name}** unfolds **PETALS TO STREAM** *(2r: +25% DEF Ignore, +15% DMG, enemies delayed)*",
+                    highlight=True,
+                )
+
+        elif uid == "complete_combustion":
+            _cleanse_debuffs(caster)
+            healed = _apply_heal(state, caster, caster.max_hp * 0.20, healer=caster)
+            caster.combustion_turns = 4  # turun jadi 3 full turn setelah _process_turn_end
+            _add_mod(caster.spd_mods, 0.35, 4, "combustion_spd", replace_tag=True)
+            _add_mod(caster.atk_mods, 0.40, 4, "combustion_atk", replace_tag=True)
+            _set_flat_mod(caster.flat_atk_mods, round(caster.defense * 0.45), 4, "combustion_def_atk")
+            caster.lifesteal_turns = max(caster.lifesteal_turns, 4)
+            caster.lifesteal_pct = max(caster.lifesteal_pct, 0.15)
+            state.log(
+                f"⚡ **{caster.name}** ignites **COMPLETE COMBUSTION** *(+{healed} HP, +35% SPD, +40% ATK, DEF→ATK)*",
+                highlight=True,
             )
-            if delta > 0:
-                state.log(f"+ {a.name} gains **{delta}** Shield *(Aegis {a.aegis_shield})*")
-            elif a.aegis_shield > 0:
-                state.log(f"+ {a.name} refreshes Aegis Shield *({a.aegis_shield})*")
-    else:
-        _cast_skill(state, caster)
+            primary = _pick_lowest_hp_pct(enemies, respect_taunt=True)
+            _apply_damage(state, primary, caster.atk * 1.40, attacker=caster, label="Combustion Blast")
+            if primary.alive:
+                _apply_damage(
+                    state,
+                    primary,
+                    caster.defense * 0.50,
+                    attacker=caster,
+                    is_true=True,
+                    label="Super Break",
+                )
+            for other in [e for e in enemies if e.uid != primary.uid and e.alive]:
+                _apply_damage(state, other, caster.atk * 0.70, attacker=caster, label="Combustion Blast")
+
+        elif uid == "told_ya_magic":
+            mult = 1.65 if is_solo else 1.15
+            _add_mod(caster.atk_mods, 0.35, 3, "the_herta_atk", replace_tag=True)
+            state.log(
+                f"⚡ **{caster.name}** casts **TOLD YA! MAGIC HAPPENS** *(+2 Interpretation, +35% ATK)*",
+                highlight=True,
+            )
+            for e in list(enemies):
+                e.interpretation_stacks = min(10, e.interpretation_stacks + 2)
+                stacks = e.interpretation_stacks
+                _apply_damage(state, e, caster.atk * mult, attacker=caster, label="Magic Happens")
+                if e.alive and stacks > 0:
+                    _apply_damage(
+                        state,
+                        e,
+                        caster.atk * 0.10 * stacks,
+                        attacker=caster,
+                        is_true=True,
+                        label=f"Interpretation ×{stacks}",
+                    )
+                if e.alive:
+                    e.interpretation_stacks = max(1, stacks // 2)
+            en = _grant_energy(caster, 15)
+            state.log(f"+ {caster.name} refunds `+{en}` EN")
+
+        elif uid == "renewal_wave":
+            living_allies = [a for a in allies if a.alive] or [caster]
+            state.log(
+                f"⚡ **{caster.name}** `({caster.spd} SPD)` unleashes **RENEWAL WAVE!**",
+                highlight=True,
+            )
+            for a in living_allies:
+                cleansed = _cleanse_debuffs(a)
+                healed = _apply_heal(state, a, caster.atk * 0.95, healer=caster)
+                _add_mod(a.dmg_taken_mods, -0.12, 2, "renewal_dr", replace_tag=True)
+                parts = []
+                if healed > 0:
+                    parts.append(f"+**{healed}** HP")
+                if cleansed > 0:
+                    parts.append(f"cleansed {cleansed}")
+                parts.append("12% DR 2t")
+                state.log(f"↳ {a.name}: {', '.join(parts)}")
+
+        elif uid == "rupture_echo":
+            living_enemies = [e for e in enemies if e.alive]
+            state.log(
+                f"⚡ **{caster.name}** `({caster.spd} SPD)` unleashes **RUPTURE ECHO!**",
+                highlight=True,
+            )
+            for e in list(living_enemies):
+                if not e.alive:
+                    continue
+                _apply_damage(state, e, caster.atk * 1.10, attacker=caster, label="Rupture Echo")
+                if e.alive:
+                    _add_mod(e.dmg_taken_mods, 0.15, 2, "rupture_vuln", replace_tag=True)
+                    if e.hex_stacks > 0:
+                        cap_atk = e.hex_cap_atk if e.hex_cap_atk > 0 else caster.atk
+                        per_stack = min(e.max_hp * 0.035, cap_atk * 1.2)
+                        _apply_damage(
+                            state,
+                            e,
+                            per_stack * e.hex_stacks,
+                            attacker=caster,
+                            is_true=True,
+                            is_triggered=True,
+                            label=f"Hex Echo ×{e.hex_stacks}",
+                        )
+
+        elif uid == "sentinel_protocol":
+            caster.sentinel_turns = 2
+            caster.sentinel_charges = 2
+            _add_mod(caster.dmg_taken_mods, -0.25, 2, "sentinel_dr", replace_tag=True)
+            state.log(
+                f"⚡ **{caster.name}** activates **SENTINEL PROTOCOL** *(25% DR, 2 Enhanced Counters)*",
+                highlight=True,
+            )
+
+        elif uid == "citadel_impact":
+            stacks = min(4, caster.bulwark_stacks)
+            caster.bulwark_stacks = 0
+            atk_mult = 1.20 if is_solo else 0.85
+            def_dmg_mult = (1.20 if is_solo else 0.80) + 0.25 * stacks
+            def_sh_mult = (0.50 if is_solo else 0.30) + (0.15 if is_solo else 0.10) * stacks
+            raw_dmg = caster.atk * atk_mult + caster.defense * def_dmg_mult
+            stack_txt = f" *(consumed {stacks} Bulwark)*" if stacks > 0 else ""
+            state.log(
+                f"⚡ **{caster.name}** unleashes **CITADEL IMPACT**!{stack_txt}",
+                highlight=True,
+            )
+            for e in list(enemies):
+                if not e.alive:
+                    continue
+                label = f"Citadel +{stacks} Bwk" if stacks > 0 else "Citadel Impact"
+                _apply_damage(state, e, raw_dmg, attacker=caster, label=label)
+            for a in allies:
+                if not a.alive:
+                    continue
+                sh_turns = 3 if a.uid == caster.uid else 2
+                delta = _apply_shield(
+                    a, caster.defense * def_sh_mult, turns=sh_turns, refresh_tag="aegis"
+                )
+                if delta > 0:
+                    state.log(f"+ {a.name} gains **{delta}** Shield *(Aegis {a.aegis_shield})*")
+                elif a.aegis_shield > 0:
+                    state.log(f"+ {a.name} refreshes Aegis Shield *({a.aegis_shield})*")
+
+        # ---------- 10 Ultimate Baru ----------
+        elif uid == "thorned_coronation":
+            caster.thorned_count += 1
+            any_kill = False
+            if caster.thorned_count % 2 == 1:
+                _add_mod(caster.crit_rate_mods, 0.15, 3, "thorned_cr", replace_tag=True)
+                mult = 1.65 if is_solo else 1.15
+                state.log(
+                    f"⚡ **{caster.name}** casts **THORNED CORONATION** *(Odd: +15% CRIT Rate 2t)*",
+                    highlight=True,
+                )
+                for e in list(enemies):
+                    _, k = _apply_damage(
+                        state, e, caster.atk * mult, attacker=caster, label="Thorned Coronation"
+                    )
+                    any_kill = any_kill or k
+            else:
+                mult = 2.10 if is_solo else 1.50
+                state.log(
+                    f"⚡ **{caster.name}** unleashes **THORNED CORONATION+** *(Even: AoE + 4 Bounce)*",
+                    highlight=True,
+                )
+                for e in list(enemies):
+                    _, k = _apply_damage(
+                        state, e, caster.atk * mult, attacker=caster, label="Thorned Coronation+"
+                    )
+                    any_kill = any_kill or k
+                for i in range(4):
+                    living_now = state.enemies_of(caster)
+                    if not living_now:
+                        break
+                    t = random.choice(living_now)
+                    _, k = _apply_damage(
+                        state,
+                        t,
+                        caster.atk * 0.25,
+                        attacker=caster,
+                        def_ignore=0.20,
+                        label=f"Thorn Bounce {i + 1}",
+                    )
+                    any_kill = any_kill or k
+            if any_kill:
+                en = _grant_energy(caster, 20)
+                state.log(f"★ Kill Refund! {caster.name} gains `+{en}` EN")
+
+        elif uid == "chroma_rampage":
+            caster.overpaint_turns = 4  # 3 full turn setelah _process_turn_end
+            _add_mod(caster.spd_mods, 0.25, 4, "overpaint_spd", replace_tag=True)
+            _add_mod(caster.atk_mods, 0.30, 4, "overpaint_atk", replace_tag=True)
+            _add_mod(caster.def_ignore_mods, 0.15, 4, "overpaint_def_ign", replace_tag=True)
+            mult = 1.55 if is_solo else 1.10
+            state.log(
+                f"⚡ **{caster.name}** triggers **CHROMA RAMPAGE** *(Overpaint 3t: +25% SPD, +30% ATK, +15% DEF Ign)*",
+                highlight=True,
+            )
+            for e in list(enemies):
+                _apply_damage(
+                    state, e, caster.atk * mult, attacker=caster, label="Chroma Rampage"
+                )
+            alive_after = state.enemies_of(caster)
+            if alive_after:
+                highest_hp = max(alive_after, key=lambda e: (e.hp, e.max_hp, e.uid))
+                _apply_damage(
+                    state,
+                    highest_hp,
+                    caster.atk * 0.40,
+                    attacker=caster,
+                    is_true=True,
+                    label="Overpaint Slash",
+                )
+
+        elif uid == "pyre_nocturne":
+            for e in enemies:
+                _add_mod(e.def_mods, -0.20, 2, "pyre_def_down", replace_tag=True)
+            team_state.pyre_nocturne = {
+                "rounds_left": 2,
+                "caster_uid": caster.uid,
+                "caster_name": caster.name,
+                "caster_atk": float(caster.atk),
+            }
+            state.log(
+                f"⚡ **{caster.name}** opens **PYRE NOCTURNE** *(2r: -20% enemy DEF, Fire True DMG + 4% heal on ally hits)*",
+                highlight=True,
+            )
+
+        elif uid == "spotlight_encore":
+            team_state.spotlight_encore = {
+                "rounds_left": 2,
+                "caster_uid": caster.uid,
+                "caster_name": caster.name,
+                "caster_atk": float(caster.atk),
+            }
+            for a in allies:
+                _add_mod(a.spd_mods, 0.10, None, "headliner_spd", replace_tag=True)
+            state.log(
+                f"⚡ **{caster.name}** opens **SPOTLIGHT ENCORE** *(2r: Headliner +10% SPD, +15% DMG, bonus True DMG on ally hits)*",
+                highlight=True,
+            )
+
+        elif uid == "mirage_armory":
+            target = _pick_lowest_hp_pct(enemies, respect_taunt=True)
+            caster.mirage_charges = min(4, caster.mirage_charges + 2)
+            caster.mirage_turns = 4  # 3 full turn setelah _process_turn_end
+            skip_mirage_uids.add(caster.uid)
+            state.log(
+                f"⚡ **{caster.name}** unleashes **MIRAGE ARMORY** *(+2 Charge → `{caster.mirage_charges}/4`)*",
+                highlight=True,
+            )
+            _apply_damage(
+                state,
+                target,
+                caster.atk * 1.90,
+                attacker=caster,
+                extra_crit_dmg=0.25,
+                label="Mirage Armory",
+            )
+
+        elif uid == "monochrome_finale":
+            mult = 2.00 if is_solo else 1.40
+            state.log(
+                f"⚡ **{caster.name}** unleashes **MONOCHROME FINALE** *(25% DEF Ignore)*",
+                highlight=True,
+            )
+            for e in list(enemies):
+                rifts = e.rift_stacks
+                e.rift_stacks = 0
+                _apply_damage(
+                    state,
+                    e,
+                    caster.atk * mult,
+                    attacker=caster,
+                    def_ignore=0.25,
+                    label="Monochrome Finale",
+                )
+                if e.alive and rifts > 0:
+                    _apply_damage(
+                        state,
+                        e,
+                        caster.atk * 0.18 * rifts,
+                        attacker=caster,
+                        is_true=True,
+                        label=f"Rift ×{rifts}",
+                    )
+                if e.alive:
+                    _add_mod(e.dmg_taken_mods, 0.20, 2, "monochrome_vuln", replace_tag=True)
+
+        elif uid == "halcyon_crescendo":
+            caster_atk = float(caster.atk)
+            atk_flat = round(caster_atk * 0.22)
+            for u in state.units:
+                if u.team == caster.team:
+                    u.grand_chorus_singing = False
+            team_state.halcyon_crescendo = {
+                "rounds_left": 2,
+                "caster_uid": caster.uid,
+                "caster_name": caster.name,
+                "caster_atk": caster_atk,
+            }
+            for a in allies:
+                _set_flat_mod(a.flat_atk_mods, atk_flat, None, "grand_chorus_atk")
+                _add_mod(a.spd_mods, 0.15, None, "grand_chorus_spd", replace_tag=True)
+            is_team_mode = not is_solo and len(allies) > 1
+            if is_team_mode:
+                caster.grand_chorus_singing = True
+            mode_txt = "skip turns while singing" if is_team_mode else "stays actionable"
+            state.log(
+                f"⚡ **{caster.name}** conducts **HALCYON CRESCENDO** "
+                f"*(2r: +{atk_flat} ATK, +15% SPD, +55% follow-up & +8 EN/ally attack; {mode_txt})*",
+                highlight=True,
+            )
+
+        elif uid == "seventh_canticle":
+            target = _pick_support_ally(allies, caster, is_solo)
+            en_gain = max(25, round(target.max_energy * 0.25))
+            actual_en = _grant_energy(target, en_gain)
+            t = 4 if target.uid == caster.uid else 3
+            target.aureole_turns = max(target.aureole_turns, t)
+            _add_mod(target.crit_rate_mods, 0.15, t, "aureole_cr", replace_tag=True)
+            _add_mod(target.crit_dmg_mods, 0.35, t, "aureole_cd", replace_tag=True)
+            solo_txt = ""
+            if is_solo:
+                _add_mod(target.atk_mods, 0.20, t, "aureole_solo_atk", replace_tag=True)
+                solo_txt = ", +20% ATK"
+            state.log(
+                f"⚡ **{caster.name}** chants **SEVENTH CANTICLE** on **{target.name}** "
+                f"*(+{actual_en} EN, Aureole 3t: +15% CR, +35% CD{solo_txt})*",
+                highlight=True,
+            )
+
+        elif uid == "curtain_call":
+            boosted = caster.jest_stacks >= 3
+            if boosted:
+                caster.jest_stacks = 0
+                dmg_pct = 0.35
+            else:
+                dmg_pct = 0.20
+            if is_solo:
+                en = _grant_energy(caster, 15)
+                _add_mod(caster.atk_mods, 0.15, 3, "curtain_solo_atk", replace_tag=True)
+                en_txt = f"+{en} EN & +15% ATK"
+            else:
+                for a in allies:
+                    if a.uid != caster.uid:
+                        _grant_energy(a, 15)
+                en_txt = "+15 EN to allies"
+            for a in allies:
+                t = 3 if a.uid == caster.uid else 2
+                _add_mod(a.dmg_dealt_mods, dmg_pct, t, "curtain_dmg", replace_tag=True)
+                _add_mod(a.crit_rate_mods, 0.10, t, "curtain_cr", replace_tag=True)
+            j_txt = " [3 JEST CONSUMED!]" if boosted else ""
+            state.log(
+                f"⚡ **{caster.name}** calls **CURTAIN CALL**{j_txt} "
+                f"*({en_txt}, team +{round(dmg_pct * 100)}% DMG & +10% CR 2t)*",
+                highlight=True,
+            )
+
+        elif uid == "crownlight_cleave":
+            mult = 2.50 if is_solo else 1.75
+            state.log(
+                f"⚡ **{caster.name}** unleashes **CROWNLIGHT CLEAVE** *(AoE + 4 Bounce)*",
+                highlight=True,
+            )
+            for e in list(enemies):
+                _apply_damage(
+                    state, e, caster.atk * mult, attacker=caster, label="Crownlight Cleave"
+                )
+            for i in range(4):
+                living_now = state.enemies_of(caster)
+                if not living_now:
+                    break
+                t = random.choice(living_now)
+                _apply_damage(
+                    state,
+                    t,
+                    caster.atk * 0.25,
+                    attacker=caster,
+                    def_ignore=0.20,
+                    label=f"Crownlight Bounce {i + 1}",
+                )
+            _add_mod(caster.atk_mods, 0.20, 3, "crownlight_atk", replace_tag=True)
+            _add_mod(caster.dmg_taken_mods, -0.15, 3, "crownlight_dr", replace_tag=True)
+            en = _grant_energy(caster, 20)
+            state.log(f"+ {caster.name} gains `+20% ATK`, `15% DR` (2t) & `+{en}` EN")
+
+        else:
+            _cast_skill(state, caster)
+    finally:
+        if ult_bonus_applied:
+            caster.dmg_dealt_mods[:] = [
+                m for m in caster.dmg_dealt_mods if m.get("tag") != "_crest_next_ult"
+            ]
+
+    return skip_mirage_uids
 
 
 # ---------- Turn & Round Lifecycle ----------
@@ -1480,6 +2182,10 @@ def _process_turn_end(unit: Unit) -> None:
         unit.dmg_taken_mods,
         unit.flat_atk_mods,
         unit.flat_def_mods,
+        unit.dmg_dealt_mods,
+        unit.crit_rate_mods,
+        unit.crit_dmg_mods,
+        unit.def_ignore_mods,
     ):
         _tick_mods(mod_list)
     if unit.lifesteal_turns > 0:
@@ -1497,6 +2203,18 @@ def _process_turn_end(unit: Unit) -> None:
         if unit.aegis_shield_turns == 0 and unit.aegis_shield > 0:
             unit.shield = max(0, unit.shield - unit.aegis_shield)
             unit.aegis_shield = 0
+    if unit.duel_turns > 0:
+        unit.duel_turns -= 1
+        if unit.duel_turns == 0:
+            unit.duel_target_uid = None
+    if unit.overpaint_turns > 0:
+        unit.overpaint_turns -= 1
+    if unit.mirage_turns > 0:
+        unit.mirage_turns -= 1
+        if unit.mirage_turns == 0:
+            unit.mirage_charges = 0
+    if unit.aureole_turns > 0:
+        unit.aureole_turns -= 1
 
 
 def _resolve_team_auras_round_end(state: BattleState) -> None:
@@ -1584,6 +2302,36 @@ def _resolve_team_auras_round_end(state: BattleState) -> None:
                             label="Rebloom",
                         )
 
+        if ts.pyre_nocturne is not None:
+            ts.pyre_nocturne["rounds_left"] -= 1
+            if ts.pyre_nocturne["rounds_left"] <= 0:
+                ts.pyre_nocturne = None
+                state.log(f"• Pyre Nocturne fades ({side.upper()}).")
+
+        if ts.spotlight_encore is not None:
+            ts.spotlight_encore["rounds_left"] -= 1
+            if ts.spotlight_encore["rounds_left"] <= 0:
+                ts.spotlight_encore = None
+                for u in state.units:
+                    if u.team == side:
+                        u.spd_mods[:] = [m for m in u.spd_mods if m.get("tag") != "headliner_spd"]
+                state.log(f"• Spotlight Encore fades ({side.upper()}).")
+
+        if ts.halcyon_crescendo is not None:
+            ts.halcyon_crescendo["rounds_left"] -= 1
+            if ts.halcyon_crescendo["rounds_left"] <= 0:
+                ts.halcyon_crescendo = None
+                for u in state.units:
+                    if u.team == side:
+                        u.flat_atk_mods[:] = [
+                            m for m in u.flat_atk_mods if m.get("tag") != "grand_chorus_atk"
+                        ]
+                        u.spd_mods[:] = [
+                            m for m in u.spd_mods if m.get("tag") != "grand_chorus_spd"
+                        ]
+                        u.grand_chorus_singing = False
+                state.log(f"• Grand Chorus ends ({side.upper()}).")
+
 
 def run_battle(
     players: list[Unit],
@@ -1610,7 +2358,7 @@ def run_battle(
             actor_uid=None,
             actor_name=None,
             actor_team=None,
-            events=[f"Battle begins!\n**Turn Order:** {turn_order_text}"],
+            events=[f"Battle begins!\\n**Turn Order:** {turn_order_text}"],
         )
     ]
 
@@ -1622,7 +2370,7 @@ def run_battle(
     for r in range(1, MAX_ROUNDS + 1):
         state.round_num = r
         rounds_played = r
-        state.logs.append(f"\n--- Round {r} ---")
+        state.logs.append(f"\\n--- Round {r} ---")
         sd_announced = False
 
         order = sorted(
@@ -1650,19 +2398,54 @@ def run_battle(
             _process_turn_start(state, unit)
 
             if unit.alive and state.living("player") and state.living("enemy"):
+                if unit.grand_chorus_singing:
+                    if (
+                        state.teams[unit.team].halcyon_crescendo is None
+                        or len(state.living(unit.team)) <= 1
+                    ):
+                        unit.grand_chorus_singing = False
+                    else:
+                        state.log(
+                            f"🎵 **{unit.name}** maintains **Grand Chorus** *(singing — turn skipped)*"
+                        )
+                        turn_counter += 1
+                        snapshots.append(
+                            _capture_snapshot(
+                                state,
+                                players,
+                                enemies,
+                                round_num=r,
+                                turn_num=turn_counter,
+                                actor_uid=unit.uid,
+                                actor_name=unit.name,
+                                actor_team=unit.team,
+                                events=state.turn_events,
+                            )
+                        )
+                        if max_turns is not None and turn_counter >= max_turns:
+                            hit_turn_limit = True
+                            break
+                        continue
+
                 is_raid_boss = (
                     unit.uid == "raid_boss" and len(state.living("player")) > 1
                 )
                 was_ult = unit.energy >= unit.max_energy and bool(unit.ult_id)
                 state.in_ultimate = was_ult
+                state._action_hit_targets = []
+                skip_mirage: set[str] = set()
                 if is_raid_boss:
                     state._raid_hit_log = []
 
                 try:
                     if was_ult:
-                        _cast_ultimate(state, unit)
+                        skip_mirage = _cast_ultimate(state, unit)
                     else:
                         _cast_skill(state, unit)
+
+                    action_hits = list(getattr(state, "_action_hit_targets", None) or [])
+                    state._action_hit_targets = None
+                    state.in_ultimate = False
 
                     if is_raid_boss:
                         hit_log = getattr(state, "_raid_hit_log", None) or []
@@ -1698,9 +2481,18 @@ def run_battle(
                                 if got_hit and other.alive:
                                     gain_amt = 15 if state.is_solo_side(other.team) else 10
                                     _grant_energy(other, gain_amt)
+
+                    if action_hits and state.living("player") and state.living("enemy"):
+                        _resolve_ally_attack_triggers(
+                            state,
+                            unit,
+                            action_hits,
+                            skip_mirage_uids=skip_mirage,
+                        )
                 finally:
                     state.in_ultimate = False
                     state._raid_hit_log = None
+                    state._action_hit_targets = None
 
                 _process_turn_end(unit)
 
@@ -1775,7 +2567,7 @@ def run_battle(
         state.logs.append(summary_line)
 
     snapshots[-1].winner = winner
-    state.logs.append(f"\n=== Result: {winner.upper()} after {rounds_played} rounds ({turn_counter} turns) ===")
+    state.logs.append(f"\\n=== Result: {winner.upper()} after {rounds_played} rounds ({turn_counter} turns) ===")
 
     return BattleResult(
         winner=winner,
