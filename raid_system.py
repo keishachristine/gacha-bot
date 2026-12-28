@@ -1725,18 +1725,16 @@ async def execute_raid_attack(
                 f"*(Actual rolled drops are shown on the Raid Clear board)*"
             )
         elif preview_actual_dmg == 0:
-            ready_at = int(now + RAID_COOLDOWN_SEC)
             reward_text = (
                 f"{ICONS['dmg']} **{user.display_name}** dealt no DMG (Boss HP unchanged) • "
                 f"Boss HP: {preview_new_hp:,} / {max_hp:,}\n"
-                f"⏳ Cooldown ready <t:{ready_at}:R>"
+                "⏳ Attack cooldown starts when this attack finishes."
             )
         else:
-            ready_at = int(now + RAID_COOLDOWN_SEC)
             reward_text = (
                 f"{ICONS['dmg']} **{user.display_name}** dealt **{preview_actual_dmg:,}** DMG{cap_note} "
                 f"(Boss HP: {preview_new_hp:,} / {max_hp:,})\n"
-                f"⏳ Cooldown ready <t:{ready_at}:R>"
+                "⏳ Attack cooldown starts when this attack finishes."
             )
         if len(get_raid_attackers(raid_id)) > 1:
             reward_text += "\n*(Concurrent attack — final HP & payouts updated on the Raid Board)*"
@@ -1809,7 +1807,7 @@ async def execute_raid_attack(
                         """,
                         (raid_id, user.id, actual_dmg, now),
                     )
-                    set_raid_attack_cd(conn, user.id, now)
+                    set_raid_attack_cd(conn, user.id, time.time())
                     track_quest(conn, user.id, game["id"], "raid_attack", 1)
 
                     if defeated_now:

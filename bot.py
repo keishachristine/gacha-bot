@@ -4761,9 +4761,14 @@ async def cooldown_cmd(ctx, game_id: str = DEFAULT_GAME):
 
     # Raid Attack CD
     atk_rem = RAID_COOLDOWN_SEC - (now - last_attack_ts)
-    if atk_rem > 0:
+    attacking_raid_id = get_user_attacking_raid_id(ctx.author.id)
+    if ch_boss and attacking_raid_id == my_raid_id:
+        atk_txt = "🟡 Attack in progress — cooldown starts after it finishes."
+    elif atk_rem > 0:
         atk_ready_ts = int(last_attack_ts + RAID_COOLDOWN_SEC)
         atk_txt = f"🔴 <t:{atk_ready_ts}:R> (`{format_duration(int(atk_rem + 0.999))}`)"
+    elif ch_boss and ch_boss[3] == "active":
+        atk_txt = f"🟢 **Ready — attack now!** Use `{PREFIX}raid attack` or the Raid board button."
     else:
         atk_txt = "🟢 Ready"
 
