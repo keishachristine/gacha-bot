@@ -852,6 +852,27 @@ def init_db():
             conn.execute(
                 "INSERT OR REPLACE INTO bot_meta (key, value) VALUES ('started_users_migrated', '1')"
             )
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS redeem_codes (
+                code TEXT PRIMARY KEY COLLATE NOCASE,
+                message TEXT NOT NULL,
+                jades INTEGER NOT NULL DEFAULT 0,
+                shards INTEGER NOT NULL DEFAULT 0,
+                created_by INTEGER NOT NULL,
+                created_at INTEGER NOT NULL,
+                expires_at INTEGER,
+                max_claims INTEGER NOT NULL DEFAULT 0,
+                claimed_count INTEGER NOT NULL DEFAULT 0
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS redeem_claims (
+                code TEXT NOT NULL COLLATE NOCASE,
+                user_id INTEGER NOT NULL,
+                claimed_at INTEGER NOT NULL,
+                PRIMARY KEY (code, user_id)
+            )
+        """)
 
 START_EXEMPT_COMMANDS = {"start"}  # hapus "help" kalau mau benar-benar cuma ,start
 
@@ -965,6 +986,71 @@ def add_item(conn, user_id: int, game_id: str, item_name: str, qty: int = 1) -> 
         (new_qty, user_id, game_id, item_name),
     )
     return new_qty
+
+
+REDEEM_CODE_RE = re.compile(r"^[A-Z0-9_-]{3,32}$")
+
+
+class _RedeemError(Exception):
+    pass
+
+
+def redeem_code(
+    conn: sqlite3.Connection,
+    user_id: int,
+    code: str,
+    now: int | None = None,
+) -> dict[str, int | str | None]:
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    now_ts = int(time.time()) if now is None else int(now)
+    if not conn.execute(
+        "SELECT 1 FROM started_users WHERE user_id = ? LIMIT 1",
+        (user_id,),
+    ).fetchone():
+        raise _RedeemError(f"Register first with `{PREFIX}start` before redeeming a code.")
+
+    row = conn.execute(
+        """
+        SELECT message, jades, shards, expires_at, max_claims, claimed_count
+        FROM redeem_codes WHERE code = ? COLLATE NOCASE
+        """,
+        (code.strip().upper(),),
+    ).fetchone()
+    if not row:
+        raise _RedeemError("That redeem code doesn't exist.")
+    message, jades, shards, expires_at, max_claims, claimed_count = row
+    if expires_at is not None and int(expires_at) <= now_ts:
+        raise _RedeemError("That redeem code has expired.")
+    if int(max_claims) > 0 and int(claimed_count) >= int(max_claims):
+        raise _RedeemError("That redeem code has reached its total claim limit.")
+    if conn.execute(
+        "SELECT 1 FROM redeem_claims WHERE code = ? COLLATE NOCASE AND user_id = ?",
+        (code.strip().upper(), user_id),
+    ).fetchone():
+        raise _RedeemError("You have already redeemed that code.")
+
+    game = resolve_game(DEFAULT_GAME)
+    if not game:
+        raise _RedeemError("The default game is unavailable. Please try again later.")
+    ensure_economy(conn, user_id, game["id"])
+    if int(jades) > 0:
+        add_jades(conn, user_id, game["id"], int(jades))
+    if int(shards) > 0:
+        add_item(conn, user_id, game["id"], SHARD_ITEM, int(shards))
+    conn.execute(
+        "INSERT INTO redeem_claims (code, user_id, claimed_at) VALUES (?, ?, ?)",
+        (code.strip().upper(), user_id, now_ts),
+    )
+    conn.execute(
+        "UPDATE redeem_codes SET claimed_count = claimed_count + 1 WHERE code = ? COLLATE NOCASE",
+        (code.strip().upper(),),
+    )
+    return {
+        "message": message,
+        "jades": int(jades),
+        "shards": int(shards),
+    }
 
 
 def get_total_shards(conn, user_id: int, game_id: str) -> int:
@@ -4346,6 +4432,31 @@ async def balance(ctx, game_id: str = DEFAULT_GAME):
     embed.set_footer(text=f"Pull cost: {PULL_COST} Jades (1x) / {PULL10_COST} Jades (10x)")
     await ctx.send(embed=embed)
 
+
+@bot.command(name="redeem")
+async def redeem_cmd(ctx: commands.Context, *, code: str):
+    normalized_code = code.strip().upper()
+    try:
+        with sqlite3.connect(DB_PATH) as conn:
+            reward = redeem_code(conn, ctx.author.id, normalized_code)
+            conn.commit()
+    except _RedeemError as exc:
+        await ctx.send(str(exc))
+        return
+
+    reward_lines = []
+    if reward["jades"]:
+        reward_lines.append(f"{ICONS['jade']} **+{reward['jades']:,} Stellar Jades**")
+    if reward["shards"]:
+        reward_lines.append(f"{ICONS['shard']} **+{reward['shards']:,} {SHARD_ITEM}**")
+    message = str(reward["message"])
+    await ctx.send(
+        f"🎉 Code `{normalized_code}` redeemed successfully!\n"
+        + "\n".join(reward_lines)
+        + (f"\n📢 {message}" if message else "")
+    )
+
+
 @bot.command(name="profile", aliases=["p"])
 async def profile(
     ctx,
@@ -6377,6 +6488,7 @@ async def admin_group(ctx):
             f"`{PREFIX}admin setpity @user <pity_5> [0|1]` — Set pity & guaranteed status\n"
             f"`{PREFIX}admin resetdaily @user` — Reset daily & replay cooldowns\n"
             f"`{PREFIX}admin resetquest @user [daily|weekly]` — Reset specific quest cooldowns\n"
+            f"`{PREFIX}admin announce <code> <jades> <shards> <hours|0> <claims|0> <message>` — DM a redeem campaign\n"
             f"`{PREFIX}admin resetraid @user` — Reset raid cooldowns & refill entries (5/5)\n"
             f"`{PREFIX}admin resettower [game]` — Force-roll Tower rotation to a new season\n"
             f"`{PREFIX}admin wipe @user` — Delete all player data"
@@ -6417,6 +6529,125 @@ async def admin_group_error(ctx, error):
 
     print(f"[ADMIN ERROR] {ctx.command}: {orig!r}")
     await ctx.send("An unexpected error occurred while running this admin command.")
+
+
+@admin_group.command(name="announce", aliases=["broadcast", "redeemcode"])
+@is_bot_admin()
+async def admin_announce(
+    ctx: commands.Context,
+    code: str,
+    jades: int,
+    shards: int,
+    expires_hours: int,
+    max_claims: int,
+    *,
+    message: str,
+):
+    normalized_code = code.strip().upper()
+    if not REDEEM_CODE_RE.fullmatch(normalized_code):
+        await ctx.send("Code must be 3–32 characters using only letters, numbers, `_` or `-`.")
+        return
+    if jades < 0 or shards < 0 or (jades == 0 and shards == 0):
+        await ctx.send("Enter non-negative Jades and Shards amounts; at least one must be greater than zero.")
+        return
+    if expires_hours < 0 or max_claims < 0:
+        await ctx.send("Expiration hours and total claims must be non-negative (`0` means unlimited).")
+        return
+    clean_message = message.strip()
+    if not clean_message or len(clean_message) > 3000:
+        await ctx.send("Announcement message must contain 1–3000 characters.")
+        return
+    game = resolve_game(DEFAULT_GAME)
+    if not game:
+        await ctx.send(f"Default game `{DEFAULT_GAME}` is unavailable.")
+        return
+
+    now = int(time.time())
+    expires_at = now + expires_hours * 3600 if expires_hours else None
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute(
+            "SELECT 1 FROM redeem_codes WHERE code = ? COLLATE NOCASE",
+            (normalized_code,),
+        ).fetchone():
+            conn.rollback()
+            await ctx.send(f"Redeem code `{normalized_code}` already exists. Choose a different code.")
+            return
+        recipients = [
+            int(row[0])
+            for row in conn.execute(
+                "SELECT DISTINCT user_id FROM started_users ORDER BY user_id"
+            ).fetchall()
+        ]
+        conn.execute(
+            """
+            INSERT INTO redeem_codes
+                (code, message, jades, shards, created_by, created_at, expires_at, max_claims)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                normalized_code,
+                clean_message,
+                jades,
+                shards,
+                ctx.author.id,
+                now,
+                expires_at,
+                max_claims,
+            ),
+        )
+        conn.commit()
+
+    expiration_text = (
+        f"Expires <t:{expires_at}:R>."
+        if expires_at is not None
+        else "No expiration."
+    )
+    claims_text = f"Maximum claims: {max_claims:,}." if max_claims else "No total claim limit."
+    announcement = discord.Embed(
+        title="📢 Game Announcement",
+        description=clean_message,
+        color=0x5DADE2,
+    )
+    reward_lines = []
+    if jades:
+        reward_lines.append(f"{ICONS['jade']} **{jades:,} Stellar Jades**")
+    if shards:
+        reward_lines.append(f"{ICONS['shard']} **{shards:,} {SHARD_ITEM}**")
+    announcement.add_field(
+        name=f"Redeem Reward — {game['name']}",
+        value="\n".join(reward_lines),
+        inline=False,
+    )
+    announcement.add_field(
+        name="Redeem Code",
+        value=f"Use `{PREFIX}redeem {normalized_code}`. One claim per registered player.\n{expiration_text} {claims_text}",
+        inline=False,
+    )
+
+    await ctx.send(
+        f"Campaign `{normalized_code}` created. "
+        f"Sending DMs to {len(recipients):,} registered players…"
+    )
+    sent_count = 0
+    failed_count = 0
+    for user_id in recipients:
+        try:
+            recipient = ctx.bot.get_user(user_id) or await ctx.bot.fetch_user(user_id)
+            await recipient.send(
+                embed=announcement,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            sent_count += 1
+        except discord.HTTPException:
+            failed_count += 1
+
+    await ctx.send(
+        f"📬 Campaign `{normalized_code}` DM broadcast finished: "
+        f"**{sent_count:,} sent**, **{failed_count:,} failed** "
+        f"(registered recipients: {len(recipients):,}). "
+        f"Rewards apply to **{game['name']}**. {expiration_text} {claims_text}"
+    )
 
 
 @admin_group.command(name="givechar", aliases=["addchar", "char"])
@@ -6919,6 +7150,7 @@ HELP_CATEGORIES = {
         "commands": [
             ("daily", "", "Claim daily reward & streak bonus"),
             ("balance", "", "Check your Stellar Jades & Shard balance"),
+            ("redeem", "<code>", "Redeem a registered player's promotional code once"),
             ("help", "[command]", "Show this command guide"),
             ("cooldown", "", "Check active cooldowns & raid entries"),
             ("profile", "[@user] [game]", "View profile, economy, progression, & active team"),
