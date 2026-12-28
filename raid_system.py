@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import sqlite3
 import time
+import logging
 import random
 import weakref
+from contextlib import closing
 from datetime import datetime, timezone
 
 import discord
@@ -15,6 +17,7 @@ from battle import (
     normalize_element,
 )
 
+logger = logging.getLogger(__name__)
 
 bot = None
 DB_PATH = "gacha.db"
@@ -188,6 +191,26 @@ def _create_raid_schema(conn: sqlite3.Connection) -> None:
 
 
 def init_raid_tables(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS raid_attack_cd (
+            user_id INTEGER PRIMARY KEY,
+            last_attack_ts REAL DEFAULT 0
+        )
+        """
+    )
+    attack_cd_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info(raid_attack_cd)").fetchall()
+    }
+    if "raid_id" not in attack_cd_cols:
+        conn.execute("ALTER TABLE raid_attack_cd ADD COLUMN raid_id INTEGER")
+    if "channel_id" not in attack_cd_cols:
+        conn.execute("ALTER TABLE raid_attack_cd ADD COLUMN channel_id INTEGER")
+    if "reminder_sent" not in attack_cd_cols:
+        conn.execute(
+            "ALTER TABLE raid_attack_cd ADD COLUMN reminder_sent INTEGER NOT NULL DEFAULT 1"
+        )
+
     raid_cols = [r[1] for r in conn.execute("PRAGMA table_info(raid_bosses)").fetchall()]
     if raid_cols and "raid_id" not in raid_cols:
         mem_cols = [r[1] for r in conn.execute("PRAGMA table_info(raid_members)").fetchall()]
@@ -402,10 +425,24 @@ def get_raid_attack_ts(conn: sqlite3.Connection, user_id: int) -> float:
     return float(row[0]) if row else 0.0
 
 
-def set_raid_attack_cd(conn: sqlite3.Connection, user_id: int, ts: float) -> None:
+def set_raid_attack_cd(
+    conn: sqlite3.Connection,
+    user_id: int,
+    ts: float,
+    raid_id: int,
+    channel_id: int,
+) -> None:
     conn.execute(
-        "INSERT OR REPLACE INTO raid_attack_cd (user_id, last_attack_ts) VALUES (?, ?)",
-        (user_id, ts),
+        """
+        INSERT INTO raid_attack_cd (user_id, last_attack_ts, raid_id, channel_id, reminder_sent)
+        VALUES (?, ?, ?, ?, 0)
+        ON CONFLICT(user_id) DO UPDATE SET
+            last_attack_ts=excluded.last_attack_ts,
+            raid_id=excluded.raid_id,
+            channel_id=excluded.channel_id,
+            reminder_sent=0
+        """,
+        (user_id, ts, raid_id, channel_id),
     )
 
 
@@ -719,10 +756,24 @@ def get_raid_attack_ts(conn: sqlite3.Connection, user_id: int) -> float:
     return float(row[0]) if row else 0.0
 
 
-def set_raid_attack_cd(conn: sqlite3.Connection, user_id: int, ts: float) -> None:
+def set_raid_attack_cd(
+    conn: sqlite3.Connection,
+    user_id: int,
+    ts: float,
+    raid_id: int,
+    channel_id: int,
+) -> None:
     conn.execute(
-        "INSERT OR REPLACE INTO raid_attack_cd (user_id, last_attack_ts) VALUES (?, ?)",
-        (user_id, ts),
+        """
+        INSERT INTO raid_attack_cd (user_id, last_attack_ts, raid_id, channel_id, reminder_sent)
+        VALUES (?, ?, ?, ?, 0)
+        ON CONFLICT(user_id) DO UPDATE SET
+            last_attack_ts=excluded.last_attack_ts,
+            raid_id=excluded.raid_id,
+            channel_id=excluded.channel_id,
+            reminder_sent=0
+        """,
+        (user_id, ts, raid_id, channel_id),
     )
 
 def get_raid_member_ids(conn: sqlite3.Connection, raid_id: int) -> list[int]:
@@ -1560,6 +1611,73 @@ async def raid_expiry_loop():
             except (discord.Forbidden, discord.HTTPException):
                 pass
 
+    await _send_ready_attack_reminders(now)
+
+
+async def _send_ready_attack_reminders(now: float | None = None) -> None:
+    if now is None:
+        now = time.time()
+    with closing(sqlite3.connect(DB_PATH)) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        ready_rows = conn.execute(
+            """
+            SELECT cd.user_id, cd.channel_id, cd.raid_id
+            FROM raid_attack_cd cd
+            JOIN raid_bosses rb ON rb.raid_id = cd.raid_id AND rb.status = 'active'
+            JOIN raid_members rm ON rm.raid_id = rb.raid_id AND rm.user_id = cd.user_id
+            WHERE cd.reminder_sent = 0
+              AND cd.channel_id IS NOT NULL
+              AND cd.last_attack_ts + ? <= ?
+            """,
+            (RAID_COOLDOWN_SEC, now),
+        ).fetchall()
+
+        claimed_rows = []
+        for user_id, channel_id, raid_id in ready_rows:
+            cur = conn.execute(
+                """
+                UPDATE raid_attack_cd SET reminder_sent = 1
+                WHERE user_id = ? AND raid_id = ? AND reminder_sent = 0
+                """,
+                (user_id, raid_id),
+            )
+            if cur.rowcount:
+                claimed_rows.append((int(user_id), int(channel_id), int(raid_id)))
+        conn.commit()
+
+    for user_id, channel_id, raid_id in claimed_rows:
+        channel = bot.get_channel(channel_id)
+        if channel is None:
+            try:
+                channel = await bot.fetch_channel(channel_id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException) as exc:
+                logger.warning(
+                    "Could not fetch Raid reminder channel %s for user %s (Raid #%s): %s",
+                    channel_id,
+                    user_id,
+                    raid_id,
+                    exc,
+                )
+                continue
+        try:
+            await channel.send(
+                f"<@{user_id}> Raid attack is available! Use `{PREFIX}raid attack` "
+                "or click the Raid board button.",
+                allowed_mentions=discord.AllowedMentions(
+                    users=[discord.Object(id=user_id)],
+                    roles=False,
+                    everyone=False,
+                ),
+            )
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException) as exc:
+            logger.warning(
+                "Could not send Raid reminder in channel %s for user %s (Raid #%s): %s",
+                channel_id,
+                user_id,
+                raid_id,
+                exc,
+            )
+
 async def _send_raid_clear_dms(
     raid_id: int,
     boss_name: str,
@@ -1807,7 +1925,13 @@ async def execute_raid_attack(
                         """,
                         (raid_id, user.id, actual_dmg, now),
                     )
-                    set_raid_attack_cd(conn, user.id, time.time())
+                    set_raid_attack_cd(
+                        conn,
+                        user.id,
+                        time.time(),
+                        raid_id,
+                        channel.id,
+                    )
                     track_quest(conn, user.id, game["id"], "raid_attack", 1)
 
                     if defeated_now:
