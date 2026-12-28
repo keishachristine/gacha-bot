@@ -193,6 +193,7 @@ RAID_AUTO_TIER_WEIGHTS = {
 }
 RAID_LOBBIES_PER_PAGE = 6
 GUILD_BASE_CAPACITY = 10
+GUILD_CREATE_COST = 100_000
 GUILD_CAPACITY_PER_LEVEL = 2
 GUILD_LEAVE_COOLDOWN_SEC = 24 * 3600
 GUILD_INVITE_TTL_SEC = 7 * 24 * 3600
@@ -9076,7 +9077,7 @@ def _guild_require_member(conn: sqlite3.Connection, user_id: int, min_role: str 
     ).fetchone()
     if not mrow:
         raise _GuildError(
-            f"Kamu belum bergabung ke guild. Cek `{PREFIX}guild list` atau buat baru dengan `{PREFIX}guild create <TAG> <Nama>`."
+            f"Kamu belum bergabung ke guild. Cek `{PREFIX}guild list` atau buat baru dengan <TAG> <Nama> ({GUILD_CREATE_COST:,} Jade)`."
         )
     gid, role = mrow[0], mrow[1]
     if GUILD_ROLE_RANK.get(role, 0) < GUILD_ROLE_RANK[min_role]:
@@ -9347,7 +9348,7 @@ class GuildListView(discord.ui.View):
             )
         embed = discord.Embed(
             title="🏰 Daftar Guild",
-            description="\n".join(lines) if lines else f"*Belum ada guild. Buat yang pertama dengan `{PREFIX}guild create <TAG> <Nama>`.*",
+            description="\n".join(lines) if lines else f"*Belum ada guild. Buat yang pertama dengan `{PREFIX}guild create <TAG> <Nama> ({GUILD_CREATE_COST:,} Jade)`.*",
             color=discord.Color(GUILD_DEFAULT_COLOR),
         )
         embed.set_footer(
@@ -9482,7 +9483,7 @@ async def _open_guild_hub(ctx: commands.Context, query: str | None = None) -> No
                     "Kamu belum tergabung dalam guild.\n"
                     f"• Lihat daftar: `{PREFIX}guild list`\n"
                     f"• Gabung: `{PREFIX}guild join <TAG atau Nama>`\n"
-                    f"• Buat baru: `{PREFIX}guild create <TAG> <Nama Guild>`"
+                    f"• Buat baru: `{PREFIX}guild create <TAG> <Nama Guild> ({GUILD_CREATE_COST:,} Jade).`"
                     + ("\n" + "\n".join(extra) if extra else "")
                 )
             else:
@@ -9518,6 +9519,7 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
     if not tag or not name:
         await ctx.send(
             f"Usage: `{PREFIX}guild create <TAG> <Nama Guild>`\n"
+            f"Biaya: {ICONS['jade']} **`{GUILD_CREATE_COST:,}`** Stellar Jades\n"
             f"Contoh: `{PREFIX}guild create AST Astral Knights` *(TAG 2–5 huruf/angka, nama 3–24 karakter)*."
         )
         return
@@ -9531,6 +9533,9 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
         await ctx.send(f"Nama guild harus **{GUILD_NAME_MIN}–{GUILD_NAME_MAX}** karakter.")
         return
 
+    game = resolve_game(DEFAULT_GAME)
+    game_id = game["id"] if game else DEFAULT_GAME
+
     try:
         with connect_db() as conn:
             _guild_begin(conn)
@@ -9539,6 +9544,15 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
             ).fetchone():
                 raise _GuildError(f"Kamu sudah berada di sebuah guild. Keluar dulu lewat `{PREFIX}guild leave`.")
             _guild_check_cooldown(conn, ctx.author.id)
+
+            jades = get_jades(conn, ctx.author.id, game_id)
+            if jades < GUILD_CREATE_COST:
+                raise _GuildError(
+                    f"Stellar Jade tidak cukup untuk membuat guild! "
+                    f"Butuh {ICONS['jade']} **`{GUILD_CREATE_COST:,}`**, "
+                    f"kamu punya {ICONS['jade']} **`{jades:,}`**."
+                )
+
             now = int(time.time())
             try:
                 cur = conn.execute(
@@ -9547,19 +9561,28 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
                 )
             except sqlite3.IntegrityError:
                 raise _GuildError("Nama atau TAG guild tersebut sudah dipakai. Pilih yang lain.")
+
+            rem_jades = add_jades(conn, ctx.author.id, game_id, -GUILD_CREATE_COST)
             gid = cur.lastrowid
             conn.execute(
                 "INSERT INTO guild_members (user_id, guild_id, role, joined_at) VALUES (?, ?, 'leader', ?)",
                 (ctx.author.id, gid, now),
             )
             conn.execute("DELETE FROM guild_requests WHERE user_id = ?", (ctx.author.id,))
-            _guild_add_log(conn, gid, ctx.author.id, "create", f"[{clean_tag}] {clean_name}")
+            _guild_add_log(
+                conn,
+                gid,
+                ctx.author.id,
+                "create",
+                f"[{clean_tag}] {clean_name} (-{GUILD_CREATE_COST:,} Jade)",
+            )
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
 
     await ctx.send(
         f"🏰 Guild **[{clean_tag}] {clean_name}** berhasil dibuat! "
+        f"Biaya: {ICONS['jade']} **`-{GUILD_CREATE_COST:,}`** Stellar Jades *(sisa: **`{rem_jades:,}`**)*.\n"
         f"Buka hub dengan `{PREFIX}guild` atau atur info pakai `{PREFIX}guild set`."
     )
 
