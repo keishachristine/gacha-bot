@@ -1885,6 +1885,7 @@ class RaidInviteView(discord.ui.View):
             await interaction.response.send_message("This invitation is not for you.", ephemeral=True)
             return
 
+        await interaction.response.defer()
         err_msg: str | None = None
         close_invite = False
         host_tag = ""
@@ -1973,15 +1974,15 @@ class RaidInviteView(discord.ui.View):
             if close_invite:
                 disable_all_buttons(self)
                 self.stop()
-                await interaction.response.edit_message(view=self)
+                await interaction.edit_original_response(view=self)
                 await interaction.followup.send(err_msg, ephemeral=True)
             else:
-                await interaction.response.send_message(err_msg, ephemeral=True)
+                await interaction.followup.send(err_msg, ephemeral=True)
             return
 
         disable_all_buttons(self)
         self.stop()
-        await interaction.response.edit_message(
+        await interaction.edit_original_response(
             content=(
                 f"✅ <@{self.invitee_id}> joined Raid **`#{self.raid_id}`**{host_tag}! "
                 f"({ICONS['ticket']} {entry_note})"

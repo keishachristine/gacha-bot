@@ -3413,9 +3413,10 @@ class PullAgainView(OwnerView):
         if self.busy:
             await interaction.response.defer()
             return
+        await interaction.response.defer()
         game = resolve_game(self.game_id)
         if not game:
-            await interaction.response.send_message(f"Unknown game `{self.game_id}`.", ephemeral=True)
+            await interaction.followup.send(f"Unknown game `{self.game_id}`.", ephemeral=True)
             return
 
         if count == 10:
@@ -3424,7 +3425,7 @@ class PullAgainView(OwnerView):
             embed, file_obj, err = execute_pull_one(interaction.user, game)
 
         if err:
-            await interaction.response.send_message(err, ephemeral=True)
+            await interaction.followup.send(err, ephemeral=True)
             return
 
         new_view = PullAgainView(self.owner_id, self.game_id, disable_on_click=True)
@@ -3436,11 +3437,10 @@ class PullAgainView(OwnerView):
             self.busy = True
             disable_all_buttons(self)
             self.stop()
-            await interaction.response.edit_message(view=self)
+            await interaction.edit_original_response(view=self)
             new_view.message = await interaction.followup.send(**kwargs, wait=True)
         else:
-            await interaction.response.send_message(**kwargs)
-            new_view.message = await interaction.original_response()
+            new_view.message = await interaction.followup.send(**kwargs, wait=True)
 
     @discord.ui.button(
         label=f"Pull 1x ({PULL_COST})",
@@ -3850,35 +3850,40 @@ class TowersView(OwnerView):
             if self.busy:
                 await interaction.response.defer()
                 return
+            await interaction.response.defer()
             self.busy = True
             for item in self.children:
                 item.disabled = True
             self.stop()
-            await interaction.response.edit_message(view=self)
+            await interaction.edit_original_response(view=self)
             await start_tower_battle(
                 interaction.channel, interaction.user, self.selected_tower, diff_key, self.game_id
             )
         return _cb
 
     async def _on_select_tower(self, interaction: discord.Interaction):
+        await interaction.response.defer()
         self.selected_tower = int(interaction.data["values"][0])
         self._load_and_build()
-        await interaction.response.edit_message(embed=self.last_embed, view=self)
+        await interaction.edit_original_response(embed=self.last_embed, view=self)
 
     async def _on_prev(self, interaction: discord.Interaction):
+        await interaction.response.defer()
         self.page = max(1, self.page - 1)
         self._load_and_build()
-        await interaction.response.edit_message(embed=self.last_embed, view=self)
+        await interaction.edit_original_response(embed=self.last_embed, view=self)
 
     async def _on_next(self, interaction: discord.Interaction):
+        await interaction.response.defer()
         self.page = min(self.total_pages, self.page + 1)
         self._load_and_build()
-        await interaction.response.edit_message(embed=self.last_embed, view=self)
+        await interaction.edit_original_response(embed=self.last_embed, view=self)
 
     async def _on_back(self, interaction: discord.Interaction):
+        await interaction.response.defer()
         self.selected_tower = None
         self._load_and_build()
-        await interaction.response.edit_message(embed=self.last_embed, view=self)
+        await interaction.edit_original_response(embed=self.last_embed, view=self)
 
     async def on_timeout(self) -> None:
         for item in self.children:
@@ -4469,7 +4474,7 @@ async def profile(
 
     title_prefix = f"{guild_tag} " if guild_tag else ""
     embed = discord.Embed(
-        f"{title_prefix}{target.display_name}'s Profile — {game['name']}",
+        title=f"{title_prefix}{target.display_name}'s Profile — {game['name']}",
         description=desc,
         color=color,
     )
