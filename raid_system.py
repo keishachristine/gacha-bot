@@ -1560,6 +1560,32 @@ async def raid_expiry_loop():
             except (discord.Forbidden, discord.HTTPException):
                 pass
 
+async def _send_raid_clear_dms(
+    raid_id: int,
+    boss_name: str,
+    tier_label: str,
+    payouts_by_user: dict[int, str],
+) -> list[int]:
+    failed_user_ids = []
+    for user_id, reward_summary in payouts_by_user.items():
+        try:
+            recipient = bot.get_user(user_id) or await bot.fetch_user(user_id)
+            embed = discord.Embed(
+                title=f"Raid #{raid_id} Cleared!",
+                description=f"**{boss_name}** was defeated on **{tier_label}** difficulty.",
+                color=0x2ECC71,
+            )
+            embed.add_field(
+                name="Your Rewards",
+                value=_short_text(reward_summary, 1024),
+                inline=False,
+            )
+            await recipient.send(embed=embed)
+        except discord.HTTPException:
+            failed_user_ids.append(user_id)
+    return failed_user_ids
+
+
 async def execute_raid_attack(
     channel: discord.abc.Messageable,
     user: discord.abc.User,
@@ -1647,7 +1673,7 @@ async def execute_raid_attack(
     committed = False
     abort_msg: str | None = None
     new_hp = cur_hp
-    payout_lines: list[str] = []
+    payouts_by_user: dict[int, str] = {}
 
     try:
         players = [
@@ -1826,7 +1852,7 @@ async def execute_raid_attack(
                             if random.random() < boss_chance:
                                 drops.append(grant_raid_char_drop(conn, uid, game["id"], char))
 
-                            payout_lines.append(f"<@{uid}>: " + " • ".join(drops))
+                            payouts_by_user[int(uid)] = " • ".join(drops)
 
                     conn.commit()
                     committed = True
@@ -1840,17 +1866,29 @@ async def execute_raid_attack(
 
     if defeated_now:
         await disable_old_raid_message(raid_id)
+        failed_dm_user_ids = await _send_raid_clear_dms(
+            raid_id,
+            char["name"],
+            t["label"],
+            payouts_by_user,
+        )
+        dm_note = (
+            f" Reward details were sent by DM to {len(payouts_by_user) - len(failed_dm_user_ids)} "
+            f"participant(s)."
+        )
+        if failed_dm_user_ids:
+            failed_mentions = ", ".join(f"<@{uid}>" for uid in failed_dm_user_ids)
+            dm_note += (
+                f" Couldn't send DM to {failed_mentions}; please enable DMs or contact a Raid admin."
+            )
         end_embed = build_raid_embed(
             raid_id,
-            note=f"{user.display_name} landed the Last Hit ({actual_dmg:,} DMG)! Raid Boss defeated!",
+            note=(
+                f"{user.display_name} landed the Last Hit ({actual_dmg:,} DMG)! "
+                f"Raid Boss defeated.{dm_note}"
+            ),
         )
         if end_embed:
-            if payout_lines:
-                end_embed.add_field(
-                    name=f"{ICONS['trophy']} Payouts & Drops",
-                    value=_short_text("\n".join(payout_lines), 1020),
-                    inline=False,
-                )
             await channel.send(embed=end_embed)
     else:
         cur_status = get_raid_status(raid_id)

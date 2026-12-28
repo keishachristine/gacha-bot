@@ -6882,19 +6882,31 @@ HELP_CATEGORIES = {
         "emoji": "🏰",
         "field_name": f"{ICONS.get('guild', '🏰')} Guild",
         "commands": [
-            ("guild", "", f"View your guild info (alias: {PREFIX}g)"),
-            ("guild create", "<...>", "Create a new guild"),
+            ("guild", "", "Open your Guild hub and overview"),
+            ("guild info", "<guild>", "View a guild by name or TAG"),
+            ("guild checkin", "", "Claim daily Guild XP, Funds, Coins, and contribution"),
+            ("guild tech", "", "View the Guild Tech Tree and upgrade controls"),
+            ("guild upgrade", "<buff>", "Upgrade a Guild buff using Guild Funds"),
+            ("guild buffcap", "<buff> <level|unlimited>", "Set a buff's maximum level"),
+            ("guild create", "<TAG> <Guild Name>", "Create a new guild"),
             ("guild list", "[page]", "Browse existing guilds"),
-            ("guild join/leave", "[guild]", "Join or leave a guild"),
-            ("guild invite", "@user", "Invite a player to your guild"),
-            ("guild accept/decline", "<...>", "Respond to a guild invite"),
+            ("guild logs", "[page]", "View recent Guild activity"),
+            ("guild join", "<TAG or name>", "Join or request to join a guild"),
+            ("guild leave", "", "Leave your guild"),
+            ("guild invite", "@member", "Invite a player to your guild"),
+            ("guild invites", "", "View and manage your guild invitations"),
+            ("guild accept", "<guild>", "Accept a Guild invitation"),
+            ("guild decline", "<guild>", "Decline a Guild invitation"),
             ("guild requests", "", "View pending join requests"),
-            ("guild approve/reject", "@user", "Handle a join request"),
-            ("guild kick", "@user", "Kick a member from the guild"),
-            ("guild promote/demote", "@user", "Change a member's role"),
-            ("guild transfer/disband", "[@user]", "Transfer leader or disband guild"),
-            ("guild motd/set", "<...>", "Edit MOTD or guild settings"),
-            ("guild logs", "[page]", "View guild activity logs"),
+            ("guild approve", "@member", "Approve a join request"),
+            ("guild reject", "@member", "Reject a join request"),
+            ("guild kick", "@member", "Remove a member from your guild"),
+            ("guild promote", "@member", "Promote a member to Officer"),
+            ("guild demote", "@member", "Demote an Officer"),
+            ("guild transfer", "@member", "Transfer Guild leadership"),
+            ("guild disband", "", "Disband your guild"),
+            ("guild motd", "[text|clear]", "View or update the Guild MOTD"),
+            ("guild set", "<option> <value>", "Change Guild settings and Officer Tech permission"),
         ],
     },
     "economy": {
@@ -6943,21 +6955,23 @@ def build_help_overview_embed(show_admin: bool = False) -> discord.Embed:
     embed = discord.Embed(
         title=f"{ICONS['box']} Command Guide — {bot_name}",
         description=(
-            f"Prefix: **`{PREFIX}`** • Select a category below for details, "
-            f"or type **`{PREFIX}help <command>`**."
+            f"Choose a category below to browse commands. Use **`{PREFIX}help <command>`** "
+            f"for usage and aliases."
         ),
         color=0x5DADE2,
     )
     for cat_key, cat in HELP_CATEGORIES.items():
         if cat_key == "admin" and not show_admin:
             continue
-        lines = [f"`{PREFIX}{name}` — {desc}" for name, _usage, desc in cat["commands"]]
+        examples = ", ".join(
+            f"`{PREFIX}{entry[0]}`" for entry in cat["commands"][:3]
+        )
         embed.add_field(
             name=cat["field_name"],
-            value="\n".join(lines)[:1024],
-            inline=False,
+            value=f"**{len(cat['commands'])} commands**\nTry: {examples}",
+            inline=True,
         )
-    embed.set_footer(text=f"Examples: {PREFIX}help raid • {PREFIX}help ascend • {PREFIX}dex")
+    embed.set_footer(text=f"Examples: {PREFIX}help guild • {PREFIX}help guild checkin • {PREFIX}help raid")
     return embed
 
 
@@ -6971,14 +6985,18 @@ def build_help_category_embed(cat_key: str) -> discord.Embed:
         if cmd and cmd.aliases:
             alias_txt = f" *(aliases: {', '.join(f'`{PREFIX}{a}`' for a in cmd.aliases)})*"
         sub_txt = ""
-        if isinstance(cmd, commands.Group) and cmd.commands:
+        children_listed = any(
+            entry[0].startswith(f"{cmd.qualified_name} ")
+            for entry in cat["commands"]
+        ) if cmd else False
+        if isinstance(cmd, commands.Group) and cmd.commands and not children_listed:
             subs = ", ".join(f"`{c.name}`" for c in sorted(cmd.commands, key=lambda x: x.name))
-            sub_txt = f"\n└ Subcommands: {subs}"
-        blocks.append(f"**`{PREFIX}{name}{usage_part}`**{alias_txt}\n└ {desc}{sub_txt}")
+            sub_txt = f" • Subcommands: {subs}"
+        blocks.append(f"**`{PREFIX}{name}{usage_part}`** — {desc}{alias_txt}{sub_txt}")
 
     embed = discord.Embed(
         title=cat["field_name"],
-        description="\n\n".join(blocks)[:4096],
+        description="\n".join(blocks),
         color=0x5DADE2,
     )
     embed.set_footer(text=f"Type {PREFIX}help <command> for details on a specific command.")
