@@ -4453,7 +4453,6 @@ async def redeem_cmd(ctx: commands.Context, *, code: str):
     await ctx.send(
         f"🎉 Code `{normalized_code}` redeemed successfully!\n"
         + "\n".join(reward_lines)
-        + (f"\n📢 {message}" if message else "")
     )
 
 
