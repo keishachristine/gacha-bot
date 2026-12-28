@@ -1059,7 +1059,7 @@ class NotStartedError(commands.CheckFailure):
     pass
 
 class _GuildError(Exception):
-    """Error terkontrol agar transaksi SQLite otomatis rollback sebelum kirim balasan."""
+    """Controlled error so SQLite transactions automatically roll back before sending a reply."""
 
 def has_started(conn: sqlite3.Connection, user_id: int, game_id: str) -> bool:
     row = conn.execute(
@@ -8969,11 +8969,12 @@ def _guild_get_cooldown(conn: sqlite3.Connection, user_id: int) -> int:
     return int(row[0]) if row else 0
 
 
-def _guild_check_cooldown(conn: sqlite3.Connection, user_id: int, target_label: str = "Kamu") -> None:
+def _guild_check_cooldown(conn: sqlite3.Connection, user_id: int, target_label: str = "You") -> None:
     until = _guild_get_cooldown(conn, user_id)
     if until > int(time.time()):
+        verb = "are" if target_label == "You" else "is"
         raise _GuildError(
-            f"⏳ {target_label} masih dalam cooldown guild hopping — bisa gabung lagi <t:{until}:R>."
+            f"⏳ {target_label} {verb} still on guild-hopping cooldown — can join again <t:{until}:R>."
         )
 
 
@@ -9021,8 +9022,9 @@ def _guild_get_by_id(conn: sqlite3.Connection, guild_id: int):
         (guild_id,),
     ).fetchone()
 
+
 def get_user_guild_tag(user_id: int) -> str:
-    """Kembalikan '[TAG]' atau '' jika belum punya guild."""
+    """Return '[TAG]' or '' if the user does not have a guild."""
     with connect_db() as conn:
         row = conn.execute(
             """
@@ -9034,8 +9036,9 @@ def get_user_guild_tag(user_id: int) -> str:
         ).fetchone()
     return f"[{row[0]}]" if row else ""
 
+
 def cleanup_user_guild_on_wipe(conn: sqlite3.Connection, user_id: int) -> None:
-    """Panggil saat admin_wipe agar leader tidak yatim dan tidak meninggalkan guild kosong."""
+    """Call during admin_wipe so a guild is not left leaderless or empty."""
     row = conn.execute(
         "SELECT guild_id, role FROM guild_members WHERE user_id = ?",
         (user_id,),
@@ -9063,11 +9066,12 @@ def cleanup_user_guild_on_wipe(conn: sqlite3.Connection, user_id: int) -> None:
                 (new_leader,),
             )
             conn.execute("UPDATE guilds SET leader_id = ? WHERE id = ?", (new_leader, gid))
-            _guild_add_log(conn, gid, 0, "transfer", f"Auto-transfer ke <@{new_leader}> (admin wipe)")
+            _guild_add_log(conn, gid, 0, "transfer", f"Auto-transferred to <@{new_leader}> (admin wipe)")
         else:
             _guild_disband_tx(conn, gid)
     else:
-        _guild_add_log(conn, gid, 0, "leave", f"<@{user_id}> dihapus (admin wipe)")
+        _guild_add_log(conn, gid, 0, "leave", f"<@{user_id}> removed (admin wipe)")
+
 
 def _guild_require_member(conn: sqlite3.Connection, user_id: int, min_role: str = "member"):
     mrow = conn.execute(
@@ -9077,15 +9081,15 @@ def _guild_require_member(conn: sqlite3.Connection, user_id: int, min_role: str 
     ).fetchone()
     if not mrow:
         raise _GuildError(
-            f"Kamu belum bergabung ke guild. Cek `{PREFIX}guild list` atau buat baru dengan <TAG> <Nama> ({GUILD_CREATE_COST:,} Jade)`."
+            f"You are not in a guild yet. Check `{PREFIX}guild list` or create one with `{PREFIX}guild create <TAG> <Name>` ({GUILD_CREATE_COST:,} Jades)."
         )
     gid, role = mrow[0], mrow[1]
     if GUILD_ROLE_RANK.get(role, 0) < GUILD_ROLE_RANK[min_role]:
-        needed = "Leader" if min_role == "leader" else "Officer atau Leader"
-        raise _GuildError(f"🚫 Aksi ini hanya bisa dilakukan oleh **{needed}**.")
+        needed = "the **Leader**" if min_role == "leader" else "an **Officer** or **Leader**"
+        raise _GuildError(f"🚫 This action can only be performed by {needed}.")
     grow = _guild_get_by_id(conn, gid)
     if not grow:
-        raise _GuildError("Data guild tidak ditemukan. Hubungi admin.")
+        raise _GuildError("Guild data not found. Please contact an admin.")
     return mrow, grow
 
 
@@ -9104,6 +9108,7 @@ def _guild_disband_tx(conn: sqlite3.Connection, guild_id: int) -> None:
     conn.execute("DELETE FROM guild_logs WHERE guild_id = ?", (guild_id,))
     conn.execute("DELETE FROM guilds WHERE id = ?", (guild_id,))
 
+
 def _build_guild_overview_embed(guild_row, member_count: int, my_role: str | None = None) -> discord.Embed:
     (
         gid, name, tag, leader_id, desc, color, join_mode,
@@ -9112,7 +9117,7 @@ def _build_guild_overview_embed(guild_row, member_count: int, my_role: str | Non
     cap = guild_capacity(level)
     embed = discord.Embed(
         title=f"[{tag}] {name}",
-        description=desc if desc else "*Belum ada deskripsi guild.*",
+        description=desc if desc else "*No guild description yet.*",
         color=discord.Color(color if color is not None else GUILD_DEFAULT_COLOR),
     )
     embed.add_field(name="Leader", value=f"<@{leader_id}>", inline=True)
@@ -9124,16 +9129,16 @@ def _build_guild_overview_embed(guild_row, member_count: int, my_role: str | Non
     )
     embed.add_field(name="Level / XP", value=f"Lv.**{level}** • `{xp:,}` XP", inline=True)
     embed.add_field(name="Guild Funds", value=f"`{funds:,}`", inline=True)
-    req_txt = f"Tower ≥ **{min_tower}**" if min_tower > 0 else "Tanpa syarat"
-    embed.add_field(name="Syarat Gabung", value=req_txt, inline=True)
+    req_txt = f"Tower ≥ **{min_tower}**" if min_tower > 0 else "No requirement"
+    embed.add_field(name="Join Requirement", value=req_txt, inline=True)
 
     if motd:
         embed.add_field(name="📌 MOTD", value=motd, inline=False)
 
-    embed.add_field(name="Didirikan", value=f"<t:{created_at}:D>", inline=False)
+    embed.add_field(name="Founded", value=f"<t:{created_at}:D>", inline=False)
     footer = f"Guild ID #{gid}"
     if my_role:
-        footer = f"Role kamu: {my_role.title()} • {footer}"
+        footer = f"Your role: {my_role.title()} • {footer}"
     embed.set_footer(text=footer)
     return embed
 
@@ -9146,13 +9151,13 @@ def _build_guild_members_embed(guild_row, members: list, page: int, total_pages:
     for idx, (uid, role, joined_at) in enumerate(members[start : start + GUILD_PAGE_SIZE], start=start + 1):
         rlabel = GUILD_ROLE_LABEL.get(role, role)
         lines.append(f"`{idx}.` {rlabel} — <@{uid}> • <t:{joined_at}:d>")
-    body = "\n".join(lines) if lines else "*Belum ada member.*"
+    body = "\n".join(lines) if lines else "*No members yet.*"
     embed = discord.Embed(
         title=f"👥 Members — [{tag}] {name} ({len(members)}/{cap})",
         description=body,
         color=discord.Color(color if color is not None else GUILD_DEFAULT_COLOR),
     )
-    embed.set_footer(text=f"Halaman {page + 1}/{max(1, total_pages)}")
+    embed.set_footer(text=f"Page {page + 1}/{max(1, total_pages)}")
     return embed
 
 
@@ -9165,13 +9170,13 @@ def _build_guild_logs_embed(guild_row, logs: list, page: int, total_pages: int) 
         actor = f"<@{actor_id}>" if actor_id else "System"
         extra = f" — {detail}" if detail else ""
         lines.append(f"`•` **{label}** ({actor}){extra} • <t:{created_at}:R>")
-    body = "\n".join(lines) if lines else "*Belum ada aktivitas tercatat.*"
+    body = "\n".join(lines) if lines else "*No activity recorded yet.*"
     embed = discord.Embed(
         title=f"📜 Activity Log — [{tag}] {name}",
         description=body,
         color=discord.Color(color if color is not None else GUILD_DEFAULT_COLOR),
     )
-    embed.set_footer(text=f"Halaman {page + 1}/{max(1, total_pages)} • Maks {GUILD_MAX_LOGS} log terbaru")
+    embed.set_footer(text=f"Page {page + 1}/{max(1, total_pages)} • Max {GUILD_MAX_LOGS} recent logs")
     return embed
 
 
@@ -9208,6 +9213,7 @@ def _fetch_hub_payload(guild_id: int, tab: str, page: int, my_role: str | None):
         total_pages = max(1, math.ceil(len(rows) / GUILD_PAGE_SIZE))
         page = max(0, min(page, total_pages - 1))
         return _build_guild_logs_embed(grow, rows, page, total_pages), page, total_pages
+
 
 class GuildHubView(discord.ui.View):
     def __init__(
@@ -9252,7 +9258,7 @@ class GuildHubView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
             await interaction.response.send_message(
-                f"Ini panel guild milik orang lain. Ketik `{PREFIX}guild` untuk punyamu sendiri.",
+                f"This guild panel belongs to someone else. Type `{PREFIX}guild` to view your own.",
                 ephemeral=True,
             )
             return False
@@ -9269,7 +9275,7 @@ class GuildHubView(discord.ui.View):
                 for child in self.children:
                     child.disabled = True
                 await interaction.response.edit_message(
-                    content="Guild ini sudah dibubarkan.", embed=None, view=self
+                    content="This guild has been disbanded.", embed=None, view=self
                 )
                 return
             self.tab = tab
@@ -9347,12 +9353,12 @@ class GuildListView(discord.ui.View):
                 f"  Leader: <@{leader_id}>"
             )
         embed = discord.Embed(
-            title="🏰 Daftar Guild",
-            description="\n".join(lines) if lines else f"*Belum ada guild. Buat yang pertama dengan `{PREFIX}guild create <TAG> <Nama> ({GUILD_CREATE_COST:,} Jade)`.*",
+            title="🏰 Guild List",
+            description="\n".join(lines) if lines else f"*No guilds yet. Create the first one with `{PREFIX}guild create <TAG> <Name>` ({GUILD_CREATE_COST:,} Jades).*",
             color=discord.Color(GUILD_DEFAULT_COLOR),
         )
         embed.set_footer(
-            text=f"Halaman {page + 1}/{total_pages} • Total {len(rows)} guild • Pakai {PREFIX}guild join <TAG>"
+            text=f"Page {page + 1}/{total_pages} • Total {len(rows)} guild(s) • Use {PREFIX}guild join <TAG>"
         )
         return embed, page, total_pages
 
@@ -9362,7 +9368,7 @@ class GuildListView(discord.ui.View):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
-            await interaction.response.send_message("Hanya pemanggil command yang bisa navigasi.", ephemeral=True)
+            await interaction.response.send_message("Only the command invoker can navigate.", ephemeral=True)
             return False
         if self.busy:
             await interaction.response.defer()
@@ -9398,7 +9404,7 @@ class GuildListView(discord.ui.View):
 
 
 class GuildConfirmView(discord.ui.View):
-    def __init__(self, author_id: int, on_confirm, confirm_label: str = "Konfirmasi"):
+    def __init__(self, author_id: int, on_confirm, confirm_label: str = "Confirm"):
         super().__init__(timeout=60)
         self.author_id = author_id
         self.on_confirm = on_confirm
@@ -9408,7 +9414,7 @@ class GuildConfirmView(discord.ui.View):
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.author_id:
-            await interaction.response.send_message("Hanya pemanggil command yang bisa menekan tombol ini.", ephemeral=True)
+            await interaction.response.send_message("Only the command invoker can press this button.", ephemeral=True)
             return False
         if self.used:
             await interaction.response.defer()
@@ -9419,18 +9425,18 @@ class GuildConfirmView(discord.ui.View):
         for child in self.children:
             child.disabled = True
 
-    @discord.ui.button(label="Konfirmasi", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Confirm", style=discord.ButtonStyle.danger)
     async def btn_confirm(self, interaction: discord.Interaction, _: discord.ui.Button):
         self.used = True
         self._disable_all()
         msg = self.on_confirm()
         await interaction.response.edit_message(content=msg, embed=None, view=self)
 
-    @discord.ui.button(label="Batal", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
     async def btn_cancel(self, interaction: discord.Interaction, _: discord.ui.Button):
         self.used = True
         self._disable_all()
-        await interaction.response.edit_message(content="Dibatalkan.", embed=None, view=self)
+        await interaction.response.edit_message(content="Cancelled.", embed=None, view=self)
 
     async def on_timeout(self) -> None:
         if self.used:
@@ -9439,9 +9445,10 @@ class GuildConfirmView(discord.ui.View):
         self._disable_all()
         if self.message:
             try:
-                await self.message.edit(content="Waktu konfirmasi habis — dibatalkan.", view=self)
+                await self.message.edit(content="Confirmation timed out — cancelled.", view=self)
             except discord.HTTPException:
                 pass
+
 
 async def _open_guild_hub(ctx: commands.Context, query: str | None = None) -> None:
     with connect_db() as conn:
@@ -9449,7 +9456,7 @@ async def _open_guild_hub(ctx: commands.Context, query: str | None = None) -> No
         if query:
             grow = _guild_find_by_query(conn, query)
             if not grow:
-                await_msg = f"Guild `{query}` tidak ditemukan. Cek `{PREFIX}guild list`."
+                await_msg = f"Guild `{query}` not found. Check `{PREFIX}guild list`."
                 gid, is_member, my_role = None, False, None
             else:
                 gid = grow[0]
@@ -9476,14 +9483,14 @@ async def _open_guild_hub(ctx: commands.Context, query: str | None = None) -> No
                 gid, is_member, my_role = None, False, None
                 extra = []
                 if inv_cnt:
-                    extra.append(f"📩 Kamu punya **{inv_cnt}** invite aktif — cek `{PREFIX}guild invites`.")
+                    extra.append(f"📩 You have **{inv_cnt}** active invite(s) — check `{PREFIX}guild invites`.")
                 if cd > int(time.time()):
-                    extra.append(f"⏳ Cooldown guild hopping selesai <t:{cd}:R>.")
+                    extra.append(f"⏳ Guild-hopping cooldown ends <t:{cd}:R>.")
                 await_msg = (
-                    "Kamu belum tergabung dalam guild.\n"
-                    f"• Lihat daftar: `{PREFIX}guild list`\n"
-                    f"• Gabung: `{PREFIX}guild join <TAG atau Nama>`\n"
-                    f"• Buat baru: `{PREFIX}guild create <TAG> <Nama Guild> ({GUILD_CREATE_COST:,} Jade).`"
+                    "You are not in a guild yet.\n"
+                    f"• View list: `{PREFIX}guild list`\n"
+                    f"• Join: `{PREFIX}guild join <TAG or Name>`\n"
+                    f"• Create new: `{PREFIX}guild create <TAG> <Guild Name>` ({GUILD_CREATE_COST:,} Jades)."
                     + ("\n" + "\n".join(extra) if extra else "")
                 )
             else:
@@ -9518,19 +9525,19 @@ async def guild_info(ctx: commands.Context, *, query: str):
 async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: str | None = None):
     if not tag or not name:
         await ctx.send(
-            f"Usage: `{PREFIX}guild create <TAG> <Nama Guild>`\n"
-            f"Biaya: {ICONS['jade']} **`{GUILD_CREATE_COST:,}`** Stellar Jades\n"
-            f"Contoh: `{PREFIX}guild create AST Astral Knights` *(TAG 2–5 huruf/angka, nama 3–24 karakter)*."
+            f"Usage: `{PREFIX}guild create <TAG> <Guild Name>`\n"
+            f"Cost: {ICONS['jade']} **`{GUILD_CREATE_COST:,}`** Stellar Jades\n"
+            f"Example: `{PREFIX}guild create AST Astral Knights` *(TAG: 2–5 letters/numbers, name: 3–24 characters)*."
         )
         return
 
     clean_tag = _guild_clean_tag(tag)
     clean_name = _guild_clean_text(name, GUILD_NAME_MAX + 1)
     if not GUILD_TAG_RE.match(clean_tag):
-        await ctx.send(f"TAG harus **{GUILD_TAG_MIN}–{GUILD_TAG_MAX}** huruf/angka tanpa spasi (contoh: `AST`).")
+        await ctx.send(f"TAG must be **{GUILD_TAG_MIN}–{GUILD_TAG_MAX}** letters/numbers with no spaces (example: `AST`).")
         return
     if not (GUILD_NAME_MIN <= len(clean_name) <= GUILD_NAME_MAX):
-        await ctx.send(f"Nama guild harus **{GUILD_NAME_MIN}–{GUILD_NAME_MAX}** karakter.")
+        await ctx.send(f"Guild name must be **{GUILD_NAME_MIN}–{GUILD_NAME_MAX}** characters.")
         return
 
     game = resolve_game(DEFAULT_GAME)
@@ -9542,15 +9549,15 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
             if conn.execute(
                 "SELECT 1 FROM guild_members WHERE user_id = ?", (ctx.author.id,)
             ).fetchone():
-                raise _GuildError(f"Kamu sudah berada di sebuah guild. Keluar dulu lewat `{PREFIX}guild leave`.")
+                raise _GuildError(f"You are already in a guild. Leave first with `{PREFIX}guild leave`.")
             _guild_check_cooldown(conn, ctx.author.id)
 
             jades = get_jades(conn, ctx.author.id, game_id)
             if jades < GUILD_CREATE_COST:
                 raise _GuildError(
-                    f"Stellar Jade tidak cukup untuk membuat guild! "
-                    f"Butuh {ICONS['jade']} **`{GUILD_CREATE_COST:,}`**, "
-                    f"kamu punya {ICONS['jade']} **`{jades:,}`**."
+                    f"Not enough Stellar Jades to create a guild! "
+                    f"Need {ICONS['jade']} **`{GUILD_CREATE_COST:,}`**, "
+                    f"you have {ICONS['jade']} **`{jades:,}`**."
                 )
 
             now = int(time.time())
@@ -9560,7 +9567,7 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
                     (clean_name, clean_tag, ctx.author.id, now),
                 )
             except sqlite3.IntegrityError:
-                raise _GuildError("Nama atau TAG guild tersebut sudah dipakai. Pilih yang lain.")
+                raise _GuildError("That guild name or TAG is already taken. Please choose another.")
 
             rem_jades = add_jades(conn, ctx.author.id, game_id, -GUILD_CREATE_COST)
             gid = cur.lastrowid
@@ -9574,16 +9581,16 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
                 gid,
                 ctx.author.id,
                 "create",
-                f"[{clean_tag}] {clean_name} (-{GUILD_CREATE_COST:,} Jade)",
+                f"[{clean_tag}] {clean_name} (-{GUILD_CREATE_COST:,} Jades)",
             )
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
 
     await ctx.send(
-        f"🏰 Guild **[{clean_tag}] {clean_name}** berhasil dibuat! "
-        f"Biaya: {ICONS['jade']} **`-{GUILD_CREATE_COST:,}`** Stellar Jades *(sisa: **`{rem_jades:,}`**)*.\n"
-        f"Buka hub dengan `{PREFIX}guild` atau atur info pakai `{PREFIX}guild set`."
+        f"🏰 Guild **[{clean_tag}] {clean_name}** created! "
+        f"Cost: {ICONS['jade']} **`-{GUILD_CREATE_COST:,}`** Stellar Jades *(remaining: **`{rem_jades:,}`**)*.\n"
+        f"Open the hub with `{PREFIX}guild` or configure settings with `{PREFIX}guild set`."
     )
 
 
@@ -9626,11 +9633,11 @@ async def guild_join(ctx: commands.Context, *, query: str):
             if conn.execute(
                 "SELECT 1 FROM guild_members WHERE user_id = ?", (ctx.author.id,)
             ).fetchone():
-                raise _GuildError("Kamu sudah berada di sebuah guild.")
+                raise _GuildError("You are already in a guild.")
             _guild_check_cooldown(conn, ctx.author.id)
             grow = _guild_find_by_query(conn, query)
             if not grow:
-                raise _GuildError(f"Guild `{query}` tidak ditemukan. Cek `{PREFIX}guild list`.")
+                raise _GuildError(f"Guild `{query}` not found. Check `{PREFIX}guild list`.")
             gid, name, tag, _, _, _, join_mode, min_tower, level, *_ = grow
 
             has_invite = conn.execute(
@@ -9642,12 +9649,12 @@ async def guild_join(ctx: commands.Context, *, query: str):
                 ht = _guild_get_user_highest_tower(conn, ctx.author.id)
                 if ht < min_tower:
                     raise _GuildError(
-                        f"Syarat masuk **[{tag}] {name}** adalah lantai Tower ≥ **{min_tower}** (tertinggi kamu: `{ht}`)."
+                        f"Entry requirement for **[{tag}] {name}** is Tower ≥ **{min_tower}** (your highest: `{ht}`)."
                     )
 
             cap = guild_capacity(level)
             if _guild_count_members(conn, gid) >= cap:
-                raise _GuildError(f"Guild **[{tag}] {name}** sudah penuh (`{cap}/{cap}`).")
+                raise _GuildError(f"Guild **[{tag}] {name}** is full (`{cap}/{cap}`).")
 
             now = int(time.time())
             if join_mode == "open" or has_invite:
@@ -9657,17 +9664,17 @@ async def guild_join(ctx: commands.Context, *, query: str):
                 )
                 conn.execute("DELETE FROM guild_requests WHERE user_id = ?", (ctx.author.id,))
                 action = "accept" if has_invite else "join"
-                _guild_add_log(conn, gid, ctx.author.id, action, f"Bergabung ke [{tag}] {name}")
-                reply = f"🎉 Kamu resmi bergabung ke **[{tag}] {name}**! Cek `{PREFIX}guild`."
+                _guild_add_log(conn, gid, ctx.author.id, action, f"Joined [{tag}] {name}")
+                reply = f"🎉 You have joined **[{tag}] {name}**! Check `{PREFIX}guild`."
             elif join_mode == "approval":
                 conn.execute(
                     "INSERT OR REPLACE INTO guild_requests (guild_id, user_id, kind, created_at) VALUES (?, ?, 'request', ?)",
                     (gid, ctx.author.id, now),
                 )
-                _guild_add_log(conn, gid, ctx.author.id, "request", "Mengajukan permintaan gabung")
-                reply = f"📨 Permintaan gabung ke **[{tag}] {name}** terkirim! Tunggu Officer/Leader menyetujui."
+                _guild_add_log(conn, gid, ctx.author.id, "request", "Submitted a join request")
+                reply = f"📨 Join request sent to **[{tag}] {name}**! Waiting for an Officer/Leader to approve."
             else:
-                raise _GuildError(f"Guild **[{tag}] {name}** berstatus **Invite-only**.")
+                raise _GuildError(f"Guild **[{tag}] {name}** is **Invite-only**.")
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
@@ -9687,15 +9694,15 @@ async def guild_leave(ctx: commands.Context):
             if role == "leader":
                 if cnt > 1:
                     raise _GuildError(
-                        f"Kamu adalah **Leader**. Transfer kepemimpinan dulu via `{PREFIX}guild transfer @member`, "
-                        f"atau bubarkan via `{PREFIX}guild disband`."
+                        f"You are the **Leader**. Transfer leadership first via `{PREFIX}guild transfer @member`, "
+                        f"or disband via `{PREFIX}guild disband`."
                     )
                 need_confirm = True
             else:
                 _guild_begin(conn)
                 conn.execute("DELETE FROM guild_members WHERE user_id = ?", (ctx.author.id,))
                 until = _guild_set_cooldown(conn, ctx.author.id)
-                _guild_add_log(conn, gid, ctx.author.id, "leave", "Keluar dari guild")
+                _guild_add_log(conn, gid, ctx.author.id, "leave", "Left the guild")
                 need_confirm = False
     except _GuildError as exc:
         await ctx.send(str(exc))
@@ -9703,8 +9710,8 @@ async def guild_leave(ctx: commands.Context):
 
     if not need_confirm:
         await ctx.send(
-            f"📤 Kamu telah keluar dari **[{tag}] {name}**. "
-            f"Cooldown gabung guild baru selesai <t:{until}:R>."
+            f"📤 You have left **[{tag}] {name}**. "
+            f"Your cooldown to join a new guild ends <t:{until}:R>."
         )
         return
 
@@ -9714,16 +9721,16 @@ async def guild_leave(ctx: commands.Context):
                 _guild_begin(conn)
                 m, g = _guild_require_member(conn, ctx.author.id, "leader")
                 if _guild_count_members(conn, m[0]) > 1:
-                    raise _GuildError("Sudah ada member lain yang masuk — tidak bisa bubar lewat `leave`.")
+                    raise _GuildError("Another member has already joined — cannot disband via `leave`.")
                 _guild_disband_tx(conn, m[0])
                 until_ts = _guild_set_cooldown(conn, ctx.author.id)
-                return f"💥 Guild **[{g[2]}] {g[1]}** dibubarkan. Cooldown gabung baru <t:{until_ts}:R>."
+                return f"💥 Guild **[{g[2]}] {g[1]}** has been disbanded. Cooldown to join a new guild ends <t:{until_ts}:R>."
         except _GuildError as e:
             return str(e)
 
-    view = GuildConfirmView(ctx.author.id, _confirm_disband_solo, confirm_label="Keluar & Bubarkan")
+    view = GuildConfirmView(ctx.author.id, _confirm_disband_solo, confirm_label="Leave & Disband")
     msg = await ctx.send(
-        f"⚠️ Kamu satu-satunya anggota **[{tag}] {name}**. Keluar akan **membubarkan guild secara permanen** dan mengaktifkan cooldown 24 jam.",
+        f"⚠️ You are the only member of **[{tag}] {name}**. Leaving will **permanently disband the guild** and trigger a 24-hour cooldown.",
         view=view,
     )
     view.message = msg
@@ -9732,10 +9739,10 @@ async def guild_leave(ctx: commands.Context):
 @guild_group.command(name="invite")
 async def guild_invite(ctx: commands.Context, member: discord.Member):
     if member.bot:
-        await ctx.send("Tidak bisa mengundang bot ke guild.")
+        await ctx.send("Cannot invite bots to a guild.")
         return
     if member.id == ctx.author.id:
-        await ctx.send("Kamu tidak bisa mengundang diri sendiri.")
+        await ctx.send("You cannot invite yourself.")
         return
 
     try:
@@ -9747,24 +9754,24 @@ async def guild_invite(ctx: commands.Context, member: discord.Member):
             if conn.execute(
                 "SELECT 1 FROM guild_members WHERE user_id = ?", (member.id,)
             ).fetchone():
-                raise _GuildError(f"{member.display_name} sudah berada di sebuah guild.")
+                raise _GuildError(f"{member.display_name} is already in a guild.")
             _guild_check_cooldown(conn, member.id, target_label=member.display_name)
             cap = guild_capacity(level)
             if _guild_count_members(conn, gid) >= cap:
-                raise _GuildError(f"Guild sudah penuh (`{cap}/{cap}`).")
+                raise _GuildError(f"Guild is full (`{cap}/{cap}`).")
             now = int(time.time())
             conn.execute(
                 "INSERT OR REPLACE INTO guild_requests (guild_id, user_id, kind, created_at) VALUES (?, ?, 'invite', ?)",
                 (gid, member.id, now),
             )
-            _guild_add_log(conn, gid, ctx.author.id, "invite", f"Mengundang <@{member.id}>")
+            _guild_add_log(conn, gid, ctx.author.id, "invite", f"Invited <@{member.id}>")
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
 
     await ctx.send(
-        f"📩 {member.mention} diundang ke **[{tag}] {name}**! "
-        f"Terima dengan `{PREFIX}guild accept {tag}` (atau `{PREFIX}guild decline {tag}`)."
+        f"📩 {member.mention} has been invited to **[{tag}] {name}**! "
+        f"Accept with `{PREFIX}guild accept {tag}` (or `{PREFIX}guild decline {tag}`)."
     )
 
 
@@ -9788,21 +9795,21 @@ async def guild_invites(ctx: commands.Context):
         for tag, name, kind, ts in rows if kind == "invite"
     ]
     req_lines = [
-        f"• **[{tag}] {name}** — <t:{ts}:R> *(menunggu approval)*"
+        f"• **[{tag}] {name}** — <t:{ts}:R> *(awaiting approval)*"
         for tag, name, kind, ts in rows if kind == "request"
     ]
     embed = discord.Embed(
-        title="📩 Invite & Request Guild Kamu",
+        title="📩 Your Guild Invites & Requests",
         color=discord.Color(GUILD_DEFAULT_COLOR),
     )
     embed.add_field(
-        name="Invite Masuk",
-        value="\n".join(inv_lines) if inv_lines else "*Tidak ada invite.*",
+        name="Incoming Invites",
+        value="\n".join(inv_lines) if inv_lines else "*No invites.*",
         inline=False,
     )
     embed.add_field(
-        name="Request Terkirim",
-        value="\n".join(req_lines) if req_lines else "*Tidak ada request pending.*",
+        name="Sent Requests",
+        value="\n".join(req_lines) if req_lines else "*No pending requests.*",
         inline=False,
     )
     await ctx.send(embed=embed)
@@ -9817,33 +9824,33 @@ async def guild_accept(ctx: commands.Context, *, query: str):
             if conn.execute(
                 "SELECT 1 FROM guild_members WHERE user_id = ?", (ctx.author.id,)
             ).fetchone():
-                raise _GuildError("Kamu sudah berada di sebuah guild.")
+                raise _GuildError("You are already in a guild.")
             _guild_check_cooldown(conn, ctx.author.id)
             grow = _guild_find_by_query(conn, query)
             if not grow:
-                raise _GuildError(f"Guild `{query}` tidak ditemukan.")
+                raise _GuildError(f"Guild `{query}` not found.")
             gid, name, tag, _, _, _, _, _, level, *_ = grow
             inv = conn.execute(
                 "SELECT 1 FROM guild_requests WHERE guild_id = ? AND user_id = ? AND kind = 'invite'",
                 (gid, ctx.author.id),
             ).fetchone()
             if not inv:
-                raise _GuildError(f"Tidak ada invite aktif dari **[{tag}] {name}**.")
+                raise _GuildError(f"No active invite from **[{tag}] {name}**.")
             cap = guild_capacity(level)
             if _guild_count_members(conn, gid) >= cap:
-                raise _GuildError(f"Guild **[{tag}] {name}** sudah penuh (`{cap}/{cap}`).")
+                raise _GuildError(f"Guild **[{tag}] {name}** is full (`{cap}/{cap}`).")
             now = int(time.time())
             conn.execute(
                 "INSERT INTO guild_members (user_id, guild_id, role, joined_at) VALUES (?, ?, 'member', ?)",
                 (ctx.author.id, gid, now),
             )
             conn.execute("DELETE FROM guild_requests WHERE user_id = ?", (ctx.author.id,))
-            _guild_add_log(conn, gid, ctx.author.id, "accept", "Menerima undangan guild")
+            _guild_add_log(conn, gid, ctx.author.id, "accept", "Accepted guild invite")
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
 
-    await ctx.send(f"🎉 Selamat datang di **[{tag}] {name}**! Cek `{PREFIX}guild`.")
+    await ctx.send(f"🎉 Welcome to **[{tag}] {name}**! Check `{PREFIX}guild`.")
 
 
 @guild_group.command(name="decline")
@@ -9853,19 +9860,19 @@ async def guild_decline(ctx: commands.Context, *, query: str):
             _guild_begin(conn)
             grow = _guild_find_by_query(conn, query)
             if not grow:
-                raise _GuildError(f"Guild `{query}` tidak ditemukan.")
+                raise _GuildError(f"Guild `{query}` not found.")
             gid, name, tag = grow[0], grow[1], grow[2]
             cur = conn.execute(
                 "DELETE FROM guild_requests WHERE guild_id = ? AND user_id = ? AND kind = 'invite'",
                 (gid, ctx.author.id),
             )
             if cur.rowcount == 0:
-                raise _GuildError(f"Tidak ada invite dari **[{tag}] {name}**.")
+                raise _GuildError(f"No invite from **[{tag}] {name}**.")
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
 
-    await ctx.send(f"Invite dari **[{tag}] {name}** telah ditolak.")
+    await ctx.send(f"Declined the invite from **[{tag}] {name}**.")
 
 
 @guild_group.command(name="requests", aliases=["reqs"])
@@ -9888,11 +9895,11 @@ async def guild_requests(ctx: commands.Context):
 
     lines = [f"`{i}.` <@{uid}> • <t:{ts}:R>" for i, (uid, ts) in enumerate(rows, start=1)]
     embed = discord.Embed(
-        title=f"📨 Permintaan Gabung — [{grow[2]}] {grow[1]}",
-        description="\n".join(lines) if lines else "*Tidak ada permintaan gabung pending.*",
+        title=f"📨 Join Requests — [{grow[2]}] {grow[1]}",
+        description="\n".join(lines) if lines else "*No pending join requests.*",
         color=discord.Color(grow[5] if grow[5] is not None else GUILD_DEFAULT_COLOR),
     )
-    embed.set_footer(text=f"Terima: {PREFIX}guild approve @user • Tolak: {PREFIX}guild reject @user")
+    embed.set_footer(text=f"Approve: {PREFIX}guild approve @user • Reject: {PREFIX}guild reject @user")
     await ctx.send(embed=embed)
 
 
@@ -9909,28 +9916,28 @@ async def guild_approve(ctx: commands.Context, member: discord.Member):
                 (gid, member.id),
             ).fetchone()
             if not req:
-                raise _GuildError(f"Tidak ada request pending dari {member.display_name}.")
+                raise _GuildError(f"No pending request from {member.display_name}.")
             if conn.execute(
                 "SELECT 1 FROM guild_members WHERE user_id = ?", (member.id,)
             ).fetchone():
                 conn.execute("DELETE FROM guild_requests WHERE user_id = ?", (member.id,))
-                raise _GuildError(f"{member.display_name} sudah tergabung di guild lain.")
+                raise _GuildError(f"{member.display_name} is already in another guild.")
             _guild_check_cooldown(conn, member.id, target_label=member.display_name)
             cap = guild_capacity(level)
             if _guild_count_members(conn, gid) >= cap:
-                raise _GuildError(f"Guild sudah penuh (`{cap}/{cap}`).")
+                raise _GuildError(f"Guild is full (`{cap}/{cap}`).")
             now = int(time.time())
             conn.execute(
                 "INSERT INTO guild_members (user_id, guild_id, role, joined_at) VALUES (?, ?, 'member', ?)",
                 (member.id, gid, now),
             )
             conn.execute("DELETE FROM guild_requests WHERE user_id = ?", (member.id,))
-            _guild_add_log(conn, gid, ctx.author.id, "approve", f"Menerima <@{member.id}>")
+            _guild_add_log(conn, gid, ctx.author.id, "approve", f"Approved <@{member.id}>")
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
 
-    await ctx.send(f"✅ {member.mention} resmi diterima ke **[{tag}] {name}**!")
+    await ctx.send(f"✅ {member.mention} has been accepted into **[{tag}] {name}**!")
 
 
 @guild_group.command(name="reject")
@@ -9945,19 +9952,19 @@ async def guild_reject(ctx: commands.Context, member: discord.Member):
                 (gid, member.id),
             )
             if cur.rowcount == 0:
-                raise _GuildError(f"Tidak ada request pending dari {member.display_name}.")
-            _guild_add_log(conn, gid, ctx.author.id, "reject", f"Menolak <@{member.id}>")
+                raise _GuildError(f"No pending request from {member.display_name}.")
+            _guild_add_log(conn, gid, ctx.author.id, "reject", f"Rejected <@{member.id}>")
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
 
-    await ctx.send(f"❌ Request gabung dari **{member.display_name}** ditolak.")
+    await ctx.send(f"❌ Join request from **{member.display_name}** has been rejected.")
 
 
 @guild_group.command(name="kick")
 async def guild_kick(ctx: commands.Context, member: discord.Member):
     if member.id == ctx.author.id:
-        await ctx.send(f"Tidak bisa kick diri sendiri — pakai `{PREFIX}guild leave`.")
+        await ctx.send(f"You cannot kick yourself — use `{PREFIX}guild leave`.")
         return
 
     try:
@@ -9970,19 +9977,19 @@ async def guild_kick(ctx: commands.Context, member: discord.Member):
                 (member.id, gid),
             ).fetchone()
             if not trow:
-                raise _GuildError(f"{member.display_name} bukan member guild ini.")
+                raise _GuildError(f"{member.display_name} is not a member of this guild.")
             if GUILD_ROLE_RANK.get(trow[0], 0) >= GUILD_ROLE_RANK[my_role]:
-                raise _GuildError("Kamu tidak bisa kick member dengan role setara atau lebih tinggi.")
+                raise _GuildError("You cannot kick a member with an equal or higher role.")
             conn.execute("DELETE FROM guild_members WHERE user_id = ?", (member.id,))
             until = _guild_set_cooldown(conn, member.id)
-            _guild_add_log(conn, gid, ctx.author.id, "kick", f"Mengeluarkan <@{member.id}>")
+            _guild_add_log(conn, gid, ctx.author.id, "kick", f"Kicked <@{member.id}>")
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
 
     await ctx.send(
-        f"👢 **{member.display_name}** dikeluarkan dari **[{grow[2]}] {grow[1]}** "
-        f"(cooldown gabung ulang <t:{until}:R>)."
+        f"👢 **{member.display_name}** has been kicked from **[{grow[2]}] {grow[1]}** "
+        f"(rejoin cooldown ends <t:{until}:R>)."
     )
 
 
@@ -9998,11 +10005,11 @@ async def guild_promote(ctx: commands.Context, member: discord.Member):
                 (member.id, gid),
             ).fetchone()
             if not trow:
-                raise _GuildError(f"{member.display_name} bukan member guild ini.")
+                raise _GuildError(f"{member.display_name} is not a member of this guild.")
             if trow[0] != "member":
                 raise _GuildError(
-                    f"{member.display_name} sudah menjadi **{trow[0].title()}**. "
-                    f"Untuk pindah kepemimpinan pakai `{PREFIX}guild transfer @user`."
+                    f"{member.display_name} already holds the **{trow[0].title()}** role. "
+                    f"To transfer leadership, use `{PREFIX}guild transfer @user`."
                 )
             conn.execute(
                 "UPDATE guild_members SET role = 'officer' WHERE user_id = ? AND guild_id = ?",
@@ -10013,7 +10020,7 @@ async def guild_promote(ctx: commands.Context, member: discord.Member):
         await ctx.send(str(exc))
         return
 
-    await ctx.send(f"⬆️ {member.mention} dipromosikan menjadi **Officer**!")
+    await ctx.send(f"⬆️ {member.mention} has been promoted to **Officer**!")
 
 
 @guild_group.command(name="demote")
@@ -10028,9 +10035,9 @@ async def guild_demote(ctx: commands.Context, member: discord.Member):
                 (member.id, gid),
             ).fetchone()
             if not trow:
-                raise _GuildError(f"{member.display_name} bukan member guild ini.")
+                raise _GuildError(f"{member.display_name} is not a member of this guild.")
             if trow[0] != "officer":
-                raise _GuildError(f"{member.display_name} bukan seorang Officer.")
+                raise _GuildError(f"{member.display_name} is not an Officer.")
             conn.execute(
                 "UPDATE guild_members SET role = 'member' WHERE user_id = ? AND guild_id = ?",
                 (member.id, gid),
@@ -10040,13 +10047,13 @@ async def guild_demote(ctx: commands.Context, member: discord.Member):
         await ctx.send(str(exc))
         return
 
-    await ctx.send(f"⬇️ **{member.display_name}** diturunkan menjadi **Member**.")
+    await ctx.send(f"⬇️ **{member.display_name}** has been demoted to **Member**.")
 
 
 @guild_group.command(name="transfer")
 async def guild_transfer(ctx: commands.Context, member: discord.Member):
     if member.id == ctx.author.id:
-        await ctx.send("Kamu sudah menjadi Leader.")
+        await ctx.send("You are already the Leader.")
         return
     try:
         with connect_db() as conn:
@@ -10056,7 +10063,7 @@ async def guild_transfer(ctx: commands.Context, member: discord.Member):
                 (member.id, mrow[0]),
             ).fetchone()
             if not trow:
-                raise _GuildError(f"{member.display_name} bukan member guild ini.")
+                raise _GuildError(f"{member.display_name} is not a member of this guild.")
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
@@ -10071,18 +10078,18 @@ async def guild_transfer(ctx: commands.Context, member: discord.Member):
                     (member.id, m[0]),
                 ).fetchone()
                 if not tg:
-                    raise _GuildError(f"{member.display_name} sudah tidak ada di guild ini.")
+                    raise _GuildError(f"{member.display_name} is no longer in this guild.")
                 conn.execute("UPDATE guild_members SET role = 'officer' WHERE user_id = ?", (ctx.author.id,))
                 conn.execute("UPDATE guild_members SET role = 'leader' WHERE user_id = ?", (member.id,))
                 conn.execute("UPDATE guilds SET leader_id = ? WHERE id = ?", (member.id, m[0]))
-                _guild_add_log(conn, m[0], ctx.author.id, "transfer", f"Leader pindah ke <@{member.id}>")
-                return f"👑 Kepemimpinan **[{g[2]}] {g[1]}** berhasil dipindahkan ke <@{member.id}>! Role kamu sekarang **Officer**."
+                _guild_add_log(conn, m[0], ctx.author.id, "transfer", f"Leadership transferred to <@{member.id}>")
+                return f"👑 Leadership of **[{g[2]}] {g[1]}** has been transferred to <@{member.id}>! Your role is now **Officer**."
         except _GuildError as e:
             return str(e)
 
     view = GuildConfirmView(ctx.author.id, _do_transfer, confirm_label="Transfer Leader")
     msg = await ctx.send(
-        f"⚠️ Yakin ingin memindahkan kepemimpinan **[{grow[2]}] {grow[1]}** ke **{member.display_name}**? Kamu akan turun menjadi Officer.",
+        f"⚠️ Are you sure you want to transfer leadership of **[{grow[2]}] {grow[1]}** to **{member.display_name}**? You will be demoted to Officer.",
         view=view,
     )
     view.message = msg
@@ -10106,15 +10113,15 @@ async def guild_disband(ctx: commands.Context):
                 _guild_disband_tx(conn, m[0])
                 until_ts = _guild_set_cooldown(conn, ctx.author.id)
                 return (
-                    f"💥 Guild **[{g[2]}] {g[1]}** telah dibubarkan. "
-                    f"Member lain bisa langsung gabung guild baru; cooldown Leader selesai <t:{until_ts}:R>."
+                    f"💥 Guild **[{g[2]}] {g[1]}** has been disbanded. "
+                    f"Other members can join a new guild immediately; Leader cooldown ends <t:{until_ts}:R>."
                 )
         except _GuildError as e:
             return str(e)
 
-    view = GuildConfirmView(ctx.author.id, _do_disband, confirm_label="Bubarkan Guild")
+    view = GuildConfirmView(ctx.author.id, _do_disband, confirm_label="Disband Guild")
     msg = await ctx.send(
-        f"⚠️ **Peringatan!** Membubarkan **[{grow[2]}] {grow[1]}** akan mengeluarkan seluruh **{cnt}** member dan menghapus semua log secara permanen.",
+        f"⚠️ **Warning!** Disbanding **[{grow[2]}] {grow[1]}** will remove all **{cnt}** member(s) and permanently delete all logs.",
         view=view,
     )
     view.message = msg
@@ -10130,19 +10137,19 @@ async def guild_motd(ctx: commands.Context, *, text: str | None = None):
                 reply = (
                     f"📌 **MOTD [{grow[2]}] {grow[1]}:**\n{cur_motd}"
                     if cur_motd
-                    else f"MOTD belum diatur. Gunakan `{PREFIX}guild motd <pesan>`."
+                    else f"No MOTD has been set yet. Use `{PREFIX}guild motd <message>`."
                 )
             else:
                 _guild_begin(conn)
                 mrow, _ = _guild_require_member(conn, ctx.author.id, "officer")
                 if text.strip().lower() in ("clear", "reset", "none", "off"):
                     new_motd = ""
-                    log_detail = "Menghapus MOTD"
-                    reply = "📌 MOTD guild dikosongkan."
+                    log_detail = "Cleared MOTD"
+                    reply = "📌 Guild MOTD cleared."
                 else:
                     new_motd = _guild_clean_text(text, GUILD_MOTD_MAX)
                     log_detail = new_motd[:100]
-                    reply = f"📌 MOTD diperbarui:\n{new_motd}"
+                    reply = f"📌 MOTD updated:\n{new_motd}"
                 conn.execute("UPDATE guilds SET motd = ? WHERE id = ?", (new_motd, mrow[0]))
                 _guild_add_log(conn, mrow[0], ctx.author.id, "motd", log_detail)
     except _GuildError as exc:
@@ -10156,13 +10163,13 @@ async def guild_motd(ctx: commands.Context, *, text: str | None = None):
 async def guild_set(ctx: commands.Context, option: str | None = None, *, value: str | None = None):
     if not option or value is None:
         await ctx.send(
-            f"Pengaturan guild (`{PREFIX}guild set <opsi> <nilai>`):\n"
-            "• `desc <teks|clear>` — deskripsi guild (maks 200 char)\n"
-            "• `mode <open|approval|invite>` — cara gabung\n"
-            "• `color <#RRGGBB>` — warna embed\n"
-            "• `mintower <0-9999>` — syarat minimal lantai Tower\n"
-            "• `name <nama baru>` — ubah nama guild\n"
-            "• `tag <TAG baru>` — ubah TAG guild (2–5 char)"
+            f"Guild settings (`{PREFIX}guild set <option> <value>`):\n"
+            "• `desc <text|clear>` — guild description (max 200 chars)\n"
+            "• `mode <open|approval|invite>` — join mode\n"
+            "• `color <#RRGGBB>` — embed color\n"
+            "• `mintower <0-9999>` — minimum Tower floor requirement\n"
+            "• `name <new name>` — change guild name\n"
+            "• `tag <new TAG>` — change guild TAG (2–5 chars)"
         )
         return
 
@@ -10182,52 +10189,52 @@ async def guild_set(ctx: commands.Context, option: str | None = None, *, value: 
                     else _guild_clean_text(raw, GUILD_DESC_MAX)
                 )
                 conn.execute("UPDATE guilds SET description = ? WHERE id = ?", (new_val, gid))
-                detail = "Deskripsi diperbarui" if new_val else "Deskripsi dikosongkan"
+                detail = "Description updated" if new_val else "Description cleared"
             elif opt == "mode":
                 mode = raw.lower()
                 if mode not in GUILD_JOIN_MODES:
-                    raise _GuildError("Mode harus salah satu dari: `open`, `approval`, `invite`.")
+                    raise _GuildError("Mode must be one of: `open`, `approval`, `invite`.")
                 conn.execute("UPDATE guilds SET join_mode = ? WHERE id = ?", (mode, gid))
                 detail = f"Mode → {GUILD_MODE_LABEL[mode]}"
             elif opt == "color":
                 parsed = _guild_parse_color(raw)
                 if parsed is None:
-                    raise _GuildError("Format warna tidak valid. Gunakan hex seperti `#D4AF37`.")
+                    raise _GuildError("Invalid color format. Use a hex code like `#D4AF37`.")
                 conn.execute("UPDATE guilds SET color = ? WHERE id = ?", (parsed, gid))
-                detail = f"Warna → #{parsed:06X}"
+                detail = f"Color → #{parsed:06X}"
             elif opt == "mintower":
                 if not raw.isdigit():
-                    raise _GuildError("Masukkan angka lantai Tower (`0` untuk tanpa syarat).")
+                    raise _GuildError("Enter a Tower floor number (`0` for no requirement).")
                 lv = max(0, min(9999, int(raw)))
                 conn.execute("UPDATE guilds SET min_tower = ? WHERE id = ?", (lv, gid))
-                detail = f"Syarat Tower → {lv}" if lv > 0 else "Syarat Tower dihapus"
+                detail = f"Tower requirement → {lv}" if lv > 0 else "Tower requirement removed"
             elif opt == "name":
                 clean_name = _guild_clean_text(raw, GUILD_NAME_MAX + 1)
                 if not (GUILD_NAME_MIN <= len(clean_name) <= GUILD_NAME_MAX):
-                    raise _GuildError(f"Nama guild harus {GUILD_NAME_MIN}–{GUILD_NAME_MAX} karakter.")
+                    raise _GuildError(f"Guild name must be {GUILD_NAME_MIN}–{GUILD_NAME_MAX} characters.")
                 try:
                     conn.execute("UPDATE guilds SET name = ? WHERE id = ?", (clean_name, gid))
                 except sqlite3.IntegrityError:
-                    raise _GuildError("Nama guild tersebut sudah dipakai guild lain.")
-                detail = f"Nama → {clean_name}"
+                    raise _GuildError("That guild name is already taken by another guild.")
+                detail = f"Name → {clean_name}"
             elif opt == "tag":
                 clean_tag = _guild_clean_tag(raw)
                 if not GUILD_TAG_RE.match(clean_tag):
-                    raise _GuildError(f"TAG harus {GUILD_TAG_MIN}–{GUILD_TAG_MAX} huruf/angka.")
+                    raise _GuildError(f"TAG must be {GUILD_TAG_MIN}–{GUILD_TAG_MAX} letters/numbers.")
                 try:
                     conn.execute("UPDATE guilds SET tag = ? WHERE id = ?", (clean_tag, gid))
                 except sqlite3.IntegrityError:
-                    raise _GuildError("TAG tersebut sudah dipakai guild lain.")
+                    raise _GuildError("That TAG is already taken by another guild.")
                 detail = f"TAG → [{clean_tag}]"
             else:
-                raise _GuildError(f"Opsi `{opt}` tidak dikenal. Ketik `{PREFIX}guild set` untuk melihat daftar opsi.")
+                raise _GuildError(f"Unknown option `{opt}`. Type `{PREFIX}guild set` to see the list of options.")
 
             _guild_add_log(conn, gid, ctx.author.id, "settings", detail)
     except _GuildError as exc:
         await ctx.send(str(exc))
         return
 
-    await ctx.send(f"⚙️ Pengaturan diperbarui: **{detail}**.")
+    await ctx.send(f"⚙️ Settings updated: **{detail}**.")
 
 class QuestView(OwnerView):
     def __init__(self, user: discord.Member | discord.User, game: dict, period: str = "daily"):
