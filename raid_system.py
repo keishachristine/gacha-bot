@@ -50,6 +50,7 @@ add_jades = None
 add_item = None
 track_quest = None
 connect_db = None
+award_guild_activity = None
 
 
 RAID_TIERS = {
@@ -1650,7 +1651,9 @@ async def execute_raid_attack(
 
     try:
         players = [
-            char_to_unit(c, f"p{i}", "player", *inv_map.get(c["id"], (1, 1, 0)))
+            char_to_unit(
+                c, f"p{i}", "player", *inv_map.get(c["id"], (1, 1, 0)), user_id=user.id
+            )
             for i, c in enumerate(selected, 1)
         ]
         boss_unit, battle_max_hp = build_raid_boss_unit(game, char, tier_key, cur_hp=None)
@@ -1805,11 +1808,18 @@ async def execute_raid_attack(
                                 add_jades(conn, uid, game["id"], j_gain)
                             if s_gain > 0:
                                 add_item(conn, uid, game["id"], SHARD_ITEM, s_gain)
+                            guild_rewards = award_guild_activity(conn, uid, "raid")
 
                             drops = [
                                 f"{ICONS['jade']} `+{j_gain:,}`",
                                 f"{ICONS['shard']} `+{s_gain}`",
                             ]
+                            if any(guild_rewards.values()):
+                                drops.append(
+                                    f"Guild: `+{guild_rewards['xp']} XP / {guild_rewards['funds']} Funds / "
+                                    f"{guild_rewards['coins']} Coins / "
+                                    f"{guild_rewards['contribution']} Contribution`"
+                                )
                             if pool_4 and random.random() < r4_chance:
                                 picked_4 = random.choice(pool_4)
                                 drops.append(grant_raid_char_drop(conn, uid, game["id"], picked_4))
@@ -2697,6 +2707,7 @@ def configure_raid_system(
     add_item,
     track_quest,
     connect_db,
+    award_guild_activity,
 ) -> None:
     globals()["bot"] = bot
     globals()["DB_PATH"] = db_path
@@ -2731,6 +2742,7 @@ def configure_raid_system(
     globals()["add_item"] = add_item
     globals()["track_quest"] = track_quest
     globals()["connect_db"] = connect_db
+    globals()["award_guild_activity"] = award_guild_activity
 
     raid_group_obj = bot.group(name="raid", invoke_without_command=True)(globals()["raid_group"])
     globals()["raid_group"] = raid_group_obj

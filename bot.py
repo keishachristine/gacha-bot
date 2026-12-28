@@ -1142,8 +1142,15 @@ def char_to_unit(
     copies: int = 1,
     level: int = 1,
     ascension: int | None = None,
+    user_id: int | None = None,
 ) -> Unit:
     st = compute_stats(char, copies=copies, level=level, ascension=ascension)
+    if user_id is not None:
+        guild_buffs = _guild_system.get_user_buff_levels(user_id)
+        for stat in ("atk", "hp", "def", "spd"):
+            buff_level = guild_buffs.get(stat, 0)
+            multiplier = 1.0 + _guild_system.GUILD_BUFFS[stat]["per_level"] * buff_level
+            st[stat] = round(st[stat] * multiplier)
 
     ult_id = char.get("ultimate")
     ult_meta = ABILITIES.get(ult_id, {}) if ult_id else {}
@@ -1718,7 +1725,11 @@ async def start_floor_battle(
     slot_map = dict(rows)
     first = char_map.get(slot_map.get(1)) or selected_chars[0]
     copies, lvl, asc = inv_map.get(first["id"], (1, 1, 0))
-    players = [char_to_unit(first, "p1", "player", copies=copies, level=lvl, ascension=asc)]
+    players = [
+        char_to_unit(
+            first, "p1", "player", copies=copies, level=lvl, ascension=asc, user_id=user.id
+        )
+    ]
     enemies = [char_to_unit(e, f"e{i}", "enemy") for i, e in enumerate(floor["enemies"], 1)]
 
     result = run_battle(players, enemies, mode="solo")
@@ -1748,11 +1759,20 @@ async def start_floor_battle(
                     (user.id, game["id"], floor_num),
                 )
                 r_jades, r_shards = floor_first_clear_reward(floor_num)
+                r_jades = _guild_system.apply_jades_bonus(conn, user.id, r_jades)
                 new_bal = add_jades(conn, user.id, game["id"], r_jades)
                 add_item(conn, user.id, game["id"], SHARD_ITEM, r_shards)
+                guild_rewards = _guild_system.award_guild_activity(conn, user.id, "floor")
+                guild_line = (
+                    f"Guild: +`{guild_rewards['xp']}` XP • +`{guild_rewards['funds']}` Funds • "
+                    f"+`{guild_rewards['coins']}` Coins • +`{guild_rewards['contribution']}` Contribution\n"
+                    if any(guild_rewards.values())
+                    else ""
+                )
                 reward_text = (
                     f"{ICONS['trophy']} **First Clear!** {ICONS['jade']} +`{r_jades}` Jades • "
                     f"{ICONS['shard']} +`{r_shards}` {SHARD_ITEM}\n"
+                    f"{guild_line}"
                     f"{ICONS['wallet']} Wallet: `{new_bal:,}` {ICONS['jade']} Jades"
                 )
             else:
@@ -1760,11 +1780,20 @@ async def start_floor_battle(
                 if used < MAX_PAID_REPLAYS:
                     used = increment_replay_usage(conn, user.id, game["id"], "floor")
                     r_jades, r_shards = floor_replay_reward(floor_num)
+                    r_jades = _guild_system.apply_jades_bonus(conn, user.id, r_jades)
                     new_bal = add_jades(conn, user.id, game["id"], r_jades)
                     add_item(conn, user.id, game["id"], SHARD_ITEM, r_shards)
+                    guild_rewards = _guild_system.award_guild_activity(conn, user.id, "floor")
+                    guild_line = (
+                        f"Guild: +`{guild_rewards['xp']}` XP • +`{guild_rewards['funds']}` Funds • "
+                        f"+`{guild_rewards['coins']}` Coins • +`{guild_rewards['contribution']}` Contribution\n"
+                        if any(guild_rewards.values())
+                        else ""
+                    )
                     reward_text = (
                         f"{ICONS['replay']} **Floor Replay ({used}/{MAX_PAID_REPLAYS} today):** "
                         f"{ICONS['jade']} +`{r_jades}` Jades • {ICONS['shard']} +`{r_shards}` {SHARD_ITEM}\n"
+                        f"{guild_line}"
                         f"{ICONS['wallet']} Wallet: `{new_bal:,}` {ICONS['jade']} Jades"
                     )
                 else:
@@ -3967,7 +3996,9 @@ async def start_tower_battle(
         return
 
     players = [
-        char_to_unit(c, f"p{i}", "player", *inv_map.get(c["id"], (1, 1, 0)))
+        char_to_unit(
+            c, f"p{i}", "player", *inv_map.get(c["id"], (1, 1, 0)), user_id=user.id
+        )
         for i, c in enumerate(selected_chars, 1)
     ]
     enemies = [
@@ -4007,11 +4038,20 @@ async def start_tower_battle(
             is_first = mark_tower_cleared(conn, user.id, game["id"], cycle_id, tower_num, diff_key)
             if is_first:
                 r_jades, r_shards = tower_first_clear_reward(tower_num, diff_key)
+                r_jades = _guild_system.apply_jades_bonus(conn, user.id, r_jades)
                 new_bal = add_jades(conn, user.id, game["id"], r_jades)
                 add_item(conn, user.id, game["id"], SHARD_ITEM, r_shards)
+                guild_rewards = _guild_system.award_guild_activity(conn, user.id, "tower")
+                guild_line = (
+                    f"Guild: +`{guild_rewards['xp']}` XP • +`{guild_rewards['funds']}` Funds • "
+                    f"+`{guild_rewards['coins']}` Coins • +`{guild_rewards['contribution']}` Contribution\n"
+                    if any(guild_rewards.values())
+                    else ""
+                )
                 reward_text = (
                     f"{ICONS['trophy']} **Season First Clear ({d_label})!** {ICONS['jade']} +`{r_jades}` Jades • "
                     f"{ICONS['shard']} +`{r_shards}` {SHARD_ITEM}\n"
+                    f"{guild_line}"
                     f"{ICONS['wallet']} Wallet: `{new_bal:,}` {ICONS['jade']} Jades"
                 )
             else:
@@ -4019,11 +4059,20 @@ async def start_tower_battle(
                 if used < MAX_PAID_REPLAYS:
                     used = increment_replay_usage(conn, user.id, game["id"], "tower")
                     r_jades, r_shards = tower_replay_reward(tower_num, diff_key)
+                    r_jades = _guild_system.apply_jades_bonus(conn, user.id, r_jades)
                     new_bal = add_jades(conn, user.id, game["id"], r_jades)
                     add_item(conn, user.id, game["id"], SHARD_ITEM, r_shards)
+                    guild_rewards = _guild_system.award_guild_activity(conn, user.id, "tower")
+                    guild_line = (
+                        f"Guild: +`{guild_rewards['xp']}` XP • +`{guild_rewards['funds']}` Funds • "
+                        f"+`{guild_rewards['coins']}` Coins • +`{guild_rewards['contribution']}` Contribution\n"
+                        if any(guild_rewards.values())
+                        else ""
+                    )
                     reward_text = (
                         f"{ICONS['replay']} **Replay ({used}/{MAX_PAID_REPLAYS} today):** "
                         f"{ICONS['jade']} +`{r_jades}` Jades • {ICONS['shard']} +`{r_shards}` {SHARD_ITEM}\n"
+                        f"{guild_line}"
                         f"{ICONS['wallet']} Wallet: `{new_bal:,}` {ICONS['jade']} Jades"
                     )
                 else:
@@ -4105,6 +4154,7 @@ configure_raid_system(
     add_item=add_item,
     track_quest=track_quest,
     connect_db=connect_db,
+    award_guild_activity=_guild_system.award_guild_activity,
 )
 raid_group = _raid_system.raid_group
 raid_spawn = _raid_system.raid_spawn
@@ -4248,6 +4298,7 @@ async def balance(ctx, game_id: str = DEFAULT_GAME):
         used_floor = get_replay_usage(conn, ctx.author.id, game["id"], "floor")
         used_tower = get_replay_usage(conn, ctx.author.id, game["id"], "tower")
         shards = get_total_shards(conn, ctx.author.id, game["id"])
+        guild_coins = _guild_system.get_guild_coins(conn, ctx.author.id)
         conn.commit()
 
     daily_status = (
@@ -4268,6 +4319,11 @@ async def balance(ctx, game_id: str = DEFAULT_GAME):
     embed.add_field(
         name=f"{ICONS['shard']} Upgrade Shards",
         value=f"**`{shards:,}`** total *(spend with `{PREFIX}level <name> [amt|max]`)*",
+        inline=False,
+    )
+    embed.add_field(
+        name="🪙 Guild Coins",
+        value=f"**`{guild_coins:,}`** *(earned from Guild check-ins and activities)*",
         inline=False,
     )
     embed.add_field(
@@ -4336,6 +4392,7 @@ async def profile(
             "SELECT char_id FROM user_favorites WHERE user_id=? AND game=?",
             (target.id, game["id"]),
         ).fetchone()
+        guild_coins = _guild_system.get_guild_coins(conn, target.id)
     guild_tag = get_user_guild_tag(target.id)
 
     valid_inv = {
@@ -4412,7 +4469,7 @@ async def profile(
 
     title_prefix = f"{guild_tag} " if guild_tag else ""
     embed = discord.Embed(
-        title=f"{target.display_name}'s Profile — {game['name']}",
+        f"{title_prefix}{target.display_name}'s Profile — {game['name']}",
         description=desc,
         color=color,
     )
@@ -4420,7 +4477,8 @@ async def profile(
         name=f"{ICONS['wallet']} Economy",
         value=(
             f"{ICONS['jade']} Jades: **`{jades:,}`** ({ICONS['ticket']} `{jades // PULL_COST}` pulls)\n"
-            f"{ICONS['shard']} Shards: **`{shards:,}`**"
+            f"{ICONS['shard']} Shards: **`{shards:,}`**\n"
+            f"🪙 Guild Coins: **`{guild_coins:,}`**"
         ),
         inline=True,
     )
@@ -4581,7 +4639,9 @@ async def daily(ctx, game_id: str = DEFAULT_GAME):
 
         new_streak = (streak + 1) if last_daily == yesterday else 1
         streak_bonus = min((new_streak - 1) * DAILY_STREAK_STEP, DAILY_MAX_STREAK_BONUS)
-        reward_jades = DAILY_BASE_JADES + streak_bonus
+        reward_jades = _guild_system.apply_jades_bonus(
+            conn, ctx.author.id, DAILY_BASE_JADES + streak_bonus
+        )
         new_jades = jades + reward_jades
 
         conn.execute(
@@ -5607,6 +5667,8 @@ async def level_char(ctx, *, args: str):
         if cur_lv >= cap:
             next_cap = level_cap_for_ascension(asc + 1)
             s_cost, j_cost = ASCENSION_COSTS[asc]
+            s_cost = _guild_system.apply_upgrade_discount(conn, ctx.author.id, s_cost)
+            j_cost = _guild_system.apply_upgrade_discount(conn, ctx.author.id, j_cost)
             await ctx.send(
                 f"**{char['name']}** hit the cap at **`Lv.{cur_lv}/{cap}`** (`A{asc}`).\n"
                 f"Ascend first with `{PREFIX}ascend {char['name']}` → cap **`{next_cap}`** "
@@ -5615,13 +5677,18 @@ async def level_char(ctx, *, args: str):
             return
 
         shard_bal = get_total_shards(conn, ctx.author.id, game["id"])
+        discount_level = _guild_system.get_user_guild_buff_levels(
+            conn, ctx.author.id
+        ).get("discount", 0)
         sim_lv = cur_lv
         total_cost = 0
         steps = 0
         max_steps = (cap - cur_lv) if amount == "max" else min(int(amount), cap - cur_lv)
 
         while steps < max_steps:
-            step_cost = shard_cost_for_next_level(sim_lv)
+            step_cost = _guild_system.apply_upgrade_discount(
+                conn, ctx.author.id, shard_cost_for_next_level(sim_lv), discount_level
+            )
             if total_cost + step_cost > shard_bal:
                 break
             total_cost += step_cost
@@ -5629,7 +5696,9 @@ async def level_char(ctx, *, args: str):
             steps += 1
 
         if steps == 0:
-            need = shard_cost_for_next_level(cur_lv)
+            need = _guild_system.apply_upgrade_discount(
+                conn, ctx.author.id, shard_cost_for_next_level(cur_lv), discount_level
+            )
             await ctx.send(
                 f"Not enough shards to reach **`Lv.{cur_lv + 1}`**.\n"
                 f"Need {ICONS['shard']} **`{need}`**, you have **`{shard_bal}`**."
@@ -5660,6 +5729,12 @@ async def level_char(ctx, *, args: str):
     if sim_lv >= cap and cap < MAX_LEVEL:
         next_cap = level_cap_for_ascension(asc + 1)
         s_cost, j_cost = ASCENSION_COSTS[asc]
+        s_cost = _guild_system.apply_upgrade_discount(
+            conn, ctx.author.id, s_cost, discount_level
+        )
+        j_cost = _guild_system.apply_upgrade_discount(
+            conn, ctx.author.id, j_cost, discount_level
+        )
         cap_note = (
             f"\n{ICONS['target']} Hit `A{asc}` cap — run `{PREFIX}ascend {char['name']}` "
             f"→ cap **`{next_cap}`** ({ICONS['shard']} `{s_cost}` + {ICONS['jade']} `{j_cost:,}`)"
@@ -5728,6 +5803,15 @@ async def ascend_char(ctx, *, args: str):
             return
 
         shard_cost, jade_cost = ASCENSION_COSTS[asc]
+        discount_level = _guild_system.get_user_guild_buff_levels(
+            conn, ctx.author.id
+        ).get("discount", 0)
+        shard_cost = _guild_system.apply_upgrade_discount(
+            conn, ctx.author.id, shard_cost, discount_level
+        )
+        jade_cost = _guild_system.apply_upgrade_discount(
+            conn, ctx.author.id, jade_cost, discount_level
+        )
         shard_bal = get_total_shards(conn, ctx.author.id, game["id"])
         jade_bal = get_jades(conn, ctx.author.id, game["id"])
 

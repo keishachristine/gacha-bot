@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import math
+import json
 import re
 import sqlite3
 import time
+from datetime import datetime, timezone
 
 import discord
 from discord.ext import commands
@@ -30,6 +32,28 @@ GUILD_DESC_MAX = 200
 GUILD_MOTD_MAX = 200
 GUILD_MAX_LOGS = 100
 GUILD_PAGE_SIZE = 10
+GUILD_CHECKIN_FUNDS = 100
+GUILD_CHECKIN_COINS = 50
+GUILD_CHECKIN_XP = 100
+GUILD_CHECKIN_CONTRIBUTION = 100
+GUILD_ACTIVITY_XP_DAILY_CAP = 100
+GUILD_ACTIVITY_REWARDS = {
+    "floor": {"xp": 20, "funds": 10, "coins": 5, "contribution": 10},
+    "tower": {"xp": 30, "funds": 20, "coins": 10, "contribution": 20},
+    "raid": {"xp": 40, "funds": 30, "coins": 15, "contribution": 30},
+}
+GUILD_BUFFS = {
+    "atk": {"label": "ATK", "per_level": 0.02, "kind": "stat"},
+    "hp": {"label": "HP", "per_level": 0.02, "kind": "stat"},
+    "def": {"label": "DEF", "per_level": 0.02, "kind": "stat"},
+    "spd": {"label": "SPD", "per_level": 0.02, "kind": "stat"},
+    "guild_xp": {"label": "Guild XP", "per_level": 0.01, "kind": "rate"},
+    "jades": {"label": "Jades", "per_level": 0.01, "kind": "rate"},
+    "discount": {"label": "Upgrade Discount", "per_level": 0.02, "kind": "discount"},
+    "slots": {"label": "Member Slots", "per_level": 1, "kind": "slots"},
+}
+GUILD_BUFF_BASE_COST = 250
+GUILD_BUFF_COST_STEP = 250
 GUILD_JOIN_MODES = ("open", "approval", "invite")
 GUILD_DEFAULT_COLOR = 0xD4AF37
 GUILD_TAG_RE = re.compile(r"^[A-Za-z0-9]{2,5}$")
@@ -61,6 +85,10 @@ GUILD_LOG_LABEL = {
     "transfer": "👑 Transfer",
     "motd": "📌 MOTD",
     "settings": "⚙️ Settings",
+    "checkin": "✅ Check-in",
+    "level_up": "⬆️ Level Up",
+    "upgrade": "🧪 Tech Upgrade",
+    "tech_cap": "🧪 Tech Cap",
 }
 
 class _GuildError(Exception):
@@ -125,9 +153,284 @@ def init_guild_tables(conn: sqlite3.Connection) -> None:
             leave_cooldown_until INTEGER NOT NULL DEFAULT 0
         )
     """)
+    guild_cols = {row[1] for row in conn.execute("PRAGMA table_info(guilds)")}
+    if "officer_upgrade" not in guild_cols:
+        conn.execute("ALTER TABLE guilds ADD COLUMN officer_upgrade INTEGER NOT NULL DEFAULT 0")
+    member_cols = {row[1] for row in conn.execute("PRAGMA table_info(guild_members)")}
+    if "contrib_week_key" not in member_cols:
+        conn.execute("ALTER TABLE guild_members ADD COLUMN contrib_week_key TEXT NOT NULL DEFAULT ''")
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS guild_activity_daily (
+            user_id INTEGER NOT NULL,
+            day_key TEXT NOT NULL,
+            activity_xp INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (user_id, day_key)
+        )
+    """)
 
 def guild_capacity(level: int) -> int:
     return GUILD_BASE_CAPACITY + max(0, int(level) - 1) * GUILD_CAPACITY_PER_LEVEL
+
+
+def guild_member_capacity(level: int, slot_levels: int = 0) -> int:
+    return guild_capacity(level) + max(0, int(slot_levels))
+
+
+def _guild_member_capacity(conn: sqlite3.Connection, guild_id: int, level: int) -> int:
+    slots = _guild_buff_levels(conn, guild_id).get("slots", 0)
+    return guild_member_capacity(level, slots)
+
+
+def guild_xp_to_next(level: int) -> int:
+    return 1_000 + 250 * max(0, int(level) - 1) ** 2
+
+
+def _guild_buff_data(conn: sqlite3.Connection, guild_id: int) -> dict:
+    row = conn.execute("SELECT buffs_json FROM guilds WHERE id = ?", (guild_id,)).fetchone()
+    if not row:
+        return {"levels": {}, "caps": {}}
+    data = json.loads(row[0] or "{}")
+    if not isinstance(data, dict):
+        raise ValueError(f"Invalid Guild buffs data for guild #{guild_id}")
+    levels = data.get("levels", {})
+    caps = data.get("caps", {})
+    if not isinstance(levels, dict) or not isinstance(caps, dict):
+        raise ValueError(f"Invalid Guild buff levels or caps for guild #{guild_id}")
+    return {"levels": levels, "caps": caps}
+
+
+def _guild_buff_levels(conn: sqlite3.Connection, guild_id: int) -> dict[str, int]:
+    data = _guild_buff_data(conn, guild_id)
+    return {
+        key: max(0, int(data["levels"].get(key, 0)))
+        for key in GUILD_BUFFS
+    }
+
+
+def get_user_guild_buff_levels(conn: sqlite3.Connection, user_id: int) -> dict[str, int]:
+    row = conn.execute(
+        "SELECT guild_id FROM guild_members WHERE user_id = ?",
+        (user_id,),
+    ).fetchone()
+    return _guild_buff_levels(conn, int(row[0])) if row else {}
+
+
+def get_user_buff_levels(user_id: int) -> dict[str, int]:
+    with connect_db() as conn:
+        return get_user_guild_buff_levels(conn, user_id)
+
+
+def get_guild_coins(conn: sqlite3.Connection, user_id: int) -> int:
+    row = conn.execute(
+        "SELECT guild_coins FROM guild_state WHERE user_id = ?",
+        (user_id,),
+    ).fetchone()
+    return int(row[0]) if row else 0
+
+
+def _add_guild_coins(conn: sqlite3.Connection, user_id: int, amount: int) -> int:
+    conn.execute(
+        """
+        INSERT INTO guild_state (user_id, guild_coins, leave_cooldown_until)
+        VALUES (?, ?, 0)
+        ON CONFLICT(user_id) DO UPDATE SET guild_coins = guild_coins + excluded.guild_coins
+        """,
+        (user_id, amount),
+    )
+    return get_guild_coins(conn, user_id)
+
+
+def apply_jades_bonus(conn: sqlite3.Connection, user_id: int, amount: int) -> int:
+    levels = get_user_guild_buff_levels(conn, user_id)
+    multiplier = 1.0 + GUILD_BUFFS["jades"]["per_level"] * levels.get("jades", 0)
+    return max(0, round(amount * multiplier))
+
+
+def apply_upgrade_discount(
+    conn: sqlite3.Connection,
+    user_id: int,
+    amount: int,
+    discount_level: int | None = None,
+) -> int:
+    if discount_level is None:
+        discount_level = get_user_guild_buff_levels(conn, user_id).get("discount", 0)
+    multiplier = 1.0 / (1.0 + GUILD_BUFFS["discount"]["per_level"] * discount_level)
+    return max(1, math.ceil(amount * multiplier)) if amount > 0 else amount
+
+
+def _add_guild_xp(conn: sqlite3.Connection, guild_id: int, amount: int, actor_id: int = 0) -> tuple[int, int, int]:
+    row = conn.execute(
+        "SELECT level, xp FROM guilds WHERE id = ?",
+        (guild_id,),
+    ).fetchone()
+    if not row:
+        raise _GuildError("Guild data not found. Please contact an admin.")
+    level, xp = row
+    level = int(level)
+    xp = int(xp) + max(0, int(amount))
+    old_level = level
+    while xp >= guild_xp_to_next(level):
+        xp -= guild_xp_to_next(level)
+        level += 1
+    conn.execute(
+        "UPDATE guilds SET level = ?, xp = ? WHERE id = ?",
+        (level, xp, guild_id),
+    )
+    if level > old_level:
+        _guild_add_log(conn, guild_id, actor_id, "level_up", f"Guild reached Level {level}")
+    return level, xp, level - old_level
+
+
+def _add_contribution(
+    conn: sqlite3.Connection,
+    user_id: int,
+    amount: int,
+    now: int,
+) -> None:
+    iso = datetime.fromtimestamp(now, timezone.utc).isocalendar()
+    week_key = f"{iso.year}-W{iso.week:02d}"
+    row = conn.execute(
+        "SELECT contrib_week_key FROM guild_members WHERE user_id = ?",
+        (user_id,),
+    ).fetchone()
+    if not row:
+        return
+    if row[0] != week_key:
+        conn.execute(
+            """
+            UPDATE guild_members
+            SET contrib_weekly = ?, contrib_total = contrib_total + ?, contrib_week_key = ?
+            WHERE user_id = ?
+            """,
+            (amount, amount, week_key, user_id),
+        )
+    else:
+        conn.execute(
+            """
+            UPDATE guild_members
+            SET contrib_weekly = contrib_weekly + ?, contrib_total = contrib_total + ?
+            WHERE user_id = ?
+            """,
+            (amount, amount, user_id),
+        )
+
+
+def award_guild_activity(
+    conn: sqlite3.Connection,
+    user_id: int,
+    activity: str,
+    now: int | None = None,
+) -> dict[str, int]:
+    rewards = GUILD_ACTIVITY_REWARDS.get(activity)
+    if rewards is None:
+        raise ValueError(f"Unknown Guild activity: {activity}")
+    member = conn.execute(
+        "SELECT guild_id FROM guild_members WHERE user_id = ?",
+        (user_id,),
+    ).fetchone()
+    if not member:
+        return {"xp": 0, "funds": 0, "coins": 0, "contribution": 0}
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+
+    now_ts = int(time.time()) if now is None else int(now)
+    day_key = datetime.fromtimestamp(now_ts, timezone.utc).date().isoformat()
+    guild_id = int(member[0])
+    conn.execute(
+        """
+        INSERT OR IGNORE INTO guild_activity_daily (user_id, day_key, activity_xp)
+        VALUES (?, ?, 0)
+        """,
+        (user_id, day_key),
+    )
+    spent_xp = int(conn.execute(
+        "SELECT activity_xp FROM guild_activity_daily WHERE user_id = ? AND day_key = ?",
+        (user_id, day_key),
+    ).fetchone()[0])
+    xp_award = min(rewards["xp"], max(0, GUILD_ACTIVITY_XP_DAILY_CAP - spent_xp))
+    conn.execute(
+        """
+        UPDATE guild_activity_daily SET activity_xp = activity_xp + ?
+        WHERE user_id = ? AND day_key = ?
+        """,
+        (xp_award, user_id, day_key),
+    )
+
+    levels = _guild_buff_levels(conn, guild_id)
+    boosted_xp = round(xp_award * (1.0 + GUILD_BUFFS["guild_xp"]["per_level"] * levels["guild_xp"]))
+    level, xp, levels_gained = _add_guild_xp(conn, guild_id, boosted_xp, user_id)
+    conn.execute(
+        "UPDATE guilds SET funds = funds + ? WHERE id = ?",
+        (rewards["funds"], guild_id),
+    )
+    _add_guild_coins(conn, user_id, rewards["coins"])
+    _add_contribution(conn, user_id, rewards["contribution"], now_ts)
+    return {
+        "xp": boosted_xp,
+        "funds": rewards["funds"],
+        "coins": rewards["coins"],
+        "contribution": rewards["contribution"],
+        "level": level,
+        "guild_xp": xp,
+        "levels_gained": levels_gained,
+    }
+
+
+def claim_guild_checkin(
+    conn: sqlite3.Connection,
+    user_id: int,
+    now: int | None = None,
+) -> dict:
+    now_ts = int(time.time()) if now is None else int(now)
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    day_key = datetime.fromtimestamp(now_ts, timezone.utc).date().isoformat()
+    member = conn.execute(
+        """
+        SELECT m.guild_id, m.last_checkin, g.name, g.tag
+        FROM guild_members m JOIN guilds g ON g.id = m.guild_id
+        WHERE m.user_id = ?
+        """,
+        (user_id,),
+    ).fetchone()
+    if not member:
+        raise _GuildError("You are not in a guild yet.")
+    guild_id, last_checkin, name, tag = member
+    if last_checkin:
+        last_day = datetime.fromtimestamp(int(last_checkin), timezone.utc).date().isoformat()
+        if last_day == day_key:
+            raise _GuildError("You have already checked in today. Check in again after `00:00 UTC`.")
+    levels = _guild_buff_levels(conn, int(guild_id))
+    xp_gain = round(
+        GUILD_CHECKIN_XP
+        * (1.0 + GUILD_BUFFS["guild_xp"]["per_level"] * levels["guild_xp"])
+    )
+    conn.execute(
+        """
+        UPDATE guild_members SET last_checkin = ?
+        WHERE user_id = ? AND guild_id = ?
+        """,
+        (now_ts, user_id, guild_id),
+    )
+    conn.execute(
+        "UPDATE guilds SET funds = funds + ? WHERE id = ?",
+        (GUILD_CHECKIN_FUNDS, guild_id),
+    )
+    _add_guild_coins(conn, user_id, GUILD_CHECKIN_COINS)
+    _add_contribution(conn, user_id, GUILD_CHECKIN_CONTRIBUTION, now_ts)
+    level, xp, levels_gained = _add_guild_xp(conn, int(guild_id), xp_gain, user_id)
+    _guild_add_log(conn, int(guild_id), user_id, "checkin", "Daily Guild check-in")
+    return {
+        "guild_name": name,
+        "guild_tag": tag,
+        "funds": GUILD_CHECKIN_FUNDS,
+        "coins": GUILD_CHECKIN_COINS,
+        "xp_gain": xp_gain,
+        "level": level,
+        "xp": xp,
+        "levels_gained": levels_gained,
+        "contribution": GUILD_CHECKIN_CONTRIBUTION,
+    }
 
 
 def _guild_begin(conn: sqlite3.Connection) -> None:
@@ -338,12 +641,17 @@ def _guild_disband_tx(conn: sqlite3.Connection, guild_id: int) -> None:
     conn.execute("DELETE FROM guilds WHERE id = ?", (guild_id,))
 
 
-def _build_guild_overview_embed(guild_row, member_count: int, my_role: str | None = None) -> discord.Embed:
+def _build_guild_overview_embed(
+    guild_row,
+    member_count: int,
+    my_role: str | None = None,
+    slot_levels: int = 0,
+) -> discord.Embed:
     (
         gid, name, tag, leader_id, desc, color, join_mode,
         min_tower, level, xp, funds, motd, created_at,
     ) = guild_row
-    cap = guild_capacity(level)
+    cap = guild_member_capacity(level, slot_levels)
     embed = discord.Embed(
         title=f"[{tag}] {name}",
         description=desc if desc else "*No guild description yet.*",
@@ -372,9 +680,15 @@ def _build_guild_overview_embed(guild_row, member_count: int, my_role: str | Non
     return embed
 
 
-def _build_guild_members_embed(guild_row, members: list, page: int, total_pages: int) -> discord.Embed:
+def _build_guild_members_embed(
+    guild_row,
+    members: list,
+    page: int,
+    total_pages: int,
+    slot_levels: int = 0,
+) -> discord.Embed:
     _, name, tag, _, _, color, _, _, level, _, _, _, _ = guild_row
-    cap = guild_capacity(level)
+    cap = guild_member_capacity(level, slot_levels)
     lines = []
     start = page * GUILD_PAGE_SIZE
     for idx, (uid, role, joined_at) in enumerate(members[start : start + GUILD_PAGE_SIZE], start=start + 1):
@@ -414,9 +728,12 @@ def _fetch_hub_payload(guild_id: int, tab: str, page: int, my_role: str | None):
         grow = _guild_get_by_id(conn, guild_id)
         if not grow:
             return None, 0, 1
+        slot_levels = _guild_buff_levels(conn, guild_id).get("slots", 0)
         if tab == "overview":
             cnt = _guild_count_members(conn, guild_id)
-            return _build_guild_overview_embed(grow, cnt, my_role), 0, 1
+            return _build_guild_overview_embed(grow, cnt, my_role, slot_levels), 0, 1
+        if tab == "tech":
+            return _build_guild_tech_embed(guild_id), 0, 1
         if tab == "members":
             rows = conn.execute(
                 """
@@ -429,7 +746,7 @@ def _fetch_hub_payload(guild_id: int, tab: str, page: int, my_role: str | None):
             ).fetchall()
             total_pages = max(1, math.ceil(len(rows) / GUILD_PAGE_SIZE))
             page = max(0, min(page, total_pages - 1))
-            return _build_guild_members_embed(grow, rows, page, total_pages), page, total_pages
+            return _build_guild_members_embed(grow, rows, page, total_pages, slot_levels), page, total_pages
         rows = conn.execute(
             """
             SELECT actor_id, action, detail, created_at FROM guild_logs
@@ -442,6 +759,144 @@ def _fetch_hub_payload(guild_id: int, tab: str, page: int, my_role: str | None):
         total_pages = max(1, math.ceil(len(rows) / GUILD_PAGE_SIZE))
         page = max(0, min(page, total_pages - 1))
         return _build_guild_logs_embed(grow, rows, page, total_pages), page, total_pages
+
+
+def _guild_buff_effect(key: str, level: int) -> str:
+    config = GUILD_BUFFS[key]
+    if config["kind"] == "stat":
+        return f"+{config['per_level'] * level:.0%}"
+    if config["kind"] == "rate":
+        return f"+{config['per_level'] * level:.0%}"
+    if config["kind"] == "discount":
+        discount = 1.0 - 1.0 / (1.0 + config["per_level"] * level)
+        return f"{discount:.1%} effective discount"
+    return f"+{level} member slot(s)"
+
+
+def _build_guild_tech_embed(guild_id: int) -> discord.Embed:
+    with connect_db() as conn:
+        row = conn.execute(
+            "SELECT name, tag, level, xp, funds, officer_upgrade FROM guilds WHERE id = ?",
+            (guild_id,),
+        ).fetchone()
+        if not row:
+            raise _GuildError("Guild data not found. Please contact an admin.")
+        name, tag, level, xp, funds, officer_upgrade = row
+        data = _guild_buff_data(conn, guild_id)
+        levels, caps = data["levels"], data["caps"]
+
+    lines = []
+    for key, config in GUILD_BUFFS.items():
+        buff_level = max(0, int(levels.get(key, 0)))
+        cap = caps.get(key)
+        cap_txt = str(cap) if cap is not None else "Unlimited"
+        next_cost = GUILD_BUFF_BASE_COST + buff_level * GUILD_BUFF_COST_STEP
+        lines.append(
+            f"**{config['label']}** — Lv.{buff_level} ({_guild_buff_effect(key, buff_level)})\n"
+            f"└ Cap: `{cap_txt}` • Next upgrade: `{next_cost:,}` Funds"
+        )
+
+    embed = discord.Embed(
+        title=f"🧪 Guild Tech — [{tag}] {name}",
+        description="\n\n".join(lines),
+        color=GUILD_DEFAULT_COLOR,
+    )
+    embed.add_field(
+        name="Guild Funds",
+        value=f"`{funds:,}` • Guild Lv.{level} — `{xp:,}/{guild_xp_to_next(level):,}` XP",
+        inline=False,
+    )
+    embed.add_field(
+        name="Officer Upgrades",
+        value="Enabled" if officer_upgrade else "Disabled",
+        inline=True,
+    )
+    embed.set_footer(
+        text=f"Upgrade with {PREFIX}guild upgrade <buff> • Change caps with {PREFIX}guild buffcap <buff> <number|unlimited>"
+    )
+    return embed
+
+
+def _upgrade_guild_buff(conn: sqlite3.Connection, user_id: int, key: str) -> tuple[int, int, int]:
+    if key not in GUILD_BUFFS:
+        raise _GuildError(f"Unknown buff `{key}`. Use `{PREFIX}guild tech` to view available buffs.")
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    member = conn.execute(
+        "SELECT guild_id, role FROM guild_members WHERE user_id = ?",
+        (user_id,),
+    ).fetchone()
+    if not member:
+        raise _GuildError("You are not in a guild yet.")
+    guild_id, role = int(member[0]), member[1]
+    row = conn.execute(
+        "SELECT funds, buffs_json, officer_upgrade FROM guilds WHERE id = ?",
+        (guild_id,),
+    ).fetchone()
+    if not row:
+        raise _GuildError("Guild data not found. Please contact an admin.")
+    funds, raw_buffs, officer_upgrade = row
+    if role != "leader" and not (role == "officer" and officer_upgrade):
+        raise _GuildError("Only the **Leader** or an authorized **Officer** can upgrade Guild Tech.")
+
+    data = json.loads(raw_buffs or "{}")
+    if not isinstance(data, dict):
+        raise _GuildError("Guild Tech data is invalid. Please contact an admin.")
+    levels = data.setdefault("levels", {})
+    caps = data.setdefault("caps", {})
+    if not isinstance(levels, dict) or not isinstance(caps, dict):
+        raise _GuildError("Guild Tech data is invalid. Please contact an admin.")
+    current = max(0, int(levels.get(key, 0)))
+    cap = caps.get(key)
+    if cap is not None and current >= int(cap):
+        raise _GuildError(f"**{GUILD_BUFFS[key]['label']}** has reached its level cap (`{cap}`).")
+    cost = GUILD_BUFF_BASE_COST + current * GUILD_BUFF_COST_STEP
+    if int(funds) < cost:
+        raise _GuildError(f"Not enough Guild Funds. Need `{cost:,}`, available `{int(funds):,}`.")
+
+    levels[key] = current + 1
+    conn.execute(
+        "UPDATE guilds SET funds = funds - ?, buffs_json = ? WHERE id = ?",
+        (cost, json.dumps(data, separators=(",", ":")), guild_id),
+    )
+    _guild_add_log(
+        conn, guild_id, user_id, "upgrade",
+        f"{GUILD_BUFFS[key]['label']} upgraded to Lv.{current + 1} (-{cost:,} Funds)",
+    )
+    return guild_id, current + 1, cost
+
+
+class GuildTechView(discord.ui.View):
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=180)
+        self.guild_id = guild_id
+        options = [
+            discord.SelectOption(label=config["label"], value=key)
+            for key, config in GUILD_BUFFS.items()
+        ]
+        select = discord.ui.Select(
+            placeholder="Select a Guild Tech to upgrade...",
+            min_values=1,
+            max_values=1,
+            options=options,
+        )
+        select.callback = self._on_upgrade
+        self.add_item(select)
+
+    async def _on_upgrade(self, interaction: discord.Interaction) -> None:
+        key = interaction.data["values"][0]
+        try:
+            with connect_db() as conn:
+                guild_id, level, cost = _upgrade_guild_buff(conn, interaction.user.id, key)
+        except _GuildError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        embed = _build_guild_tech_embed(guild_id)
+        await interaction.response.edit_message(
+            content=f"{GUILD_BUFFS[key]['label']} upgraded to Level {level} for {cost:,} Guild Funds.",
+            embed=embed,
+            view=self,
+        )
 
 
 class GuildHubView(discord.ui.View):
@@ -475,6 +930,9 @@ class GuildHubView(discord.ui.View):
         )
         self.btn_members.style = (
             discord.ButtonStyle.primary if self.tab == "members" else discord.ButtonStyle.secondary
+        )
+        self.btn_tech.style = (
+            discord.ButtonStyle.primary if self.tab == "tech" else discord.ButtonStyle.secondary
         )
         if self.is_member:
             self.btn_logs.style = (
@@ -527,6 +985,10 @@ class GuildHubView(discord.ui.View):
     async def btn_logs(self, interaction: discord.Interaction, _: discord.ui.Button):
         await self._render(interaction, "logs", 0)
 
+    @discord.ui.button(label="Tech", emoji="🧪", style=discord.ButtonStyle.secondary, row=0)
+    async def btn_tech(self, interaction: discord.Interaction, _: discord.ui.Button):
+        await self._render(interaction, "tech", 0)
+
     @discord.ui.button(emoji="◀️", style=discord.ButtonStyle.secondary, row=1)
     async def btn_prev(self, interaction: discord.Interaction, _: discord.ui.Button):
         await self._render(interaction, self.tab, self.page - 1)
@@ -560,7 +1022,7 @@ class GuildListView(discord.ui.View):
             rows = conn.execute(
                 """
                 SELECT g.id, g.name, g.tag, g.leader_id, g.join_mode, g.min_tower,
-                       g.level, COUNT(m.user_id) AS member_cnt
+                       g.level, g.buffs_json, COUNT(m.user_id) AS member_cnt
                 FROM guilds g
                 LEFT JOIN guild_members m ON m.guild_id = g.id
                 GROUP BY g.id
@@ -571,10 +1033,12 @@ class GuildListView(discord.ui.View):
         page = max(0, min(page, total_pages - 1))
         start = page * GUILD_PAGE_SIZE
         lines = []
-        for idx, (_, name, tag, leader_id, mode, min_tower, level, mcnt) in enumerate(
+        for idx, (_, name, tag, leader_id, mode, min_tower, level, buffs_json, mcnt) in enumerate(
             rows[start : start + GUILD_PAGE_SIZE], start=start + 1
         ):
-            cap = guild_capacity(level)
+            buffs = json.loads(buffs_json or "{}")
+            levels = buffs.get("levels", {}) if isinstance(buffs, dict) else {}
+            cap = guild_member_capacity(level, int(levels.get("slots", 0)))
             mlabel = GUILD_MODE_LABEL.get(mode, mode)
             req = f" • Tower ≥{min_tower}" if min_tower > 0 else ""
             lines.append(
@@ -682,6 +1146,7 @@ class GuildConfirmView(discord.ui.View):
 async def _open_guild_hub(ctx: commands.Context, query: str | None = None) -> None:
     with connect_db() as conn:
         _guild_prune_expired_requests(conn)
+        my_guild_coins = get_guild_coins(conn, ctx.author.id)
         if query:
             grow = _guild_find_by_query(conn, query)
             if not grow:
@@ -732,6 +1197,11 @@ async def _open_guild_hub(ctx: commands.Context, query: str | None = None) -> No
         return
 
     embed, page, total_pages = _fetch_hub_payload(gid, "overview", 0, my_role)
+    embed.add_field(
+        name="Your Guild Coins",
+        value=f"`{my_guild_coins:,}`",
+        inline=True,
+    )
     view = GuildHubView(ctx.author.id, gid, is_member=is_member, my_role=my_role)
     view.page, view.total_pages = page, total_pages
     msg = await ctx.send(embed=embed, view=view)
@@ -746,6 +1216,90 @@ async def guild_group(ctx: commands.Context, *, query: str | None = None):
 
 async def guild_info(ctx: commands.Context, *, query: str):
     await _open_guild_hub(ctx, query=query)
+
+
+async def guild_checkin(ctx: commands.Context):
+    try:
+        with connect_db() as conn:
+            result = claim_guild_checkin(conn, ctx.author.id)
+    except _GuildError as exc:
+        await ctx.send(str(exc))
+        return
+
+    level_up = f" • Level up! Guild is now Level {result['level']}." if result["levels_gained"] else ""
+    await ctx.send(
+        f"✅ Daily check-in complete for **[{result['guild_tag']}] {result['guild_name']}**!\n"
+        f"Rewards: **+{result['funds']:,} Funds**, **+{result['coins']:,} Guild Coins**, "
+        f"**+{result['xp_gain']:,} Guild XP**, **+{result['contribution']:,} Contribution**."
+        f"{level_up}"
+    )
+
+
+async def guild_tech(ctx: commands.Context):
+    try:
+        with connect_db() as conn:
+            mrow, _ = _guild_require_member(conn, ctx.author.id)
+            guild_id = int(mrow[0])
+        embed = _build_guild_tech_embed(guild_id)
+    except _GuildError as exc:
+        await ctx.send(str(exc))
+        return
+    await ctx.send(embed=embed, view=GuildTechView(guild_id))
+
+
+async def guild_upgrade(ctx: commands.Context, *, buff: str | None = None):
+    if not buff:
+        await ctx.send(f"Usage: `{PREFIX}guild upgrade <buff>` — see `{PREFIX}guild tech`.")
+        return
+    key = buff.strip().lower().replace("-", "_").replace(" ", "_")
+    try:
+        with connect_db() as conn:
+            _, level, cost = _upgrade_guild_buff(conn, ctx.author.id, key)
+    except _GuildError as exc:
+        await ctx.send(str(exc))
+        return
+    await ctx.send(
+        f"🧪 **{GUILD_BUFFS[key]['label']}** upgraded to Level **{level}** "
+        f"for **{cost:,} Guild Funds**. View `{PREFIX}guild tech` for the updated tree."
+    )
+
+
+async def guild_buffcap(ctx: commands.Context, buff: str | None = None, cap: str | None = None):
+    if not buff or cap is None:
+        await ctx.send(f"Usage: `{PREFIX}guild buffcap <buff> <level|unlimited>`.")
+        return
+    key = buff.strip().lower().replace("-", "_").replace(" ", "_")
+    if key not in GUILD_BUFFS:
+        await ctx.send(f"Unknown buff `{key}`. View `{PREFIX}guild tech` for available buffs.")
+        return
+    raw_cap = cap.strip()
+    cap_value = None
+    if raw_cap.lower() not in ("unlimited", "none", "off"):
+        if not raw_cap.isdigit():
+            await ctx.send("The cap must be a non-negative whole number or `unlimited`.")
+            return
+        cap_value = int(raw_cap)
+
+    try:
+        with connect_db() as conn:
+            _guild_begin(conn)
+            mrow, _ = _guild_require_member(conn, ctx.author.id, "leader")
+            guild_id = int(mrow[0])
+            data = _guild_buff_data(conn, guild_id)
+            current = max(0, int(data["levels"].get(key, 0)))
+            if cap_value is not None and cap_value < current:
+                raise _GuildError(f"The cap cannot be lower than the current level (`{current}`).")
+            data["caps"][key] = cap_value
+            conn.execute(
+                "UPDATE guilds SET buffs_json = ? WHERE id = ?",
+                (json.dumps(data, separators=(",", ":")), guild_id),
+            )
+            cap_label = str(cap_value) if cap_value is not None else "Unlimited"
+            _guild_add_log(conn, guild_id, ctx.author.id, "tech_cap", f"{GUILD_BUFFS[key]['label']} cap → {cap_label}")
+    except _GuildError as exc:
+        await ctx.send(str(exc))
+        return
+    await ctx.send(f"⚙️ **{GUILD_BUFFS[key]['label']}** level cap set to **{cap_label}**.")
 
 
 async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: str | None = None):
@@ -875,7 +1429,7 @@ async def guild_join(ctx: commands.Context, *, query: str):
                         f"Entry requirement for **[{tag}] {name}** is Tower ≥ **{min_tower}** (your highest: `{ht}`)."
                     )
 
-            cap = guild_capacity(level)
+            cap = _guild_member_capacity(conn, gid, level)
             if _guild_count_members(conn, gid) >= cap:
                 raise _GuildError(f"Guild **[{tag}] {name}** is full (`{cap}/{cap}`).")
 
@@ -977,7 +1531,7 @@ async def guild_invite(ctx: commands.Context, member: discord.Member):
             ).fetchone():
                 raise _GuildError(f"{member.display_name} is already in a guild.")
             _guild_check_cooldown(conn, member.id, target_label=member.display_name)
-            cap = guild_capacity(level)
+            cap = _guild_member_capacity(conn, gid, level)
             if _guild_count_members(conn, gid) >= cap:
                 raise _GuildError(f"Guild is full (`{cap}/{cap}`).")
             now = int(time.time())
@@ -1055,7 +1609,7 @@ async def guild_accept(ctx: commands.Context, *, query: str):
             ).fetchone()
             if not inv:
                 raise _GuildError(f"No active invite from **[{tag}] {name}**.")
-            cap = guild_capacity(level)
+            cap = _guild_member_capacity(conn, gid, level)
             if _guild_count_members(conn, gid) >= cap:
                 raise _GuildError(f"Guild **[{tag}] {name}** is full (`{cap}/{cap}`).")
             now = int(time.time())
@@ -1139,7 +1693,7 @@ async def guild_approve(ctx: commands.Context, member: discord.Member):
                 conn.execute("DELETE FROM guild_requests WHERE user_id = ?", (member.id,))
                 raise _GuildError(f"{member.display_name} is already in another guild.")
             _guild_check_cooldown(conn, member.id, target_label=member.display_name)
-            cap = guild_capacity(level)
+            cap = _guild_member_capacity(conn, gid, level)
             if _guild_count_members(conn, gid) >= cap:
                 raise _GuildError(f"Guild is full (`{cap}/{cap}`).")
             now = int(time.time())
@@ -1375,7 +1929,8 @@ async def guild_set(ctx: commands.Context, option: str | None = None, *, value: 
             "• `desc <text|clear>` — guild description (max 200 chars)\n"
             "• `mode <open|approval|invite>` — join mode\n"
             "• `color <#RRGGBB>` — embed color\n"
-            "• `mintower <0-9999>` — minimum Tower floor requirement\n"
+            "• `mintower <0-12>` — minimum Tower floor requirement\n"
+            "• `officer-upgrade <on|off>` — allow Officers to upgrade Guild Tech\n"
             "• `name <new name>` — change guild name\n"
             "• `tag <new TAG>` — change guild TAG (2–5 chars)"
         )
@@ -1413,9 +1968,16 @@ async def guild_set(ctx: commands.Context, option: str | None = None, *, value: 
             elif opt == "mintower":
                 if not raw.isdigit():
                     raise _GuildError("Enter a Tower floor number (`0` for no requirement).")
-                lv = max(0, min(9999, int(raw)))
+                lv = max(0, min(12, int(raw)))
                 conn.execute("UPDATE guilds SET min_tower = ? WHERE id = ?", (lv, gid))
                 detail = f"Tower requirement → {lv}" if lv > 0 else "Tower requirement removed"
+            elif opt in ("officer-upgrade", "officer_upgrade"):
+                setting = raw.lower()
+                if setting not in ("on", "off", "true", "false", "yes", "no"):
+                    raise _GuildError("Use `on` or `off` for the Officer upgrade permission.")
+                enabled = setting in ("on", "true", "yes")
+                conn.execute("UPDATE guilds SET officer_upgrade = ? WHERE id = ?", (int(enabled), gid))
+                detail = f"Officer Guild Tech upgrades {'enabled' if enabled else 'disabled'}"
             elif opt == "name":
                 clean_name = _guild_clean_text(raw, GUILD_NAME_MAX + 1)
                 if not (GUILD_NAME_MIN <= len(clean_name) <= GUILD_NAME_MAX):
@@ -1463,6 +2025,10 @@ def configure_guild_system(*, bot, db_path: str, prefix: str, default_game: str,
     group = bot.group(name="guild", aliases=["g"], invoke_without_command=True)(guild_group)
     registrations = (
         ("info", "guild_info", {}),
+        ("checkin", "guild_checkin", {"aliases": ["check-in"]}),
+        ("tech", "guild_tech", {}),
+        ("upgrade", "guild_upgrade", {}),
+        ("buffcap", "guild_buffcap", {}),
         ("create", "guild_create", {}),
         ("list", "guild_list", {}),
         ("logs", "guild_logs", {"aliases": ["log"]}),
