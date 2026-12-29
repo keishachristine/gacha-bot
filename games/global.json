@@ -2,12 +2,23 @@
   "id": "global",
   "name": "Shared Collection",
   "currency_name": "Jades",
+  "games": {
+    "honkai_star_rail": {
+      "name": "Honkai: Star Rail",
+      "aliases": ["hsr", "star rail"]
+    },
+    "wuthering_waves": {
+      "name": "Wuthering Waves",
+      "aliases": ["wuwa", "ww"]
+    }
+  },
   "featured_5": "1005",
   "default_banner": "yinlin",
   "standard_5": ["1101", "1003", "1211", "1104", "8002", "1004", "1107"],
   "banners": {
     "standard": {
       "name": "Standard Banner",
+      "game_id": "honkai_star_rail",
       "type": "standard",
       "pity_group": "standard",
       "aliases": ["std", "permanent", "standart"],
@@ -19,6 +30,7 @@
     },
     "stellaron_hunter": {
       "name": "Stellaron Hunter Banner",
+      "game_id": "honkai_star_rail",
       "type": "limited",
       "pity_group": "limited",
       "aliases": ["sh", "stellaron", "hunter", "hunters"],
@@ -30,6 +42,7 @@
     },
     "herta_space_station": {
       "name": "Herta Space Station Banner",
+      "game_id": "honkai_star_rail",
       "type": "limited",
       "pity_group": "limited",
       "aliases": ["hss", "space_station", "station", "herta"],
@@ -41,6 +54,7 @@
     },
     "jarilo_vi": {
       "name": "Jarilo-VI Banner",
+      "game_id": "honkai_star_rail",
       "type": "limited",
       "pity_group": "limited",
       "aliases": ["jarilo", "j6", "belobog", "jarilovi"],
@@ -52,6 +66,7 @@
     },
     "xianzhou_luofu": {
       "name": "The Xianzhou Luofu Banner",
+      "game_id": "honkai_star_rail",
       "type": "limited",
       "pity_group": "limited",
       "aliases": ["xianzhou", "luofu", "xz", "xl", "xianzhou_luofu"],
@@ -63,6 +78,7 @@
     },
     "penacony": {
       "name": "Penacony Banner",
+      "game_id": "honkai_star_rail",
       "type": "limited",
       "pity_group": "limited",
       "aliases": ["penacony", "dreamscape", "pn"],
@@ -77,14 +93,15 @@
     },
     "yinlin": {
       "name": "Yinlin Banner",
+      "game_id": "wuthering_waves",
       "type": "limited",
       "pity_group": "limited",
       "aliases": ["yinlin", "yin"],
       "color": "8E44AD",
       "emoji": "⚡",
       "featured_5": ["ww_yinlin"],
-      "standard_5": ["1101", "1003", "1211", "1104", "1004", "1107", "1209"],
-      "has_5050": true
+      "standard_5": [],
+      "has_5050": false
     }
   },
   "pity": {
@@ -1124,6 +1141,7 @@
     {
       "id": "ww_yinlin",
       "name": "Yinlin",
+      "game_id": "wuthering_waves",
       "origin": "Wuthering Waves",
       "rarity": 5,
       "pool": "limited",

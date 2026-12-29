@@ -201,6 +201,7 @@ ABILITIES_PATH = Path("abilities.json")
 FLOORS_PATH = Path("floors.json")
 TOWERS_PATH = Path("towers.json")
 DEFAULT_GAME = "global"
+DEFAULT_BANNER_GAME = "honkai_star_rail"
 
 # Live playback tuning (keep TURN_DELAY >= 1.2s to avoid Discord rate limits)
 TURN_DELAY = 1.5
@@ -1266,6 +1267,31 @@ def format_ability(ability_id: str | None, title_only: bool = False) -> str:
 
 def resolve_game(game_id: str | None) -> dict | None:
     return GAMES.get((game_id or DEFAULT_GAME).lower())
+
+
+def get_game_catalog(game: dict | None = None) -> dict[str, dict]:
+    collection = game or resolve_game(DEFAULT_GAME) or {}
+    return collection.get("games", {})
+
+
+def character_game_id(char: dict) -> str:
+    return char.get("game_id", DEFAULT_BANNER_GAME)
+
+
+def game_display_name(game_id: str) -> str:
+    metadata = get_game_catalog().get(game_id, {})
+    return metadata.get("name", game_id.replace("_", " ").title())
+
+
+def resolve_catalog_game(query: str | None) -> str | None:
+    if not query:
+        return None
+    q = query.strip().lower().replace(":", "")
+    for game_id, metadata in get_game_catalog().items():
+        names = [game_id, metadata.get("name", ""), *metadata.get("aliases", [])]
+        if q in {name.lower().replace(":", "") for name in names}:
+            return game_id
+    return None
 
 
 def char_to_unit(
@@ -2936,22 +2962,40 @@ async def play_battle_live(
                     post_view.stop()
 
 # ---------- Gacha Logic ----------
-def get_game_banners(game: dict) -> dict[str, dict]:
-    return game.get("banners", {})
+def get_game_banners(game: dict, selected_game_id: str | None = None) -> dict[str, dict]:
+    banners = game.get("banners", {})
+    if selected_game_id is None:
+        return banners
+    return {
+        banner_id: banner
+        for banner_id, banner in banners.items()
+        if get_banner_game_id(banner) == selected_game_id
+    }
 
 
-def get_default_banner_id(game: dict) -> str | None:
-    banners = get_game_banners(game)
+def get_banner_game_id(banner: dict) -> str:
+    return banner.get("game_id", DEFAULT_BANNER_GAME)
+
+
+def get_default_banner_id(game: dict, selected_game_id: str | None = None) -> str | None:
+    banners = get_game_banners(game, selected_game_id)
     if not banners:
         return None
     default_id = game.get("default_banner")
-    if default_id in banners:
+    if default_id in banners and (
+        selected_game_id is None
+        or get_banner_game_id(banners[default_id]) == selected_game_id
+    ):
         return default_id
     return next(iter(banners))
 
 
-def resolve_banner(game: dict, query: str | None) -> tuple[str | None, dict | None]:
-    banners = get_game_banners(game)
+def resolve_banner(
+    game: dict,
+    query: str | None,
+    selected_game_id: str | None = None,
+) -> tuple[str | None, dict | None]:
+    banners = get_game_banners(game, selected_game_id)
     if not banners or not query:
         return None, None
     q = query.strip().lower()
@@ -2966,21 +3010,54 @@ def resolve_banner(game: dict, query: str | None) -> tuple[str | None, dict | No
     return None, None
 
 
-def get_active_banner_id(conn: sqlite3.Connection, user_id: int, game: dict) -> str:
+def get_active_banner_selection(
+    conn: sqlite3.Connection,
+    user_id: int,
+    game: dict,
+) -> tuple[str, str]:
     banners = get_game_banners(game)
     row = conn.execute(
         "SELECT banner_id FROM active_banners WHERE user_id=? AND game=?",
         (user_id, game["id"]),
     ).fetchone()
-    if row and row[0] in banners:
-        return row[0]
-    return get_default_banner_id(game) or "standard"
+    if row:
+        stored_selection = row[0]
+        if ":" in stored_selection:
+            selected_game_id, banner_id = stored_selection.split(":", 1)
+        else:
+            banner_id = stored_selection
+            selected_game_id = (
+                get_banner_game_id(banners[banner_id]) if banner_id in banners
+                else DEFAULT_BANNER_GAME
+            )
+        if (
+            banner_id in banners
+            and get_banner_game_id(banners[banner_id]) == selected_game_id
+        ):
+            return selected_game_id, banner_id
+
+    banner_id = get_default_banner_id(game) or "standard"
+    banner = banners.get(banner_id, {})
+    return get_banner_game_id(banner), banner_id
 
 
-def set_active_banner_id(conn: sqlite3.Connection, user_id: int, game_id: str, banner_id: str) -> None:
+def get_active_banner_id(conn: sqlite3.Connection, user_id: int, game: dict) -> str:
+    return get_active_banner_selection(conn, user_id, game)[1]
+
+
+def set_active_banner_id(
+    conn: sqlite3.Connection,
+    user_id: int,
+    selected_game_id: str,
+    banner_id: str,
+) -> None:
+    game = resolve_game(DEFAULT_GAME)
+    banner = get_game_banners(game or {}).get(banner_id)
+    if not banner or get_banner_game_id(banner) != selected_game_id:
+        raise ValueError(f"Banner `{banner_id}` does not belong to game `{selected_game_id}`.")
     conn.execute(
         "INSERT OR REPLACE INTO active_banners (user_id, game, banner_id) VALUES (?, ?, ?)",
-        (user_id, game_id, banner_id),
+        (user_id, DEFAULT_GAME, f"{selected_game_id}:{banner_id}"),
     )
 
 
@@ -3021,14 +3098,19 @@ def roll_on_banner(
     user_id: int,
     game: dict,
     banner_id: str | None = None,
+    selected_game_id: str | None = None,
 ) -> dict:
     banners = get_game_banners(game)
     if not banners:
         return roll_one(conn, user_id, game)
 
     game_id = game["id"]
-    bid = banner_id if (banner_id and banner_id in banners) else get_active_banner_id(conn, user_id, game)
+    _, active_banner_id = get_active_banner_selection(conn, user_id, game)
+    bid = banner_id if (banner_id and banner_id in banners) else active_banner_id
     banner = banners[bid]
+    selected_game_id = selected_game_id or get_banner_game_id(banner)
+    if get_banner_game_id(banner) != selected_game_id:
+        raise ValueError(f"Banner `{bid}` does not belong to game `{selected_game_id}`.")
     pity_group = banner.get("pity_group", bid)
 
     cfg = game["pity"]
@@ -3041,7 +3123,6 @@ def roll_on_banner(
 
     pity_5, pity_4, guaranteed_5 = get_banner_pity(conn, user_id, game_id, pity_group)
     pity_5 += 1
-    pity_4 += 1
 
     if pity_5 >= hard_5:
         rate_5 = 1.0
@@ -3051,7 +3132,10 @@ def roll_on_banner(
         rate_5 = base_5
 
     roll = random.random()
-    chars = game.get("characters", [])
+    chars = [
+        char for char in game.get("characters", [])
+        if character_game_id(char) == selected_game_id
+    ]
     char_by_id = {c["id"]: c for c in chars}
     featured_5 = [char_by_id[cid] for cid in banner.get("featured_5", []) if cid in char_by_id]
     std_ids = banner.get("standard_5") or game.get("standard_5", [])
@@ -3060,6 +3144,8 @@ def roll_on_banner(
         standard_5 = [c for c in chars if c["rarity"] == 5 and c.get("pool") == "standard"]
     pool_5_any = featured_5 or standard_5 or [c for c in chars if c["rarity"] == 5]
     pool_4 = [c for c in chars if c["rarity"] == 4]
+    if pool_4:
+        pity_4 += 1
     fillers = game.get("filler_3", [])
 
     if roll < rate_5 and pool_5_any:
@@ -3259,7 +3345,8 @@ def build_character_embed(
         else RARITY_COLORS[char["rarity"]]
     )
     el = normalize_element(char.get("element")) or char["element"]
-    desc_line = f"Element: {el_icon(el)} **{el}**"
+    desc_line = f"Game: **{game_display_name(character_game_id(char))}**\n"
+    desc_line += f"Element: {el_icon(el)} **{el}**"
     if char.get("path"):
         desc_line += f" | Path: **{char['path']}**"
     weak_list = ELEMENT_WEAK_VS.get(el, [])
@@ -3377,12 +3464,13 @@ def execute_pull_one(
         track_quest(conn, user.id, game["id"], "pull_count", 1)
         track_quest(conn, user.id, game["id"], "invest_action", 1)
 
+        selected_game_id = DEFAULT_BANNER_GAME
         if use_banners:
-            bid = get_active_banner_id(conn, user.id, game)
+            selected_game_id, bid = get_active_banner_selection(conn, user.id, game)
             banner_cfg = banners[bid]
             banner_name = banner_cfg["name"]
             pity_group = banner_cfg.get("pity_group", bid)
-            result = roll_on_banner(conn, user.id, game, bid)
+            result = roll_on_banner(conn, user.id, game, bid, selected_game_id)
             pity_5, pity_4, _ = get_banner_pity(conn, user.id, game["id"], pity_group)
         else:
             banner_name = game["name"]
@@ -3400,6 +3488,14 @@ def execute_pull_one(
         conn.commit()
 
     if result["type"] == "filler":
+        has_4_star_pool = any(
+            char.get("rarity") == 4
+            and (not use_banners or character_game_id(char) == selected_game_id)
+            for char in game.get("characters", [])
+        )
+        pity_4_display = (
+            f"{pity_4}/{game['pity']['hard_4']}" if has_4_star_pool else "N/A"
+        )
         embed = discord.Embed(
             title=f"{ICONS['shard']} ★★★ {result['name']}",
             description=f"Added to inventory (**×{result['qty']}** owned)",
@@ -3408,7 +3504,7 @@ def execute_pull_one(
         embed.set_footer(
             text=(
                 f"{user.display_name} • {banner_name} • Jades left: {new_jades:,} • "
-                f"5★ Pity: {pity_5}/{game['pity']['hard_5']} | 4★ Pity: {pity_4}/{game['pity']['hard_4']}"
+                f"5★ Pity: {pity_5}/{game['pity']['hard_5']} | 4★ Pity: {pity_4_display}"
             )
         )
         return embed, None, None
@@ -3462,12 +3558,15 @@ def execute_pull_ten(
         track_quest(conn, user.id, game["id"], "invest_action", 1)
 
         if use_banners:
-            bid = get_active_banner_id(conn, user.id, game)
+            selected_game_id, bid = get_active_banner_selection(conn, user.id, game)
             banner_cfg = banners[bid]
             banner_name = banner_cfg["name"]
             pity_group = banner_cfg.get("pity_group", bid)
             has_5050 = bool(banner_cfg.get("has_5050"))
-            results = [roll_on_banner(conn, user.id, game, bid) for _ in range(10)]
+            results = [
+                roll_on_banner(conn, user.id, game, bid, selected_game_id)
+                for _ in range(10)
+            ]
             pity_5, _, guaranteed_5 = get_banner_pity(conn, user.id, game["id"], pity_group)
         else:
             banner_name = game["name"]
@@ -4325,7 +4424,7 @@ async def on_ready():
         raid_expiry_loop.start()
     total_chars = sum(len(g.get("characters", [])) for g in GAMES.values())
     print(
-        f"Online as {bot.user} | Games: {len(GAMES)} | Characters: {total_chars} "
+        f"Online as {bot.user} | Games: {len(get_game_catalog())} | Characters: {total_chars} "
         f"| Abilities: {len(ABILITIES)} | Floors: {len(FLOORS)} | Towers: {len(TOWERS)}"
     )
 
@@ -4958,15 +5057,31 @@ async def cooldown_cmd(ctx):
 # ---------- Info Commands ----------
 @bot.command(name="games")
 async def list_games(ctx):
-    if not GAMES:
+    collection = resolve_game(DEFAULT_GAME)
+    if not collection:
         await ctx.send("The shared collection configuration is missing.")
         return
-    character_count = sum(len(g.get("characters", [])) for g in GAMES.values())
+    catalog = get_game_catalog(collection)
+    if not catalog:
+        await ctx.send("No game catalog is configured.")
+        return
     embed = discord.Embed(
-        title=f"{ICONS['box']} Shared Collection",
-        description=f"One shared roster with **{character_count} characters**. Game selection is disabled.",
+        title=f"{ICONS['box']} Available Games",
+        description="Games use separate character/banner pools with shared Jades and battle roster.",
         color=0x3498DB,
     )
+    chars = collection.get("characters", [])
+    banners = get_game_banners(collection)
+    for game_id, metadata in catalog.items():
+        character_count = sum(character_game_id(char) == game_id for char in chars)
+        banner_count = sum(
+            get_banner_game_id(banner) == game_id for banner in banners.values()
+        )
+        embed.add_field(
+            name=metadata.get("name", game_display_name(game_id)),
+            value=f"Characters: **{character_count}** • Banners: **{banner_count}**",
+            inline=True,
+        )
     embed.set_footer(text=f"Abilities: {len(ABILITIES)} • Floors: {len(FLOORS)} • Towers: {len(TOWERS)}")
     await ctx.send(embed=embed)
 
@@ -5510,14 +5625,35 @@ def build_banner_embed(
     user: discord.abc.User,
     game: dict,
     view_banner_id: str | None = None,
+    view_game_id: str | None = None,
 ) -> discord.Embed:
-    banners = get_game_banners(game)
-    char_by_id = {c["id"]: c for c in game.get("characters", [])}
+    active_game_id, active_id = DEFAULT_BANNER_GAME, ""
 
     with sqlite3.connect(DB_PATH) as conn:
-        active_id = get_active_banner_id(conn, user.id, game)
-        bid = view_banner_id if (view_banner_id and view_banner_id in banners) else active_id
-        b = banners[bid]
+        active_game_id, active_id = get_active_banner_selection(conn, user.id, game)
+        conn.commit()
+
+    selected_game_id = view_game_id or active_game_id
+    banners = get_game_banners(game, selected_game_id)
+    if not banners:
+        return discord.Embed(
+            title=f"{ICONS['target']} {game_display_name(selected_game_id)}",
+            description="No banners are configured for this game yet.",
+            color=0x3498DB,
+        )
+    bid = view_banner_id if (view_banner_id and view_banner_id in banners) else None
+    if bid is None:
+        bid = active_id if active_game_id == selected_game_id and active_id in banners else None
+    if bid is None:
+        bid = get_default_banner_id(game, selected_game_id) or next(iter(banners))
+    b = banners[bid]
+    chars = [
+        char for char in game.get("characters", [])
+        if character_game_id(char) == selected_game_id
+    ]
+    char_by_id = {c["id"]: c for c in chars}
+
+    with sqlite3.connect(DB_PATH) as conn:
         pity_group = b.get("pity_group", bid)
         pity_5, pity_4, guaranteed_5 = get_banner_pity(conn, user.id, game["id"], pity_group)
         conn.commit()
@@ -5535,10 +5671,14 @@ def build_banner_embed(
         ]
         return ", ".join(items) or "Empty"
 
-    status_tag = "✅ **Active Banner**" if bid == active_id else "👀 Preview"
+    is_active = bid == active_id and selected_game_id == active_game_id
+    status_tag = "✅ **Active Banner**" if is_active else "👀 Preview"
     embed = discord.Embed(
         title=f"{b.get('emoji', ICONS['target'])} {b['name']}",
-        description=f"{status_tag} • Pity Group: `{pity_group}` • `{PULL_COST}` Jades/pull",
+        description=(
+            f"Game: **{game_display_name(selected_game_id)}** • {status_tag}\n"
+            f"Pity Group: `{pity_group}` • `{PULL_COST}` Jades/pull"
+        ),
         color=color,
     )
 
@@ -5550,30 +5690,63 @@ def build_banner_embed(
         first_char = char_by_id.get(featured_ids[0]) if featured_ids else None
         if first_char and (first_char.get("image") or "").startswith("http"):
             embed.set_thumbnail(url=first_char["image"])
+    elif b.get("type") == "limited":
+        featured_ids = b.get("featured_5", [])
+        embed.add_field(name="⭐ Featured 5★ (No 50/50)", value=_fmt_chars(featured_ids), inline=False)
+        g_txt = "➖ No 50/50 pool configured"
     else:
         embed.add_field(name="⭐ Pool 5★ (Standard)", value=_fmt_chars(b.get("standard_5", [])), inline=False)
         g_txt = "➖ No 50/50"
 
+    pool_4 = [char for char in chars if char.get("rarity") == 4]
+    pity_4_text = f"`{pity_4}/{hard_4}`" if pool_4 else "Not available (no 4★ characters configured)"
     embed.add_field(
         name="📊 Your Pity",
-        value=f"5★: **`{pity_5}/{hard_5}`** • 4★: **`{pity_4}/{hard_4}`** • Status: {g_txt}",
+        value=f"5★: **`{pity_5}/{hard_5}`** • 4★: **{pity_4_text}** • Status: {g_txt}",
         inline=False,
     )
-    embed.set_footer(text=f"Select a banner from the dropdown below to switch • View all characters: {PREFIX}dex")
+    embed.set_footer(text=f"Choose a game, then its banner • View all characters: {PREFIX}dex")
     return embed
 
 class BannerView(OwnerView):
-    def __init__(self, owner_id: int, game_id: str, active_id: str):
+    def __init__(
+        self,
+        owner_id: int,
+        game_id: str,
+        active_id: str,
+    ):
         super().__init__(owner_id, timeout=VIEW_TIMEOUT)
         self.game_id = game_id
         self.active_id = active_id
         self.busy = False
 
-        game = resolve_game(game_id)
-        banners = get_game_banners(game) if game else {}
+        game = resolve_game(DEFAULT_GAME)
+        catalog = get_game_catalog(game)
+        banners = get_game_banners(game, game_id) if game else {}
+        game_options = [
+            discord.SelectOption(
+                label=metadata.get("name", game_display_name(catalog_game_id))[:100],
+                value=catalog_game_id,
+                default=(catalog_game_id == game_id),
+            )
+            for catalog_game_id, metadata in list(catalog.items())[:25]
+        ]
+        game_select = discord.ui.Select(
+            placeholder="1. Select a game",
+            min_values=1,
+            max_values=1,
+            options=game_options,
+            row=0,
+        )
+        game_select.callback = self._on_game_select
+        self.add_item(game_select)
+
         options = []
         for bid, b in list(banners.items())[:25]:
-            desc = "Limited (50/50)" if b.get("has_5050") else "Standard Pool"
+            if b.get("type") == "limited":
+                desc = "Limited (50/50)" if b.get("has_5050") else "Limited (no 50/50 pool)"
+            else:
+                desc = "Standard Pool"
             if bid == active_id:
                 desc += " • Active"
             options.append(
@@ -5588,20 +5761,20 @@ class BannerView(OwnerView):
 
         if options:
             select = discord.ui.Select(
-                placeholder="Select active banner for ,pull...",
+                placeholder="2. Select a banner",
                 min_values=1,
                 max_values=1,
                 options=options,
-                row=0,
+                row=1,
             )
-            select.callback = self._on_select
+            select.callback = self._on_banner_select
             self.add_item(select)
 
         pull1_btn = discord.ui.Button(
             label=f"Pull 1x ({PULL_COST})",
             style=discord.ButtonStyle.primary,
             emoji="✨",
-            row=1,
+            row=2,
         )
         pull1_btn.callback = self._on_pull_one
         self.add_item(pull1_btn)
@@ -5610,30 +5783,71 @@ class BannerView(OwnerView):
             label=f"Pull 10x ({PULL10_COST:,})",
             style=discord.ButtonStyle.success,
             emoji="🌟",
-            row=1,
+            row=2,
         )
         pull10_btn.callback = self._on_pull_ten
         self.add_item(pull10_btn)
 
-    async def _on_select(self, interaction: discord.Interaction) -> None:
+    async def _on_game_select(self, interaction: discord.Interaction) -> None:
+        if self.busy:
+            await interaction.response.defer()
+            return
+        selected_game_id = interaction.data["values"][0]
+        game = resolve_game(DEFAULT_GAME)
+        if not game or selected_game_id not in get_game_catalog(game):
+            await interaction.response.send_message("Game not found.", ephemeral=True)
+            return
+
+        with sqlite3.connect(DB_PATH) as conn:
+            active_game_id, active_id = get_active_banner_selection(
+                conn, interaction.user.id, game
+            )
+        if selected_game_id != active_game_id:
+            active_id = get_default_banner_id(game, selected_game_id) or ""
+            if active_id:
+                with sqlite3.connect(DB_PATH) as conn:
+                    set_active_banner_id(
+                        conn, interaction.user.id, selected_game_id, active_id
+                    )
+                    conn.commit()
+
+        self.stop()
+        new_view = BannerView(self.owner_id, selected_game_id, active_id)
+        new_view.message = interaction.message
+        await interaction.response.edit_message(
+            embed=build_banner_embed(
+                interaction.user,
+                game,
+                view_banner_id=active_id,
+                view_game_id=selected_game_id,
+            ),
+            view=new_view,
+        )
+
+    async def _on_banner_select(self, interaction: discord.Interaction) -> None:
         if self.busy:
             await interaction.response.defer()
             return
         bid = interaction.data["values"][0]
-        game = resolve_game(self.game_id)
-        if not game or bid not in get_game_banners(game):
+        game = resolve_game(DEFAULT_GAME)
+        if not game or bid not in get_game_banners(game, self.game_id):
             await interaction.response.send_message("Banner not found.", ephemeral=True)
             return
 
         with sqlite3.connect(DB_PATH) as conn:
-            set_active_banner_id(conn, interaction.user.id, game["id"], bid)
+            set_active_banner_id(conn, interaction.user.id, self.game_id, bid)
             conn.commit()
 
         self.stop()
         new_view = BannerView(self.owner_id, self.game_id, active_id=bid)
         new_view.message = interaction.message
         await interaction.response.edit_message(
-            embed=build_banner_embed(interaction.user, game, view_banner_id=bid),
+            embed=build_banner_embed(
+                interaction.user,
+                game,
+                view_banner_id=bid,
+                view_game_id=self.game_id,
+            ),
             view=new_view,
         )
 
@@ -5641,7 +5855,7 @@ class BannerView(OwnerView):
         if self.busy:
             await interaction.response.defer()
             return
-        game = resolve_game(self.game_id)
+        game = resolve_game(DEFAULT_GAME)
         if not game:
             await interaction.response.send_message("Game not found.", ephemeral=True)
             return
@@ -5667,7 +5881,12 @@ class BannerView(OwnerView):
             if interaction.message is not None:
                 try:
                     await interaction.message.edit(
-                        embed=build_banner_embed(interaction.user, game, view_banner_id=self.active_id),
+                        embed=build_banner_embed(
+                            interaction.user,
+                            game,
+                            view_banner_id=self.active_id,
+                            view_game_id=self.game_id,
+                        ),
                         view=self,
                     )
                 except discord.HTTPException:
@@ -5690,40 +5909,67 @@ class BannerView(OwnerView):
 @bot.command(name="banner", aliases=["banners"])
 async def banner(ctx, *, query: str | None = None):
     game = resolve_game(DEFAULT_GAME)
-    bid = None
-    if query:
-        q_clean = query.strip()
-        if not game:
-            await ctx.send("The shared collection is unavailable.")
-            return
-        if not get_game_banners(game):
-            await ctx.send("No banner configuration is available.")
-            return
-        bid, _ = resolve_banner(game, q_clean)
-        if not bid:
-            await ctx.send(
-                f"Banner `{q_clean}` not found. Use `{PREFIX}banner` to browse available banners."
-            )
-            return
-
     if not game:
         await ctx.send("The shared collection is unavailable.")
         return
-    if not get_game_banners(game):
+
+    selected_game_id, bid = DEFAULT_BANNER_GAME, None
+    if query:
+        q_clean = query.strip()
+        selected_game_id = resolve_catalog_game(q_clean)
+        banner_query = None
+        if selected_game_id is None:
+            catalog = get_game_catalog(game)
+            candidates = [
+                (game_id, name)
+                for game_id, metadata in catalog.items()
+                for name in [metadata.get("name", ""), *metadata.get("aliases", []), game_id]
+                if name
+            ]
+            for game_id, name in sorted(candidates, key=lambda pair: len(pair[1]), reverse=True):
+                prefix = name.lower()
+                if q_clean.lower().startswith(prefix + " "):
+                    selected_game_id = game_id
+                    banner_query = q_clean[len(name):].strip()
+                    break
+
+        if selected_game_id is not None:
+            if banner_query:
+                bid, _ = resolve_banner(game, banner_query, selected_game_id)
+            else:
+                bid = get_default_banner_id(game, selected_game_id)
+        else:
+            bid, found_banner = resolve_banner(game, q_clean)
+            if found_banner:
+                selected_game_id = get_banner_game_id(found_banner)
+
+        if not bid:
+            await ctx.send(
+                f"Game or banner `{q_clean}` not found. Use `{PREFIX}banner` to browse available games."
+            )
+            return
+
+    if not get_game_banners(game, selected_game_id):
         await ctx.send("No banner configuration is available.")
         return
 
     with sqlite3.connect(DB_PATH) as conn:
-        if bid:
-            set_active_banner_id(conn, ctx.author.id, game["id"], bid)
+        if not bid:
+            active_game_id, bid = get_active_banner_selection(conn, ctx.author.id, game)
+            selected_game_id = active_game_id
         else:
-            bid = get_active_banner_id(conn, ctx.author.id, game)
+            set_active_banner_id(conn, ctx.author.id, selected_game_id, bid)
         conn.commit()
 
-    view = BannerView(ctx.author.id, game["id"], active_id=bid)
+    view = BannerView(ctx.author.id, selected_game_id, active_id=bid)
     view.message = await ctx.send(
         content=f"{ICONS['target']} **Banner**",
-        embed=build_banner_embed(ctx.author, game, view_banner_id=bid),
+        embed=build_banner_embed(
+            ctx.author,
+            game,
+            view_banner_id=bid,
+            view_game_id=selected_game_id,
+        ),
         view=view,
     )
 
@@ -6095,69 +6341,86 @@ async def card(ctx, *, query: str):
 @bot.command(name="pity")
 async def pity(ctx, *, query: str | None = None):
     game = resolve_game(DEFAULT_GAME)
-    target_bid = None
-
-    if query:
-        q_clean = query.strip()
-        maybe_game = resolve_game(q_clean.lower())
-        if maybe_game:
-            game = maybe_game
-        else:
-            if not game or not get_game_banners(game):
-                await ctx.send(f"Unknown game `{q_clean}`.")
-                return
-            target_bid, _ = resolve_banner(game, q_clean)
-            if not target_bid:
-                await ctx.send(f"Unknown game or banner `{q_clean}`.")
-                return
-
     if not game:
-        await ctx.send(f"Unknown game `{DEFAULT_GAME}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
 
-    banners = get_game_banners(game)
-    banner_line = ""
-    other_lines = []
-
     with sqlite3.connect(DB_PATH) as conn:
-        if banners:
-            bid = target_bid or get_active_banner_id(conn, ctx.author.id, game)
-            if bid not in banners:
-                bid = next(iter(banners))
-            pity_group = banners[bid].get("pity_group", bid)
-            pity_5, pity_4, guaranteed_5 = get_banner_pity(conn, ctx.author.id, game["id"], pity_group)
-            label = "Banner" if target_bid else "Active Banner"
-            banner_line = f"{ICONS['target']} **{label}:** `{banners[bid]['name']}` (`{pity_group}`)\n"
+        active_game_id, active_bid = get_active_banner_selection(conn, ctx.author.id, game)
+        selected_game_id = active_game_id
+        target_bid = None
+        if query:
+            q_clean = query.strip()
+            selected_game_id = resolve_catalog_game(q_clean) or active_game_id
+            if selected_game_id == active_game_id and not resolve_catalog_game(q_clean):
+                target_bid, target_banner = resolve_banner(game, q_clean)
+                if target_banner:
+                    selected_game_id = get_banner_game_id(target_banner)
+                else:
+                    await ctx.send(f"Unknown game or banner `{q_clean}`.")
+                    return
 
-            groups: dict[str, list[str]] = {}
-            for b_id, b_cfg in banners.items():
-                pg = b_cfg.get("pity_group", b_id)
-                if pg == pity_group:
-                    continue
-                groups.setdefault(pg, []).append(b_cfg["name"])
-
-            for pg, names in groups.items():
-                p5, p4, g5 = get_banner_pity(conn, ctx.author.id, game["id"], pg)
-                guar_text = "Yes" if g5 else "50/50"
-                other_lines.append(
-                    f"**{', '.join(names)}** (`{pg}`) — "
-                    f"5★ `{p5}/{game['pity']['hard_5']}` | "
-                    f"4★ `{p4}/{game['pity']['hard_4']}` | "
-                    f"Guar `{guar_text}`"
-                )
-        else:
-            pity_5, pity_4, guaranteed_5 = get_pity(conn, ctx.author.id, game["id"])
-
+        banners = get_game_banners(game, selected_game_id)
+        if not banners:
+            await ctx.send(f"No banners are configured for {game_display_name(selected_game_id)}.")
+            return
+        bid = target_bid or (
+            active_bid if active_game_id == selected_game_id and active_bid in banners
+            else get_default_banner_id(game, selected_game_id)
+        )
+        if bid not in banners:
+            bid = next(iter(banners))
+        banner_cfg = banners[bid]
+        pity_group = banner_cfg.get("pity_group", bid)
+        pity_5, pity_4, guaranteed_5 = get_banner_pity(
+            conn, ctx.author.id, game["id"], pity_group
+        )
+        all_banners = get_game_banners(game)
+        group_names: dict[str, list[str]] = {}
+        for other_id, other_banner in all_banners.items():
+            other_group = other_banner.get("pity_group", other_id)
+            if other_group == pity_group:
+                continue
+            label = (
+                f"{game_display_name(get_banner_game_id(other_banner))}: "
+                f"{other_banner['name']}"
+            )
+            group_names.setdefault(other_group, []).append(label)
+        other_lines = []
+        for other_group, names in group_names.items():
+            p5, p4, g5 = get_banner_pity(conn, ctx.author.id, game["id"], other_group)
+            other_lines.append(
+                f"**{', '.join(names)}** (`{other_group}`) — "
+                f"5★ `{p5}/{game['pity']['hard_5']}` | "
+                f"4★ `{p4}/{game['pity']['hard_4']}` | "
+                f"Guaranteed `{ 'Yes' if g5 else 'No' }`"
+            )
         jades = get_jades(conn, ctx.author.id, game["id"])
         conn.commit()
 
+    char_pool = [
+        char for char in game.get("characters", [])
+        if character_game_id(char) == selected_game_id
+    ]
+    has_4_star_pool = any(char.get("rarity") == 4 for char in char_pool)
+    pity_4_display = (
+        f"`{pity_4}/{game['pity']['hard_4']}`"
+        if has_4_star_pool else "Not available (no 4★ characters configured)"
+    )
+    guarantee_display = (
+        "Yes" if guaranteed_5 else "No (50/50)"
+    ) if banner_cfg.get("has_5050") else "No 50/50 pool configured"
+
     embed = discord.Embed(
-        title=f"{ICONS['target']} {ctx.author.display_name}'s Pity — {game['name']}",
+        title=(
+            f"{ICONS['target']} {ctx.author.display_name}'s Pity — "
+            f"{game_display_name(selected_game_id)}"
+        ),
         description=(
-            f"{banner_line}"
+            f"{ICONS['target']} **Banner:** `{banner_cfg['name']}` (`{pity_group}`)\n"
             f"{ICONS['star']} **5★ Pity:** `{pity_5}/{game['pity']['hard_5']}` (soft pity {game['pity']['soft_5']})\n"
-            f"{ICONS['shard']} **4★ Pity:** `{pity_4}/{game['pity']['hard_4']}`\n"
-            f"{ICONS['target']} **Guaranteed Featured:** `{'Yes' if guaranteed_5 else 'No (50/50)'}`\n"
+            f"{ICONS['shard']} **4★ Pity:** {pity_4_display}\n"
+            f"{ICONS['target']} **Guaranteed Featured:** `{guarantee_display}`\n"
             f"{ICONS['jade']} **Jades:** `{jades:,}` ({ICONS['ticket']} `{jades // PULL_COST}` pulls)"
         ),
         color=0xF1C40F,
@@ -6781,6 +7044,9 @@ async def admin_setlevel(ctx, member: discord.Member, *, args: str):
 @is_bot_admin()
 async def admin_setpity(ctx, member: discord.Member, pity_5: int, guaranteed: int | None = None):
     game = resolve_game(DEFAULT_GAME)
+    if not game:
+        await ctx.send("The shared collection is unavailable.")
+        return
     pity_5 = max(0, min(game["pity"]["hard_5"] - 1, pity_5))
     banners = get_game_banners(game)
     with sqlite3.connect(DB_PATH) as conn:
