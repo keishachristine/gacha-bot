@@ -19,25 +19,30 @@ ULT_GRAZE_MULT = 0.50        # ultimate yang ke-dodge tetap masuk 50% (GRAZED)
 ELEMENT_STRONG_VS: dict[str, list[str]] = {
     "Fire": ["Ice", "Lightning"],
     "Ice": ["Lightning", "Wind"],
-    "Lightning": ["Physical", "Wind"],
-    "Wind": ["Fire", "Physical"],
-    "Physical": ["Fire", "Ice"],
-    "Quantum": ["Imaginary"],
-    "Imaginary": ["Quantum"],
+    "Lightning": ["Neutral", "Wind"],
+    "Wind": ["Fire", "Neutral"],
+    "Neutral": ["Fire", "Ice"],
+    "Dark": ["Light"],
+    "Light": ["Dark"],
 }
 
 ELEMENT_ORDER: tuple[str, ...] = tuple(ELEMENT_STRONG_VS.keys())
 ELEMENT_LOOKUP = {el.lower(): el for el in ELEMENT_ORDER}
 ELEMENT_ALIASES = {
-    "phys": "Physical",
-    "phy": "Physical",
+    "physical": "Neutral",
+    "phys": "Neutral",
+    "phy": "Neutral",
     "elec": "Lightning",
     "electro": "Lightning",
     "ltg": "Lightning",
-    "quant": "Quantum",
-    "qua": "Quantum",
-    "img": "Imaginary",
-    "imag": "Imaginary",
+    "quantum": "Dark",
+    "quant": "Dark",
+    "qua": "Dark",
+    "imaginary": "Light",
+    "img": "Light",
+    "imag": "Light",
+    "spectro": "Light",
+    "havoc": "Dark",
 }
 
 ELEMENT_WEAK_VS: dict[str, list[str]] = {

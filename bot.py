@@ -25,13 +25,13 @@ except ImportError:
     HAS_PIL = False
 
 VS_ELEMENT_COLORS = {
-    "Physical": (185, 190, 200),
+    "Neutral": (185, 190, 200),
     "Fire": (235, 95, 65),
     "Ice": (95, 200, 240),
     "Lightning": (175, 105, 235),
     "Wind": (85, 210, 160),
-    "Quantum": (115, 105, 240),
-    "Imaginary": (240, 200, 80),
+    "Dark": (115, 105, 240),
+    "Light": (240, 200, 80),
 }
 _VS_IMG_CACHE: dict[str, bytes] = {}
 _VS_MIN_SIDE = 760  # the VS picture is 1280x720, so bigger art only wastes RAM
@@ -296,9 +296,9 @@ ELEMENT_ICONS = {
     "Ice": "❄️",
     "Lightning": "🌩️",
     "Wind": "🍃",
-    "Physical": "👊",
-    "Quantum": "🔮",
-    "Imaginary": "🌟",
+    "Neutral": "⚪",
+    "Dark": "🌑",
+    "Light": "🌟",
 }
 
 RARITY_COLORS = {
@@ -312,9 +312,9 @@ ELEMENT_COLORS = {
     "Ice": 0x5DADE2,
     "Lightning": 0x9B59B6,
     "Wind": 0x2ECC71,
-    "Physical": 0xBDC3C7,
-    "Quantum": 0x5B5FC7,
-    "Imaginary": 0xF4D03F,
+    "Neutral": 0xBDC3C7,
+    "Dark": 0x5B5FC7,
+    "Light": 0xF4D03F,
 }
 
 
@@ -2043,12 +2043,115 @@ class FloorEndView(OwnerView):
             wait=True,
         )
 
+class FloorPreviewView(OwnerView):
+    def __init__(
+        self,
+        owner_id: int,
+        game_id: str,
+        world_id: str,
+        floor_num: int,
+    ):
+        super().__init__(owner_id, timeout=VIEW_TIMEOUT)
+        self.game_id = game_id
+        self.world_id = world_id
+        self.floor_num = floor_num
+        self.busy = False
+
+    @discord.ui.button(label="Battle", style=discord.ButtonStyle.primary, emoji="⚔️")
+    async def battle_btn(self, interaction: discord.Interaction, _button: discord.ui.Button):
+        if self.busy:
+            await interaction.response.defer()
+            return
+        channel = interaction.channel
+        if not isinstance(channel, discord.abc.Messageable):
+            await interaction.response.send_message(
+                "I couldn't determine the channel for this floor battle.",
+                ephemeral=True,
+            )
+            return
+        self.busy = True
+        self.stop()
+        await interaction.response.edit_message(
+            content=f"⚔️ **Starting Floor {self.floor_num} battle...**",
+            embed=None,
+            view=None,
+        )
+        await start_floor_battle(
+            channel,
+            interaction.user,
+            self.floor_num,
+            self.game_id,
+            self.world_id,
+        )
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel_btn(self, interaction: discord.Interaction, _button: discord.ui.Button):
+        if self.busy:
+            await interaction.response.defer()
+            return
+        self.busy = True
+        self.stop()
+        await interaction.response.edit_message(
+            content="Floor battle cancelled.",
+            embed=None,
+            view=None,
+        )
+
+
+def build_floor_preview_embed(
+    floor: dict,
+    enemy_units: list[Unit],
+    game: dict,
+    world_id: str,
+) -> discord.Embed:
+    lines = [f"*{floor['name']}*"]
+    first_enemy_data = floor["enemies"][0]
+    first_enemy = enemy_units[0]
+    map_data = get_map_by_id(get_floor_map_id(floor, world_id), world_id)
+    for enemy_data, enemy_unit in zip(floor["enemies"], enemy_units):
+        skill_name, skill_desc = _dex_ability_info(enemy_data.get("skill"))
+        ultimate_name, ultimate_desc = _dex_ability_info(enemy_data.get("ultimate"))
+        lines.extend(
+            [
+                "",
+                f"**{enemy_unit.name}**",
+                f"**Type:** {enemy_unit.element} {el_icon(enemy_unit.element)}",
+                f"**HP:** {enemy_unit.max_hp}",
+                f"**ATK:** {enemy_unit.base_atk}",
+                f"**DEF:** {enemy_unit.base_def}",
+                f"**SPEED:** {enemy_unit.base_spd}",
+                "",
+                "**Skill**",
+                f"🗡️ **{skill_name}:** {skill_desc}",
+                "",
+                "**Ultimate**",
+                f"✨ **{ultimate_name}:** {ultimate_desc}",
+            ]
+        )
+
+    map_name = map_data["name"] if map_data else MAP_GAMES[world_id]["name"]
+    embed = discord.Embed(
+        title=f"{map_name} — Floor {floor['floor']}",
+        description="\n".join(lines),
+        color=ELEMENT_COLORS.get(first_enemy.element, 0x5DADE2),
+    )
+    character = find_char(game, first_enemy_data.get("name", ""))
+    icon_url = first_enemy_data.get("icon") or (character.get("icon") if character else "")
+    image_url = first_enemy_data.get("image") or (character.get("image") if character else "")
+    if icon_url and icon_url.startswith("http"):
+        embed.set_thumbnail(url=icon_url)
+    if image_url and image_url.startswith("http"):
+        embed.set_image(url=image_url)
+    return embed
+
+
 async def start_floor_battle(
     channel: discord.abc.Messageable,
     user: discord.abc.User,
     floor_num: int,
     game_id: str = DEFAULT_GAME,
     world_id: str = DEFAULT_MAP_GAME,
+    preview: bool = False,
 ) -> None:
     game = resolve_game(game_id)
     if not game:
@@ -2100,14 +2203,25 @@ async def start_floor_battle(
 
     slot_map = dict(rows)
     first = char_map.get(slot_map.get(1)) or selected_chars[0]
+    enemies = [char_to_unit(e, f"e{i}", "enemy") for i, e in enumerate(floor["enemies"], 1)]
+
+    if preview:
+        if not enemies:
+            await channel.send("This floor has no enemy data yet.")
+            return
+        view = FloorPreviewView(user.id, game["id"], world_id, floor_num)
+        view.message = await channel.send(
+            embed=build_floor_preview_embed(floor, enemies, game, world_id),
+            view=view,
+        )
+        return
+
     copies, lvl, asc = inv_map.get(first["id"], (1, 1, 0))
     players = [
         char_to_unit(
             first, "p1", "player", copies=copies, level=lvl, ascension=asc, user_id=user.id
         )
     ]
-    enemies = [char_to_unit(e, f"e{i}", "enemy") for i, e in enumerate(floor["enemies"], 1)]
-
     result = run_battle(players, enemies, mode="solo")
     reward_text = None
 
@@ -2224,7 +2338,7 @@ async def start_test_battle(
         players = [
             Unit("p1", "Test Executioner", "player", "Ice", 1180, 620, 430, 109, skill_id="blood_toll", ult_id="crimson_verdict"),
             Unit("p2", "Test Assassin", "player", "Lightning", 1080, 560, 420, 118, skill_id="slipstream_cut", ult_id="chrono_debt"),
-            Unit("p3", "Test Bruiser", "player", "Quantum", 1380, 510, 520, 98, skill_id="mirror_grudge", ult_id="hollow_eclipse"),
+            Unit("p3", "Test Bruiser", "player", "Dark", 1380, 510, 520, 98, skill_id="mirror_grudge", ult_id="hollow_eclipse"),
             Unit("p4", "Test Wildcard", "player", "Fire", 1220, 500, 490, 103, skill_id="tactical_gambit", ult_id="ashen_pact"),
         ]
         game = resolve_game(DEFAULT_GAME)
@@ -5664,7 +5778,7 @@ def build_dex_list_embed(game: dict, chars: list[dict], page: int) -> discord.Em
 
     blocks = []
     for c in chunk:
-        el = c.get("element", "Physical")
+        el = c.get("element", "Neutral")
         path_line = f" • Path: {c['path']}" if c.get("path") else ""
         blocks.append(
             f"**{c['name']}**\n"
@@ -5684,7 +5798,7 @@ def build_dex_list_embed(game: dict, chars: list[dict], page: int) -> discord.Em
 
 
 def build_dex_detail_embed(char: dict) -> discord.Embed:
-    el = normalize_element(char.get("element")) or char.get("element", "Physical")
+    el = normalize_element(char.get("element")) or char.get("element", "Neutral")
     path_line = f" • **{char['path']}**" if char.get("path") else ""
     skill_name, skill_desc = _dex_ability_info(char.get("skill"))
     ult_name, ult_desc = _dex_ability_info(char.get("ultimate"))
@@ -6840,7 +6954,13 @@ async def list_floors(ctx, *, query: str | None = None):
 
 @bot.command(name="floor")
 async def run_floor(ctx, floor_num: int):
-    await start_floor_battle(ctx.channel, ctx.author, floor_num, DEFAULT_GAME)
+    await start_floor_battle(
+        ctx.channel,
+        ctx.author,
+        floor_num,
+        DEFAULT_GAME,
+        preview=True,
+    )
 
 def _element_chars(game: dict, element: str) -> list[dict]:
     return sorted(

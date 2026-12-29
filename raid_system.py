@@ -1168,7 +1168,7 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
     t = RAID_TIERS.get(tier_key, RAID_TIERS["easy"])
 
     boss_name = char["name"] if char else char_id
-    element = (normalize_element(char["element"]) or char["element"]) if char else "Physical"
+    element = (normalize_element(char["element"]) or char["element"]) if char else "Neutral"
     bar = make_bar(cur_hp, max_hp, 14)
     pct = (cur_hp / max_hp * 100) if max_hp > 0 else 0.0
     dmg_cap = max(1, round(max_hp * t["dmg_cap_pct"]))
@@ -1329,7 +1329,7 @@ def _fetch_public_lobbies(
             {
                 "raid_id": r_id,
                 "boss_name": char["name"] if char else char_id,
-                "element": char["element"] if char else "Physical",
+                "element": char["element"] if char else "Neutral",
                 "tier_key": tier_key,
                 "tier_label": t["label"],
                 "max_party": t["max_party"],
