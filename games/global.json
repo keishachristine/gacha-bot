@@ -1152,7 +1152,7 @@
       "spd": 102,
       "skill": "arc_surge",
       "ultimate": "rupture_echo",
-      "image": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/PixActivity/T_ActivityRoleYinlin.webp",
+      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/yinlin_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_17_UI.webp"
     }
   ]
