@@ -1166,6 +1166,22 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
     game = resolve_game(game_id) or {}
     char = next((c for c in game.get("characters", []) if c["id"] == char_id), None)
     t = RAID_TIERS.get(tier_key, RAID_TIERS["easy"])
+    boss_stats = (
+        build_raid_boss_unit(
+            game,
+            char,
+            tier_key if tier_key in RAID_TIERS else "easy",
+            cur_hp=cur_hp,
+        )[0]
+        if char
+        else None
+    )
+    stats_line = (
+        f"\nATK: `{boss_stats.base_atk:,}` • DEF: `{boss_stats.base_def:,}` • "
+        f"SPD: `{boss_stats.base_spd}`"
+        if boss_stats
+        else "\nBoss stats unavailable."
+    )
 
     boss_name = char["name"] if char else char_id
     element = (normalize_element(char["element"]) or char["element"]) if char else "Neutral"
@@ -1226,7 +1242,8 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
             f"Element: {el_icon(element)} **{element}** • Skill: **{get_ability_name(char.get('skill') if char else None)}** "
             f"| Ult: **{get_ability_name(char.get('ultimate') if char else None)}**"
             f"{weak_line}\n"
-            f"HP: `{bar}` **`{cur_hp:,}` / `{max_hp:,}`** (`{pct:.1f}%`){timer_line}"
+            f"HP: `{bar}` **`{cur_hp:,}` / `{max_hp:,}`** (`{pct:.1f}%`)"
+            f"{stats_line}{timer_line}"
         ),
         color=t["color"] if status in ("lobby", "active") else 0x95A5A6,
     )

@@ -2161,10 +2161,10 @@ def build_floor_preview_embed(
                 f"**SPEED:** {enemy_unit.base_spd}",
                 "",
                 "**Skill**",
-                f"🗡️ **{skill_name}:** {skill_desc}",
+                f"🌀 **{skill_name}:** {skill_desc}",
                 "",
                 "**Ultimate**",
-                f"✨ **{ultimate_name}:** {ultimate_desc}",
+                f"💥 **{ultimate_name}:** {ultimate_desc}",
             ]
         )
 
@@ -7007,12 +7007,38 @@ async def list_floors(ctx, *, query: str | None = None):
 
 
 @bot.command(name="floor")
-async def run_floor(ctx, floor_num: int):
+async def run_floor(ctx, game_or_floor: str, floor_arg: str | None = None):
+    if floor_arg is None:
+        try:
+            floor_num = int(game_or_floor)
+        except ValueError:
+            await ctx.send(
+                f"Usage: `{PREFIX}floor <number>` for HSR, or "
+                f"`{PREFIX}floor <hsr|wuwa> <number>`."
+            )
+            return
+        world_id = DEFAULT_MAP_GAME
+    else:
+        world_id = resolve_map_game(game_or_floor)
+        if not world_id:
+            await ctx.send(
+                f"Unknown map game `{game_or_floor}`. Use `hsr` or `wuwa`."
+            )
+            return
+        try:
+            floor_num = int(floor_arg)
+        except ValueError:
+            await ctx.send(
+                f"Floor must be a number, e.g. `{PREFIX}floor wuwa 1`."
+            )
+            return
+
     await start_floor_battle(
         ctx.channel,
         ctx.author,
         floor_num,
         DEFAULT_GAME,
+        world_id,
         preview=True,
     )
 
