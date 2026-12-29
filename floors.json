@@ -1079,6 +1079,443 @@
           "ultimate": "spotlight_encore"
         }
       ]
+    },
+    {
+      "floor": 1,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Wind in the Canyons",
+      "enemies": [
+        {
+          "name": "Aalto",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 917,
+          "atk": 481,
+          "def": 349,
+          "spd": 106,
+          "skill": "slipstream_cut",
+          "ultimate": "curtain_call"
+        }
+      ]
+    },
+    {
+      "floor": 2,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Whitewater Remedy",
+      "enemies": [
+        {
+          "name": "Baizhi",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Physical"],
+          "hp": 1219,
+          "atk": 408,
+          "def": 401,
+          "spd": 97,
+          "skill": "field_triage",
+          "ultimate": "renewal_wave"
+        }
+      ]
+    },
+    {
+      "floor": 3,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Embers at the Training Grounds",
+      "enemies": [
+        {
+          "name": "Chixia",
+          "element": "Fire",
+          "weaknesses": ["Wind", "Physical"],
+          "hp": 938,
+          "atk": 598,
+          "def": 289,
+          "spd": 104,
+          "skill": "deadeye_parley",
+          "ultimate": "crownlight_cleave"
+        }
+      ]
+    },
+    {
+      "floor": 4,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Scarlet Oath at the Gate",
+      "enemies": [
+        {
+          "name": "Danjin",
+          "element": "Quantum",
+          "weaknesses": ["Imaginary"],
+          "hp": 1127,
+          "atk": 549,
+          "def": 431,
+          "spd": 108,
+          "skill": "blood_toll",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 5,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Cinders on the Firing Line",
+      "enemies": [
+        {
+          "name": "Mortefi",
+          "element": "Fire",
+          "weaknesses": ["Wind", "Physical"],
+          "hp": 1278,
+          "atk": 561,
+          "def": 407,
+          "spd": 99,
+          "skill": "tactical_gambit",
+          "ultimate": "pyre_nocturne"
+        }
+      ]
+    },
+    {
+      "floor": 6,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Silver Frost over the River",
+      "enemies": [
+        {
+          "name": "Sanhua",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Physical"],
+          "hp": 1446,
+          "atk": 656,
+          "def": 391,
+          "spd": 109,
+          "skill": "silver_cadence",
+          "ultimate": "crownlight_cleave"
+        }
+      ]
+    },
+    {
+      "floor": 7,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Ironwatch at the Outpost",
+      "enemies": [
+        {
+          "name": "Taoqi",
+          "element": "Quantum",
+          "weaknesses": ["Imaginary"],
+          "hp": 1377,
+          "atk": 591,
+          "def": 518,
+          "spd": 94,
+          "skill": "iron_reprisal",
+          "ultimate": "hollow_eclipse"
+        }
+      ]
+    },
+    {
+      "floor": 8,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "A Song Carried on the Wind",
+      "enemies": [
+        {
+          "name": "Yangyang",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 1735,
+          "atk": 631,
+          "def": 459,
+          "spd": 105,
+          "skill": "meteor_storm",
+          "ultimate": "spotlight_encore"
+        }
+      ]
+    },
+    {
+      "floor": 9,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Thunder Beneath the Spire",
+      "enemies": [
+        {
+          "name": "Yuanwu",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice"],
+          "hp": 1587,
+          "atk": 626,
+          "def": 546,
+          "spd": 96,
+          "skill": "arc_surge",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 10,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Midnight Reaper in Jinzhou",
+      "enemies": [
+        {
+          "name": "Calcharo",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice"],
+          "hp": 1813,
+          "atk": 733,
+          "def": 506,
+          "spd": 100,
+          "skill": "blood_toll",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 11,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Encore Beneath Emberglass",
+      "enemies": [
+        {
+          "name": "Encore",
+          "element": "Fire",
+          "weaknesses": ["Wind", "Physical"],
+          "hp": 2139,
+          "atk": 780,
+          "def": 547,
+          "spd": 103,
+          "skill": "one_time_offer",
+          "ultimate": "crownlight_cleave"
+        }
+      ]
+    },
+    {
+      "floor": 12,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Still Palm at the Silent Monastery",
+      "enemies": [
+        {
+          "name": "Jianxin",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 2944,
+          "atk": 633,
+          "def": 461,
+          "spd": 98,
+          "skill": "aegis_vow",
+          "ultimate": "hollow_eclipse"
+        }
+      ]
+    },
+    {
+      "floor": 13,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Liondance in the Snowfall Arena",
+      "enemies": [
+        {
+          "name": "Lingyang",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Physical"],
+          "hp": 2380,
+          "atk": 848,
+          "def": 526,
+          "spd": 107,
+          "skill": "slipstream_cut",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 14,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Verdant Light at Dawn",
+      "enemies": [
+        {
+          "name": "Verina",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum"],
+          "hp": 3289,
+          "atk": 612,
+          "def": 515,
+          "spd": 100,
+          "skill": "field_triage",
+          "ultimate": "renewal_wave"
+        }
+      ]
+    },
+    {
+      "floor": 15,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Crimson Camellia Awakens",
+      "enemies": [
+        {
+          "name": "Camellya",
+          "element": "Quantum",
+          "weaknesses": ["Imaginary"],
+          "hp": 2595,
+          "atk": 905,
+          "def": 539,
+          "spd": 106,
+          "skill": "blood_toll",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 16,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Vermilion Flames of the Archive",
+      "enemies": [
+        {
+          "name": "Changli",
+          "element": "Fire",
+          "weaknesses": ["Wind", "Physical"],
+          "hp": 2735,
+          "atk": 1006,
+          "def": 487,
+          "spd": 104,
+          "skill": "tactical_gambit",
+          "ultimate": "crownlight_cleave"
+        }
+      ]
+    },
+    {
+      "floor": 17,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Celestial Bell over Jinzhou",
+      "enemies": [
+        {
+          "name": "Jinhsi",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum"],
+          "hp": 2980,
+          "atk": 923,
+          "def": 615,
+          "spd": 98,
+          "skill": "one_time_offer",
+          "ultimate": "crownlight_cleave"
+        }
+      ]
+    },
+    {
+      "floor": 18,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Gale General's Last Formation",
+      "enemies": [
+        {
+          "name": "Jiyan",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 3048,
+          "atk": 892,
+          "def": 620,
+          "spd": 100,
+          "skill": "gale_scabbard",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 19,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Spectral Crossing",
+      "enemies": [
+        {
+          "name": "Rover (Spectro)",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum"],
+          "hp": 3490,
+          "atk": 900,
+          "def": 676,
+          "spd": 102,
+          "skill": "silver_cadence",
+          "ultimate": "chrono_debt"
+        }
+      ]
+    },
+    {
+      "floor": 20,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "The Shorekeeper's Astral Tide",
+      "enemies": [
+        {
+          "name": "The Shorekeeper",
+          "element": "Imaginary",
+          "weaknesses": ["Quantum"],
+          "hp": 4577,
+          "atk": 790,
+          "def": 634,
+          "spd": 97,
+          "skill": "field_triage",
+          "ultimate": "chrono_debt"
+        }
+      ]
+    },
+    {
+      "floor": 21,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Overclocked Challenge",
+      "enemies": [
+        {
+          "name": "Xiangli Yao",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice"],
+          "hp": 3779,
+          "atk": 1109,
+          "def": 649,
+          "spd": 101,
+          "skill": "arc_surge",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 22,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Marionette in Static Rain",
+      "enemies": [
+        {
+          "name": "Yinlin",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice"],
+          "hp": 4250,
+          "atk": 969,
+          "def": 842,
+          "spd": 102,
+          "skill": "arc_surge",
+          "ultimate": "rupture_echo"
+        }
+      ]
+    },
+    {
+      "floor": 23,
+      "game_id": "wuthering_waves",
+      "map": "huanglong",
+      "name": "Ink and Frost at the Final Bell",
+      "enemies": [
+        {
+          "name": "Zhezhi",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Physical"],
+          "hp": 5091,
+          "atk": 993,
+          "def": 712,
+          "spd": 102,
+          "skill": "silver_cadence",
+          "ultimate": "spotlight_encore"
+        }
+      ]
     }
   ]
 }
