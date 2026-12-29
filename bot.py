@@ -357,94 +357,159 @@ def load_floors() -> list[dict]:
     with open(FLOORS_PATH, "r", encoding="utf-8") as f:
         return json.load(f).get("floors", [])
 
-MAPS = [
-    {
-        "id": "herta_space_station",
-        "name": "Herta Space Station",
-        "emoji": "🛸",
-        "color": 0x3498DB,
-        "desc": "A space research station belonging to Herta.",
+DEFAULT_MAP_GAME = "hsr"
+MAP_GAMES = {
+    "hsr": {
+        "name": "Honkai: Star Rail",
+        "aliases": ("hsr", "star rail", "honkai: star rail", "honkai_star_rail"),
     },
-    {
-        "id": "jarilo_vi",
-        "name": "Jarilo-VI",
-        "emoji": "❄️",
-        "color": 0x5DADE2,
-        "desc": "A frozen ice planet housing the city of Belobog.",
+    "wuwa": {
+        "name": "Wuthering Waves",
+        "aliases": ("wuwa", "ww", "wuthering waves", "wuthering_waves"),
     },
-    {
-        "id": "xianzhou_luofu",
-        "name": "The Xianzhou Luofu",
-        "emoji": "🐉",
-        "color": 0x2ECC71,
-        "desc": "A massive Silkpunk flagship of the Xianzhou Alliance.",
-    },
-    {
-        "id": "penacony",
-        "name": "Penacony",
-        "emoji": "🎭",
-        "color": 0xF1C40F,
-        "desc": "The Planet of Festivities hidden within a vast dreamscape.",
-    },
-    {
-        "id": "amphoreus",
-        "name": "Amphoreus",
-        "emoji": "🏛️",
-        "color": 0xE67E22,
-        "desc": "The eternal land of the Chrysos Heirs and Titans.",
-    },
-    {
-        "id": "planarcadia",
-        "name": "Planarcadia",
-        "emoji": "🎡",
-        "color": 0x9B59B6,
-        "desc": "A fantasy world filled with riddles and mysteries.",
-    },
-    {
-        "id": "astropolis",
-        "name": "Astropolis",
-        "emoji": "🌆",
-        "color": 0xE74C3C,
-        "desc": "A star metropolis at the frontier of exploration.",
-    },
-]
-MAP_BY_ID = {m["id"]: m for m in MAPS}
+}
+
+MAPS_BY_GAME = {
+    "hsr": [
+        {
+            "id": "herta_space_station",
+            "name": "Herta Space Station",
+            "emoji": "🛸",
+            "color": 0x3498DB,
+            "desc": "A space research station belonging to Herta.",
+        },
+        {
+            "id": "jarilo_vi",
+            "name": "Jarilo-VI",
+            "emoji": "❄️",
+            "color": 0x5DADE2,
+            "desc": "A frozen ice planet housing the city of Belobog.",
+        },
+        {
+            "id": "xianzhou_luofu",
+            "name": "The Xianzhou Luofu",
+            "emoji": "🐉",
+            "color": 0x2ECC71,
+            "desc": "A massive Silkpunk flagship of the Xianzhou Alliance.",
+        },
+        {
+            "id": "penacony",
+            "name": "Penacony",
+            "emoji": "🎭",
+            "color": 0xF1C40F,
+            "desc": "The Planet of Festivities hidden within a vast dreamscape.",
+        },
+        {
+            "id": "amphoreus",
+            "name": "Amphoreus",
+            "emoji": "🏛️",
+            "color": 0xE67E22,
+            "desc": "The eternal land of the Chrysos Heirs and Titans.",
+        },
+        {
+            "id": "planarcadia",
+            "name": "Planarcadia",
+            "emoji": "🎡",
+            "color": 0x9B59B6,
+            "desc": "A fantasy world filled with riddles and mysteries.",
+        },
+        {
+            "id": "astropolis",
+            "name": "Astropolis",
+            "emoji": "🌆",
+            "color": 0xE74C3C,
+            "desc": "A star metropolis at the frontier of exploration.",
+        },
+    ],
+    "wuwa": [
+        {
+            "id": "huanglong",
+            "name": "Huanglong",
+            "emoji": "🐉",
+            "color": 0x2ECC71,
+            "desc": "The Huanglong region of Solaris-3.",
+        },
+    ],
+}
 
 
-def get_floor_map_id(floor: dict) -> str:
-    raw = (floor.get("map") or MAPS[0]["id"]).strip().lower()
-    return raw if raw in MAP_BY_ID else MAPS[0]["id"]
+def resolve_map_game(query: str) -> str | None:
+    q = query.strip().lower()
+    for world_id, world in MAP_GAMES.items():
+        if q == world_id or q == world["name"].lower() or q in world["aliases"]:
+            return world_id
+    return None
 
 
-def get_floors_for_map(map_id: str) -> list[dict]:
+def get_maps_for_game(world_id: str) -> list[dict]:
+    return MAPS_BY_GAME.get(world_id, [])
+
+
+def get_floor_game_id(floor: dict) -> str:
+    raw = str(floor.get("game_id") or DEFAULT_MAP_GAME).strip().lower()
+    return resolve_map_game(raw) or raw
+
+
+def get_floor_map_id(floor: dict, world_id: str = DEFAULT_MAP_GAME) -> str:
+    maps = get_maps_for_game(world_id)
+    if not maps:
+        return ""
+    raw = str(floor.get("map") or maps[0]["id"]).strip().lower()
+    return raw if any(m["id"] == raw for m in maps) else maps[0]["id"]
+
+
+def get_floors_for_game(world_id: str) -> list[dict]:
     return sorted(
-        (f for f in FLOORS if get_floor_map_id(f) == map_id),
+        (f for f in FLOORS if get_floor_game_id(f) == world_id),
         key=lambda f: f["floor"],
     )
 
 
-def find_map(query: str) -> dict | None:
+def get_map_by_id(map_id: str, world_id: str) -> dict | None:
+    return next(
+        (m for m in get_maps_for_game(world_id) if m["id"] == map_id),
+        None,
+    )
+
+
+def get_floors_for_map(map_id: str, world_id: str = DEFAULT_MAP_GAME) -> list[dict]:
+    return sorted(
+        (
+            f for f in get_floors_for_game(world_id)
+            if get_floor_map_id(f, world_id) == map_id
+        ),
+        key=lambda f: f["floor"],
+    )
+
+
+def find_map(query: str, world_id: str = DEFAULT_MAP_GAME) -> dict | None:
     q = query.strip().lower()
     if not q:
         return None
-    for m in MAPS:
+    maps = get_maps_for_game(world_id)
+    for m in maps:
         if m["id"] == q or m["name"].lower() == q:
             return m
-    for m in MAPS:
+    for m in maps:
         if q in m["name"].lower() or q in m["id"]:
             return m
     return None
 
 
-def check_map_unlocked(map_id: str, cleared_floors: set[int]) -> tuple[bool, str]:
-    idx = next((i for i, m in enumerate(MAPS) if m["id"] == map_id), None)
+def check_map_unlocked(
+    map_id: str,
+    cleared_floors: set[int],
+    world_id: str = DEFAULT_MAP_GAME,
+) -> tuple[bool, str]:
+    maps = get_maps_for_game(world_id)
+    idx = next((i for i, m in enumerate(maps) if m["id"] == map_id), None)
     if idx is None:
         return False, "Map not found."
     if idx == 0:
         return True, ""
 
-    prev_map = MAPS[idx - 1]
-    prev_floors = get_floors_for_map(prev_map["id"])
+    prev_map = maps[idx - 1]
+    prev_floors = get_floors_for_map(prev_map["id"], world_id)
     if not prev_floors:
         return False, f"Locked — floors in **{prev_map['name']}** are not available yet."
 
@@ -733,6 +798,29 @@ def init_db():
                 PRIMARY KEY (user_id, game, floor_num)
             )
         """)
+        legacy_progress = conn.execute(
+            "SELECT user_id, highest_floor FROM progress WHERE game=?",
+            (DEFAULT_GAME,),
+        ).fetchall()
+        for user_id, highest_floor in legacy_progress:
+            row = conn.execute(
+                "SELECT highest_floor FROM progress WHERE user_id=? AND game=?",
+                (user_id, DEFAULT_MAP_GAME),
+            ).fetchone()
+            best_floor = max(highest_floor, row[0] if row else 0)
+            conn.execute(
+                "INSERT OR REPLACE INTO progress (user_id, game, highest_floor) VALUES (?, ?, ?)",
+                (user_id, DEFAULT_MAP_GAME, best_floor),
+            )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO cleared_floors (user_id, game, floor_num)
+            SELECT user_id, ?, floor_num FROM cleared_floors WHERE game=?
+            """,
+            (DEFAULT_MAP_GAME, DEFAULT_GAME),
+        )
+        conn.execute("DELETE FROM progress WHERE game=?", (DEFAULT_GAME,))
+        conn.execute("DELETE FROM cleared_floors WHERE game=?", (DEFAULT_GAME,))
         conn.execute("""
             CREATE TABLE IF NOT EXISTS economy (
                 user_id INTEGER,
@@ -1408,21 +1496,25 @@ class BattleLiveView(OwnerView):
         self.skip_event.set()
         self.resume_event.set()
 
-def build_map_list_embed(user: discord.abc.User, game: dict) -> discord.Embed:
+def build_map_list_embed(
+    user: discord.abc.User,
+    game: dict,
+    world_id: str = DEFAULT_MAP_GAME,
+) -> discord.Embed:
     with sqlite3.connect(DB_PATH) as conn:
         row = conn.execute(
             "SELECT highest_floor FROM progress WHERE user_id=? AND game=?",
-            (user.id, game["id"]),
+            (user.id, world_id),
         ).fetchone()
-        cleared = get_cleared_floors(conn, user.id, game["id"])
+        cleared = get_cleared_floors(conn, user.id, world_id)
         used_replays = get_replay_usage(conn, user.id, game["id"], "floor")
         conn.commit()
 
     highest = row[0] if row else 0
     lines = []
-    for idx, m in enumerate(MAPS, 1):
-        m_floors = get_floors_for_map(m["id"])
-        unlocked, reason = check_map_unlocked(m["id"], cleared)
+    for idx, m in enumerate(get_maps_for_game(world_id), 1):
+        m_floors = get_floors_for_map(m["id"], world_id)
+        unlocked, reason = check_map_unlocked(m["id"], cleared, world_id)
         done = sum(1 for f in m_floors if f["floor"] in cleared)
         total = len(m_floors)
 
@@ -1440,7 +1532,7 @@ def build_map_list_embed(user: discord.abc.User, game: dict) -> discord.Embed:
         lines.append(f"`{idx}.` {m['emoji']} **{m['name']}**\n└ {status_txt}")
 
     embed = discord.Embed(
-        title=f"{ICONS['map']} World Map — {game['name']}",
+        title=f"{ICONS['map']} World Map — {MAP_GAMES[world_id]['name']}",
         description="\n".join(lines),
         color=0xE67E22,
     )
@@ -1467,11 +1559,12 @@ def build_map_floors_embed(
     user: discord.abc.User,
     game: dict,
     map_data: dict,
+    world_id: str = DEFAULT_MAP_GAME,
     page: int = 1,
 ) -> discord.Embed:
-    m_floors = get_floors_for_map(map_data["id"])
+    m_floors = get_floors_for_map(map_data["id"], world_id)
     with sqlite3.connect(DB_PATH) as conn:
-        cleared = get_cleared_floors(conn, user.id, game["id"])
+        cleared = get_cleared_floors(conn, user.id, world_id)
         used_replays = get_replay_usage(conn, user.id, game["id"], "floor")
         conn.commit()
 
@@ -1523,11 +1616,13 @@ class MapView(OwnerView):
         self,
         owner_id: int,
         game_id: str,
+        world_id: str = DEFAULT_MAP_GAME,
         selected_map_id: str | None = None,
         page: int = 1,
     ):
         super().__init__(owner_id, timeout=VIEW_TIMEOUT)
         self.game_id = game_id
+        self.world_id = world_id
         self.selected_map_id = selected_map_id
         self.page = max(1, page)
         self.total_pages = 1
@@ -1538,14 +1633,33 @@ class MapView(OwnerView):
         else:
             self._build_floor_selector(selected_map_id)
 
+    def _build_world_selector(self) -> None:
+        options = [
+            discord.SelectOption(
+                label=world["name"],
+                value=world_id,
+                default=(world_id == self.world_id),
+            )
+            for world_id, world in MAP_GAMES.items()
+        ]
+        select = discord.ui.Select(
+            placeholder="Switch game...",
+            min_values=1,
+            max_values=1,
+            options=options,
+            row=0,
+        )
+        select.callback = self._on_world_select
+        self.add_item(select)
+
     def _build_map_selector(self) -> None:
         with sqlite3.connect(DB_PATH) as conn:
-            cleared = get_cleared_floors(conn, self.owner_id, self.game_id)
+            cleared = get_cleared_floors(conn, self.owner_id, self.world_id)
 
         options = []
-        for m in MAPS[:25]:
-            m_floors = get_floors_for_map(m["id"])
-            unlocked, _ = check_map_unlocked(m["id"], cleared)
+        for m in get_maps_for_game(self.world_id)[:25]:
+            m_floors = get_floors_for_map(m["id"], self.world_id)
+            unlocked, _ = check_map_unlocked(m["id"], cleared, self.world_id)
             done = sum(1 for f in m_floors if f["floor"] in cleared)
             if not unlocked:
                 desc = "Locked — clear the previous map"
@@ -1563,25 +1677,27 @@ class MapView(OwnerView):
                 )
             )
 
+        self._build_world_selector()
         select = discord.ui.Select(
             placeholder="Select a map to view its floors...",
             min_values=1,
             max_values=1,
             options=options,
-            row=0,
+            row=1,
         )
         select.callback = self._on_map_select
         self.add_item(select)
 
     def _build_floor_selector(self, map_id: str) -> None:
-        m_floors = get_floors_for_map(map_id)
+        m_floors = get_floors_for_map(map_id, self.world_id)
         with sqlite3.connect(DB_PATH) as conn:
-            cleared = get_cleared_floors(conn, self.owner_id, self.game_id)
+            cleared = get_cleared_floors(conn, self.owner_id, self.world_id)
 
         self.total_pages = max(1, (len(m_floors) + FLOORS_PER_PAGE - 1) // FLOORS_PER_PAGE)
         self.page = max(1, min(self.page, self.total_pages))
         chunk = m_floors[(self.page - 1) * FLOORS_PER_PAGE : self.page * FLOORS_PER_PAGE]
 
+        self._build_world_selector()
         if chunk:
             options = []
             for f in chunk:
@@ -1600,12 +1716,12 @@ class MapView(OwnerView):
                 min_values=1,
                 max_values=1,
                 options=options,
-                row=0,
+                row=1,
             )
             select.callback = self._on_floor_select
             self.add_item(select)
 
-        btn_row = 1 if chunk else 0
+        btn_row = 2 if chunk else 1
         if self.total_pages > 1:
             prev_btn = discord.ui.Button(
                 label="◀",
@@ -1642,41 +1758,75 @@ class MapView(OwnerView):
         back_btn.callback = self._on_back
         self.add_item(back_btn)
 
+    async def _on_world_select(self, interaction: discord.Interaction) -> None:
+        if self.busy:
+            await interaction.response.defer()
+            return
+        world_id = interaction.data["values"][0]
+        if world_id not in MAP_GAMES:
+            await interaction.response.send_message("Game map not found.", ephemeral=True)
+            return
+        game = resolve_game(self.game_id)
+        if not game:
+            await interaction.response.send_message("Game collection not found.", ephemeral=True)
+            return
+        self.world_id = world_id
+        self.selected_map_id = None
+        self.page = 1
+        self.clear_items()
+        self._build_map_selector()
+        await interaction.response.edit_message(
+            embed=build_map_list_embed(interaction.user, game, self.world_id),
+            view=self,
+        )
+
     async def _on_map_select(self, interaction: discord.Interaction) -> None:
         if self.busy:
             await interaction.response.defer()
             return
         map_id = interaction.data["values"][0]
-        map_data = MAP_BY_ID.get(map_id)
+        map_data = get_map_by_id(map_id, self.world_id)
         game = resolve_game(self.game_id)
         if not map_data or not game:
             await interaction.response.send_message("Map not found.", ephemeral=True)
             return
 
         with sqlite3.connect(DB_PATH) as conn:
-            cleared = get_cleared_floors(conn, interaction.user.id, game["id"])
-        unlocked, reason = check_map_unlocked(map_id, cleared)
+            cleared = get_cleared_floors(conn, interaction.user.id, self.world_id)
+        unlocked, reason = check_map_unlocked(map_id, cleared, self.world_id)
         if not unlocked:
             await interaction.response.send_message(f"{ICONS['lock']} {reason}", ephemeral=True)
             return
 
-        start_page = get_default_floor_page(get_floors_for_map(map_id), cleared)
+        start_page = get_default_floor_page(
+            get_floors_for_map(map_id, self.world_id), cleared
+        )
         self.stop()
         new_view = MapView(
             self.owner_id,
             self.game_id,
+            world_id=self.world_id,
             selected_map_id=map_id,
             page=start_page,
         )
         new_view.message = interaction.message
         await interaction.response.edit_message(
-            embed=build_map_floors_embed(interaction.user, game, map_data, page=start_page),
+            embed=build_map_floors_embed(
+                interaction.user, game, map_data, self.world_id, page=start_page
+            ),
             view=new_view,
         )
 
     async def _on_floor_select(self, interaction: discord.Interaction) -> None:
         if self.busy:
             await interaction.response.defer()
+            return
+        channel = interaction.channel
+        if not isinstance(channel, discord.abc.Messageable):
+            await interaction.response.send_message(
+                "I couldn't determine the channel for this floor battle.",
+                ephemeral=True,
+            )
             return
         self.busy = True
         floor_num = int(interaction.data["values"][0])
@@ -1685,7 +1835,11 @@ class MapView(OwnerView):
         self.stop()
         await interaction.response.edit_message(view=self)
         await start_floor_battle(
-            interaction.channel, interaction.user, floor_num, self.game_id
+            channel,
+            interaction.user,
+            floor_num,
+            self.game_id,
+            self.world_id,
         )
 
     async def _on_prev(self, interaction: discord.Interaction) -> None:
@@ -1693,7 +1847,11 @@ class MapView(OwnerView):
             await interaction.response.defer()
             return
         game = resolve_game(self.game_id)
-        map_data = MAP_BY_ID.get(self.selected_map_id) if self.selected_map_id else None
+        map_data = (
+            get_map_by_id(self.selected_map_id, self.world_id)
+            if self.selected_map_id
+            else None
+        )
         if not game or not map_data:
             await interaction.response.send_message("Map not found.", ephemeral=True)
             return
@@ -1701,7 +1859,9 @@ class MapView(OwnerView):
         self.clear_items()
         self._build_floor_selector(self.selected_map_id)
         await interaction.response.edit_message(
-            embed=build_map_floors_embed(interaction.user, game, map_data, page=self.page),
+            embed=build_map_floors_embed(
+                interaction.user, game, map_data, self.world_id, page=self.page
+            ),
             view=self,
         )
 
@@ -1710,7 +1870,11 @@ class MapView(OwnerView):
             await interaction.response.defer()
             return
         game = resolve_game(self.game_id)
-        map_data = MAP_BY_ID.get(self.selected_map_id) if self.selected_map_id else None
+        map_data = (
+            get_map_by_id(self.selected_map_id, self.world_id)
+            if self.selected_map_id
+            else None
+        )
         if not game or not map_data:
             await interaction.response.send_message("Map not found.", ephemeral=True)
             return
@@ -1718,7 +1882,9 @@ class MapView(OwnerView):
         self.clear_items()
         self._build_floor_selector(self.selected_map_id)
         await interaction.response.edit_message(
-            embed=build_map_floors_embed(interaction.user, game, map_data, page=self.page),
+            embed=build_map_floors_embed(
+                interaction.user, game, map_data, self.world_id, page=self.page
+            ),
             view=self,
         )
 
@@ -1731,10 +1897,15 @@ class MapView(OwnerView):
             await interaction.response.send_message("Game not found.", ephemeral=True)
             return
         self.stop()
-        new_view = MapView(self.owner_id, self.game_id, selected_map_id=None)
+        new_view = MapView(
+            self.owner_id,
+            self.game_id,
+            world_id=self.world_id,
+            selected_map_id=None,
+        )
         new_view.message = interaction.message
         await interaction.response.edit_message(
-            embed=build_map_list_embed(interaction.user, game),
+            embed=build_map_list_embed(interaction.user, game, self.world_id),
             view=new_view,
         )
 
@@ -1744,9 +1915,17 @@ class MapView(OwnerView):
         await safe_edit_view(self.message, self)
 
 class FloorEndView(OwnerView):
-    def __init__(self, owner_id: int, game_id: str, floor_num: int, won: bool):
+    def __init__(
+        self,
+        owner_id: int,
+        game_id: str,
+        world_id: str,
+        floor_num: int,
+        won: bool,
+    ):
         super().__init__(owner_id, timeout=VIEW_TIMEOUT)
         self.game_id = game_id
+        self.world_id = world_id
         self.floor_num = floor_num
         self.busy = False
 
@@ -1758,7 +1937,7 @@ class FloorEndView(OwnerView):
         retry_btn.callback = self._on_retry
         self.add_item(retry_btn)
 
-        sorted_floors = sorted(FLOORS, key=lambda f: f["floor"])
+        sorted_floors = get_floors_for_game(self.world_id)
         cur_idx = next((i for i, f in enumerate(sorted_floors) if f["floor"] == floor_num), None)
         cur_floor = sorted_floors[cur_idx] if cur_idx is not None else None
         next_floor = (
@@ -1768,11 +1947,14 @@ class FloorEndView(OwnerView):
         )
         if next_floor is not None:
             next_num = next_floor["floor"]
-            same_map = cur_floor and get_floor_map_id(cur_floor) == get_floor_map_id(next_floor)
-            next_map_name = MAP_BY_ID[get_floor_map_id(next_floor)]["name"]
+            cur_map_id = get_floor_map_id(cur_floor, self.world_id) if cur_floor else ""
+            next_map_id = get_floor_map_id(next_floor, self.world_id)
+            same_map = cur_map_id == next_map_id
+            next_map = get_map_by_id(next_map_id, self.world_id)
+            next_map_name = next_map["name"] if next_map else "Next Map"
             with sqlite3.connect(DB_PATH) as conn:
-                cleared = get_cleared_floors(conn, owner_id, game_id)
-            can_next, _ = check_map_unlocked(get_floor_map_id(next_floor), cleared)
+                cleared = get_cleared_floors(conn, owner_id, self.world_id)
+            can_next, _ = check_map_unlocked(next_map_id, cleared, self.world_id)
             if can_next:
                 next_label = (
                     f"Next Floor ({next_num})"
@@ -1789,12 +1971,23 @@ class FloorEndView(OwnerView):
                     if self.busy:
                         await interaction.response.defer()
                         return
+                    channel = interaction.channel
+                    if not isinstance(channel, discord.abc.Messageable):
+                        await interaction.response.send_message(
+                            "I couldn't determine the channel for this floor battle.",
+                            ephemeral=True,
+                        )
+                        return
                     self.busy = True
                     disable_all_buttons(self)
                     self.stop()
                     await interaction.response.edit_message(view=self)
                     await start_floor_battle(
-                        interaction.channel, interaction.user, next_num, self.game_id
+                        channel,
+                        interaction.user,
+                        next_num,
+                        self.game_id,
+                        self.world_id,
                     )
 
                 next_btn.callback = _on_next
@@ -1812,12 +2005,23 @@ class FloorEndView(OwnerView):
         if self.busy:
             await interaction.response.defer()
             return
+        channel = interaction.channel
+        if not isinstance(channel, discord.abc.Messageable):
+            await interaction.response.send_message(
+                "I couldn't determine the channel for this floor battle.",
+                ephemeral=True,
+            )
+            return
         self.busy = True
         disable_all_buttons(self)
         self.stop()
         await interaction.response.edit_message(view=self)
         await start_floor_battle(
-            interaction.channel, interaction.user, self.floor_num, self.game_id
+            channel,
+            interaction.user,
+            self.floor_num,
+            self.game_id,
+            self.world_id,
         )
 
     async def _on_map(self, interaction: discord.Interaction):
@@ -1832,9 +2036,9 @@ class FloorEndView(OwnerView):
         disable_all_buttons(self)
         self.stop()
         await interaction.response.edit_message(view=self)
-        view = MapView(self.owner_id, self.game_id)
+        view = MapView(self.owner_id, self.game_id, world_id=self.world_id)
         view.message = await interaction.followup.send(
-            embed=build_map_list_embed(interaction.user, game),
+            embed=build_map_list_embed(interaction.user, game, self.world_id),
             view=view,
             wait=True,
         )
@@ -1844,20 +2048,33 @@ async def start_floor_battle(
     user: discord.abc.User,
     floor_num: int,
     game_id: str = DEFAULT_GAME,
+    world_id: str = DEFAULT_MAP_GAME,
 ) -> None:
     game = resolve_game(game_id)
     if not game:
         await channel.send(f"Unknown game `{game_id}`.")
         return
-
-    floor = next((f for f in FLOORS if f["floor"] == floor_num), None)
-    if not floor:
-        await channel.send(f"Floor `{floor_num}` doesn't exist. Check `{PREFIX}floors`.")
+    if world_id not in MAP_GAMES:
+        await channel.send(f"Unknown map game `{world_id}`.")
         return
-    floor_map_id = get_floor_map_id(floor)
+
+    floor = next(
+        (
+            f for f in get_floors_for_game(world_id)
+            if f["floor"] == floor_num
+        ),
+        None,
+    )
+    if not floor:
+        await channel.send(
+            f"Floor `{floor_num}` doesn't exist in {MAP_GAMES[world_id]['name']}. "
+            f"Check `{PREFIX}map`."
+        )
+        return
+    floor_map_id = get_floor_map_id(floor, world_id)
     with sqlite3.connect(DB_PATH) as conn:
-        cleared_now = get_cleared_floors(conn, user.id, game["id"])
-    unlocked, lock_reason = check_map_unlocked(floor_map_id, cleared_now)
+        cleared_now = get_cleared_floors(conn, user.id, world_id)
+    unlocked, lock_reason = check_map_unlocked(floor_map_id, cleared_now, world_id)
     if not unlocked:
         await channel.send(f"{ICONS['lock']} {lock_reason} Open `{PREFIX}map` to check your progress.")
         return
@@ -1898,24 +2115,24 @@ async def start_floor_battle(
         with sqlite3.connect(DB_PATH) as conn:
             row = conn.execute(
                 "SELECT highest_floor FROM progress WHERE user_id=? AND game=?",
-                (user.id, game["id"]),
+                (user.id, world_id),
             ).fetchone()
             prev = row[0] if row else 0
             if floor_num > prev:
                 conn.execute(
                     "INSERT OR REPLACE INTO progress (user_id, game, highest_floor) VALUES (?, ?, ?)",
-                    (user.id, game["id"], floor_num),
+                    (user.id, world_id, floor_num),
                 )
 
             cleared_before = conn.execute(
                 "SELECT 1 FROM cleared_floors WHERE user_id=? AND game=? AND floor_num=?",
-                (user.id, game["id"], floor_num),
+                (user.id, world_id, floor_num),
             ).fetchone()
 
             if not cleared_before:
                 conn.execute(
                     "INSERT INTO cleared_floors (user_id, game, floor_num) VALUES (?, ?, ?)",
-                    (user.id, game["id"], floor_num),
+                    (user.id, world_id, floor_num),
                 )
                 r_jades, r_shards = floor_first_clear_reward(floor_num)
                 r_jades = _guild_system.apply_jades_bonus(conn, user.id, r_jades)
@@ -1967,6 +2184,7 @@ async def start_floor_battle(
     post_view = FloorEndView(
         owner_id=user.id,
         game_id=game["id"],
+        world_id=world_id,
         floor_num=floor_num,
         won=(result.winner == "player"),
     )
@@ -4614,6 +4832,7 @@ async def profile(
 
     all_chars = game.get("characters", [])
     char_map = {c["id"]: c for c in all_chars}
+    total_map_floors = len(get_floors_for_game(DEFAULT_MAP_GAME))
 
     with sqlite3.connect(DB_PATH) as conn:
         if target.id == ctx.author.id:
@@ -4637,9 +4856,9 @@ async def profile(
         slot_map = dict(get_team_rows(conn, target.id, game["id"]))
         floor_row = conn.execute(
             "SELECT highest_floor FROM progress WHERE user_id=? AND game=?",
-            (target.id, game["id"]),
+            (target.id, DEFAULT_MAP_GAME),
         ).fetchone()
-        cleared_floors = get_cleared_floors(conn, target.id, game["id"])
+        cleared_floors = get_cleared_floors(conn, target.id, DEFAULT_MAP_GAME)
         tower_row = conn.execute(
             "SELECT highest_tower, COALESCE(highest_diff, 'easy') FROM tower_progress WHERE user_id=? AND game=?",
             (target.id, game["id"]),
@@ -4710,7 +4929,7 @@ async def profile(
         badges.append(f"{ICONS['star']} Max Level")
     if e6_count > 0:
         badges.append(f"{ICONS['jade']} E6 Collector")
-    if FLOORS and len(cleared_floors) >= len(FLOORS):
+    if total_map_floors and len(cleared_floors) >= total_map_floors:
         badges.append(f"{ICONS['map']} Floor Master")
     if len(season_clears) >= TOWER_TOTAL_CLEARS:
         badges.append(f"{ICONS['tower']} Tower Conqueror")
@@ -4743,7 +4962,7 @@ async def profile(
     embed.add_field(
         name=f"{ICONS['tower']} Progression",
         value=(
-            f"{ICONS['floor']} Floors: **`{len(cleared_floors)}/{len(FLOORS)}`** *(Best: {highest_floor})*\n"
+            f"{ICONS['floor']} HSR Floors: **`{len(cleared_floors)}/{total_map_floors}`** *(Best: {highest_floor})*\n"
             f"{ICONS['tower']} Towers: **`{len(season_clears)}/{TOWER_TOTAL_CLEARS}`** *(Best: {tower_best_txt})*\n"
             f"{ICONS['box']} Roster: **`{owned_count}/{total_chars}`** *({total_copies} copies)*"
         ),
@@ -6541,36 +6760,52 @@ async def show_map(ctx, *, query: str | None = None):
         await ctx.send(f"Unknown game `{DEFAULT_GAME}`.")
         return
 
+    world_id = DEFAULT_MAP_GAME
     if query:
         q_clean = query.strip()
-        if q_clean.lower() in GAMES:
-            game = resolve_game(q_clean)
+        selected_world = resolve_map_game(q_clean)
+        if selected_world:
+            world_id = selected_world
         else:
-            map_data = find_map(q_clean)
+            map_data = find_map(q_clean, world_id)
+            if not map_data:
+                for candidate_world in MAP_GAMES:
+                    map_data = find_map(q_clean, candidate_world)
+                    if map_data:
+                        world_id = candidate_world
+                        break
             if not map_data:
                 await ctx.send(f"Map `{q_clean}` not found. Check the list with `{PREFIX}map`.")
                 return
             with sqlite3.connect(DB_PATH) as conn:
-                cleared = get_cleared_floors(conn, ctx.author.id, game["id"])
-            unlocked, reason = check_map_unlocked(map_data["id"], cleared)
+                cleared = get_cleared_floors(conn, ctx.author.id, world_id)
+            unlocked, reason = check_map_unlocked(map_data["id"], cleared, world_id)
             if not unlocked:
-                await ctx.send(f"{ICONS['lock']} {reason} Check `{PREFIX}map`.")
+                await ctx.send(f"{ICONS['lock']} {reason} Check `{PREFIX}map {world_id}`.")
                 return
-            start_page = get_default_floor_page(get_floors_for_map(map_data["id"]), cleared)
+            start_page = get_default_floor_page(
+                get_floors_for_map(map_data["id"], world_id), cleared
+            )
             view = MapView(
                 ctx.author.id,
                 game["id"],
+                world_id=world_id,
                 selected_map_id=map_data["id"],
                 page=start_page,
             )
             view.message = await ctx.send(
-                embed=build_map_floors_embed(ctx.author, game, map_data, page=start_page),
+                embed=build_map_floors_embed(
+                    ctx.author, game, map_data, world_id, page=start_page
+                ),
                 view=view,
             )
             return
 
-    view = MapView(ctx.author.id, game["id"])
-    view.message = await ctx.send(embed=build_map_list_embed(ctx.author, game), view=view)
+    view = MapView(ctx.author.id, game["id"], world_id=world_id)
+    view.message = await ctx.send(
+        embed=build_map_list_embed(ctx.author, game, world_id),
+        view=view,
+    )
 
 
 @bot.command(name="floors")
