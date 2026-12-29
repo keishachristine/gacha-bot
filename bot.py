@@ -296,9 +296,9 @@ ELEMENT_ICONS = {
     "Ice": "❄️",
     "Lightning": "🌩️",
     "Wind": "🍃",
-    "Neutral": "⚪",
-    "Dark": "🌑",
-    "Light": "🌟",
+    "Neutral": "✨",
+    "Dark": "🌙",
+    "Light": "☀️",
 }
 
 RARITY_COLORS = {
@@ -1712,7 +1712,7 @@ class MapView(OwnerView):
                     )
                 )
             select = discord.ui.Select(
-                placeholder="Select a floor to battle right away...",
+                placeholder="Select a floor to preview...",
                 min_values=1,
                 max_values=1,
                 options=options,
@@ -1830,17 +1830,22 @@ class MapView(OwnerView):
             return
         self.busy = True
         floor_num = int(interaction.data["values"][0])
-        for item in self.children:
-            item.disabled = True
-        self.stop()
-        await interaction.response.edit_message(view=self)
-        await start_floor_battle(
-            channel,
-            interaction.user,
-            floor_num,
-            self.game_id,
-            self.world_id,
-        )
+        await interaction.response.defer()
+        try:
+            await start_floor_battle(
+                channel,
+                interaction.user,
+                floor_num,
+                self.game_id,
+                self.world_id,
+                preview=True,
+                interaction=interaction,
+                return_map_id=self.selected_map_id,
+                return_page=self.page,
+                source_view=self,
+            )
+        finally:
+            self.busy = False
 
     async def _on_prev(self, interaction: discord.Interaction) -> None:
         if self.busy:
@@ -2050,11 +2055,15 @@ class FloorPreviewView(OwnerView):
         game_id: str,
         world_id: str,
         floor_num: int,
+        return_map_id: str | None = None,
+        return_page: int = 1,
     ):
         super().__init__(owner_id, timeout=VIEW_TIMEOUT)
         self.game_id = game_id
         self.world_id = world_id
         self.floor_num = floor_num
+        self.return_map_id = return_map_id
+        self.return_page = return_page
         self.busy = False
 
     @discord.ui.button(label="Battle", style=discord.ButtonStyle.primary, emoji="⚔️")
@@ -2088,6 +2097,36 @@ class FloorPreviewView(OwnerView):
     async def cancel_btn(self, interaction: discord.Interaction, _button: discord.ui.Button):
         if self.busy:
             await interaction.response.defer()
+            return
+        if self.return_map_id:
+            game = resolve_game(self.game_id)
+            map_data = get_map_by_id(self.return_map_id, self.world_id)
+            if not game or not map_data:
+                await interaction.response.send_message(
+                    "Map not found.",
+                    ephemeral=True,
+                )
+                return
+            self.busy = True
+            self.stop()
+            map_view = MapView(
+                self.owner_id,
+                self.game_id,
+                world_id=self.world_id,
+                selected_map_id=self.return_map_id,
+                page=self.return_page,
+            )
+            map_view.message = interaction.message
+            await interaction.response.edit_message(
+                embed=build_map_floors_embed(
+                    interaction.user,
+                    game,
+                    map_data,
+                    self.world_id,
+                    page=self.return_page,
+                ),
+                view=map_view,
+            )
             return
         self.busy = True
         self.stop()
@@ -2152,6 +2191,10 @@ async def start_floor_battle(
     game_id: str = DEFAULT_GAME,
     world_id: str = DEFAULT_MAP_GAME,
     preview: bool = False,
+    interaction: discord.Interaction | None = None,
+    return_map_id: str | None = None,
+    return_page: int = 1,
+    source_view: OwnerView | None = None,
 ) -> None:
     game = resolve_game(game_id)
     if not game:
@@ -2209,11 +2252,22 @@ async def start_floor_battle(
         if not enemies:
             await channel.send("This floor has no enemy data yet.")
             return
-        view = FloorPreviewView(user.id, game["id"], world_id, floor_num)
-        view.message = await channel.send(
-            embed=build_floor_preview_embed(floor, enemies, game, world_id),
-            view=view,
+        view = FloorPreviewView(
+            user.id,
+            game["id"],
+            world_id,
+            floor_num,
+            return_map_id=return_map_id,
+            return_page=return_page,
         )
+        preview_embed = build_floor_preview_embed(floor, enemies, game, world_id)
+        if interaction is not None:
+            view.message = interaction.message
+            await interaction.edit_original_response(embed=preview_embed, view=view)
+            if source_view is not None:
+                source_view.stop()
+        else:
+            view.message = await channel.send(embed=preview_embed, view=view)
         return
 
     copies, lvl, asc = inv_map.get(first["id"], (1, 1, 0))
