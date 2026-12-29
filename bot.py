@@ -4832,7 +4832,6 @@ async def profile(
 
     all_chars = game.get("characters", [])
     char_map = {c["id"]: c for c in all_chars}
-    total_map_floors = len(get_floors_for_game(DEFAULT_MAP_GAME))
 
     with sqlite3.connect(DB_PATH) as conn:
         if target.id == ctx.author.id:
@@ -4854,11 +4853,17 @@ async def profile(
             (target.id, game["id"]),
         ).fetchall()
         slot_map = dict(get_team_rows(conn, target.id, game["id"]))
-        floor_row = conn.execute(
-            "SELECT highest_floor FROM progress WHERE user_id=? AND game=?",
-            (target.id, DEFAULT_MAP_GAME),
-        ).fetchone()
-        cleared_floors = get_cleared_floors(conn, target.id, DEFAULT_MAP_GAME)
+        map_progress = {}
+        for world_id in MAP_GAMES:
+            floor_row = conn.execute(
+                "SELECT highest_floor FROM progress WHERE user_id=? AND game=?",
+                (target.id, world_id),
+            ).fetchone()
+            map_progress[world_id] = {
+                "cleared": len(get_cleared_floors(conn, target.id, world_id)),
+                "total": len(get_floors_for_game(world_id)),
+                "best": int(floor_row[0] or 0) if floor_row else 0,
+            }
         tower_row = conn.execute(
             "SELECT highest_tower, COALESCE(highest_diff, 'easy') FROM tower_progress WHERE user_id=? AND game=?",
             (target.id, game["id"]),
@@ -4883,7 +4888,6 @@ async def profile(
     max_lv_owned = max((v[1] for v in valid_inv.values()), default=0)
     e6_count = sum(1 for v in valid_inv.values() if v[0] >= MAX_COPIES)
 
-    highest_floor = floor_row[0] if floor_row else 0
     highest_tower = int(tower_row[0]) if tower_row else 0
     highest_diff = tower_row[1] if tower_row else "easy"
     diff_cfg = TOWER_DIFFICULTIES.get(highest_diff)
@@ -4929,7 +4933,8 @@ async def profile(
         badges.append(f"{ICONS['star']} Max Level")
     if e6_count > 0:
         badges.append(f"{ICONS['jade']} E6 Collector")
-    if total_map_floors and len(cleared_floors) >= total_map_floors:
+    hsr_progress = map_progress[DEFAULT_MAP_GAME]
+    if hsr_progress["total"] and hsr_progress["cleared"] >= hsr_progress["total"]:
         badges.append(f"{ICONS['map']} Floor Master")
     if len(season_clears) >= TOWER_TOTAL_CLEARS:
         badges.append(f"{ICONS['tower']} Tower Conqueror")
@@ -4959,13 +4964,33 @@ async def profile(
         ),
         inline=True,
     )
+    map_progress_lines = []
+    for world_id, icon, label in (
+        ("hsr", "🌌", "HSR"),
+        ("wuwa", "🌊", "Wuwa"),
+    ):
+        progress = map_progress[world_id]
+        best_floor = f"F{progress['best']}" if progress["best"] > 0 else "—"
+        map_progress_lines.append(
+            f"{icon} **{label}** — `{progress['cleared']}/{progress['total']}` floors · "
+            f"Best `{best_floor}`"
+        )
     embed.add_field(
-        name=f"{ICONS['tower']} Progression",
+        name=f"{ICONS['map']} Map Progress",
+        value="\n".join(map_progress_lines),
+        inline=False,
+    )
+    embed.add_field(
+        name=f"{ICONS['tower']} Tower Progress",
         value=(
-            f"{ICONS['floor']} HSR Floors: **`{len(cleared_floors)}/{total_map_floors}`** *(Best: {highest_floor})*\n"
-            f"{ICONS['tower']} Towers: **`{len(season_clears)}/{TOWER_TOTAL_CLEARS}`** *(Best: {tower_best_txt})*\n"
-            f"{ICONS['box']} Roster: **`{owned_count}/{total_chars}`** *({total_copies} copies)*"
+            f"{ICONS['tower']} **`{len(season_clears)}/{TOWER_TOTAL_CLEARS}`** "
+            f"*(Best: {tower_best_txt})*"
         ),
+        inline=True,
+    )
+    embed.add_field(
+        name=f"{ICONS['box']} Roster",
+        value=f"**`{owned_count}/{total_chars}`** *({total_copies} copies)*",
         inline=True,
     )
     embed.add_field(
