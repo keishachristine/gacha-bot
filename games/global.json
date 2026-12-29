@@ -1151,7 +1151,9 @@
       "def": 460,
       "spd": 102,
       "skill": "arc_surge",
-      "ultimate": "rupture_echo"
+      "ultimate": "rupture_echo",
+      "image": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/PixActivity/T_ActivityRoleYinlin.webp",
+      "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_17_UI.webp"
     }
   ]
 }
