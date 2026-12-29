@@ -14,7 +14,7 @@ from discord.ext import commands
 bot = None
 DB_PATH = "gacha.db"
 PREFIX = ","
-DEFAULT_GAME = "hsr"
+DEFAULT_GAME = "global"
 ICONS: dict = {}
 connect_db = None
 resolve_game = None
@@ -1306,7 +1306,7 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
     if not tag or not name:
         await ctx.send(
             f"Usage: `{PREFIX}guild create <TAG> <Guild Name>`\n"
-            f"Cost: {ICONS['jade']} **`{GUILD_CREATE_COST:,}`** Stellar Jades\n"
+            f"Cost: {ICONS['jade']} **`{GUILD_CREATE_COST:,}`** Jades\n"
             f"Example: `{PREFIX}guild create AST Astral Knights` *(TAG: 2–5 letters/numbers, name: 3–24 characters)*."
         )
         return
@@ -1335,7 +1335,7 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
             jades = get_jades(conn, ctx.author.id, game_id)
             if jades < GUILD_CREATE_COST:
                 raise _GuildError(
-                    f"Not enough Stellar Jades to create a guild! "
+                    f"Not enough Jades to create a guild! "
                     f"Need {ICONS['jade']} **`{GUILD_CREATE_COST:,}`**, "
                     f"you have {ICONS['jade']} **`{jades:,}`**."
                 )
@@ -1369,7 +1369,7 @@ async def guild_create(ctx: commands.Context, tag: str | None = None, *, name: s
 
     await ctx.send(
         f"🏰 Guild **[{clean_tag}] {clean_name}** created! "
-        f"Cost: {ICONS['jade']} **`-{GUILD_CREATE_COST:,}`** Stellar Jades *(remaining: **`{rem_jades:,}`**)*.\n"
+        f"Cost: {ICONS['jade']} **`-{GUILD_CREATE_COST:,}`** Jades *(remaining: **`{rem_jades:,}`**)*.\n"
         f"Open the hub with `{PREFIX}guild` or configure settings with `{PREFIX}guild set`."
     )
 

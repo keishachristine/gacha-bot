@@ -200,7 +200,7 @@ GAMES_DIR = Path("games")
 ABILITIES_PATH = Path("abilities.json")
 FLOORS_PATH = Path("floors.json")
 TOWERS_PATH = Path("towers.json")
-DEFAULT_GAME = "hsr"
+DEFAULT_GAME = "global"
 
 # Live playback tuning (keep TURN_DELAY >= 1.2s to avoid Discord rate limits)
 TURN_DELAY = 1.5
@@ -458,14 +458,17 @@ def load_towers() -> list[dict]:
         return json.load(f).get("towers", [])
 
 def load_games() -> dict:
-    games = {}
     GAMES_DIR.mkdir(exist_ok=True)
-    for file in GAMES_DIR.glob("*.json"):
-        with open(file, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            if "id" in data:
-                games[data["id"].lower()] = data
-    return games
+    collection_file = GAMES_DIR / "global.json"
+    if not collection_file.exists():
+        return {}
+    with open(collection_file, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if data.get("id") != DEFAULT_GAME:
+        raise ValueError(
+            f"{collection_file} must define the shared collection id `{DEFAULT_GAME}`."
+        )
+    return {DEFAULT_GAME: data}
 
 
 ABILITIES = load_abilities()
@@ -851,6 +854,47 @@ def init_db():
             )
             conn.execute(
                 "INSERT OR REPLACE INTO bot_meta (key, value) VALUES ('started_users_migrated', '1')"
+            )
+        if not conn.execute(
+            "SELECT 1 FROM bot_meta WHERE key = 'shared_collection_migrated'"
+        ).fetchone():
+            tables = conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+            ).fetchall()
+            for (table_name,) in tables:
+                columns = {
+                    row[1] for row in conn.execute(f'PRAGMA table_info("{table_name}")')
+                }
+                for column_name in ("game", "game_id"):
+                    if column_name in columns:
+                        conn.execute(
+                            f'UPDATE "{table_name}" SET "{column_name}" = ? WHERE "{column_name}" = ?',
+                            (DEFAULT_GAME, "hsr"),
+                        )
+
+            old_offset = conn.execute(
+                "SELECT value FROM bot_meta WHERE key = 'tower_cycle_offset:hsr'"
+            ).fetchone()
+            new_offset = conn.execute(
+                "SELECT value FROM bot_meta WHERE key = 'tower_cycle_offset:global'"
+            ).fetchone()
+            if old_offset:
+                if new_offset:
+                    offset = max(int(old_offset[0]), int(new_offset[0]))
+                    conn.execute(
+                        "UPDATE bot_meta SET value = ? WHERE key = 'tower_cycle_offset:global'",
+                        (str(offset),),
+                    )
+                    conn.execute(
+                        "DELETE FROM bot_meta WHERE key = 'tower_cycle_offset:hsr'"
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE bot_meta SET key = 'tower_cycle_offset:global' "
+                        "WHERE key = 'tower_cycle_offset:hsr'"
+                    )
+            conn.execute(
+                "INSERT INTO bot_meta (key, value) VALUES ('shared_collection_migrated', '1')"
             )
         conn.execute("""
             CREATE TABLE IF NOT EXISTS redeem_codes (
@@ -3201,7 +3245,6 @@ def roll_one(conn, user_id: int, game: dict) -> dict:
 
 def build_character_embed(
     char: dict,
-    game: dict,
     footer_text: str,
     copies: int | None = None,
     level: int = 1,
@@ -3216,7 +3259,7 @@ def build_character_embed(
         else RARITY_COLORS[char["rarity"]]
     )
     el = normalize_element(char.get("element")) or char["element"]
-    desc_line = f"**{game['name']}**\nElement: {el_icon(el)} **{el}**"
+    desc_line = f"Element: {el_icon(el)} **{el}**"
     if char.get("path"):
         desc_line += f" | Path: **{char['path']}**"
     weak_list = ELEMENT_WEAK_VS.get(el, [])
@@ -3325,7 +3368,7 @@ def execute_pull_one(
             return (
                 None,
                 None,
-                f"Not enough Stellar Jades! Need {ICONS['jade']} **`{PULL_COST}`**, "
+                f"Not enough Jades! Need {ICONS['jade']} **`{PULL_COST}`**, "
                 f"you have {ICONS['jade']} **`{jades:,}`**. "
                 f"Earn more with `{PREFIX}daily`, `{PREFIX}floor <num>`, or `{PREFIX}tower <num>`.",
             )
@@ -3374,7 +3417,6 @@ def execute_pull_one(
     tag = "NEW!" if result["copies"] == 1 else f"Copy #{result['copies']}"
     embed, file_obj = build_character_embed(
         c,
-        game,
         (
             f"{user.display_name} • {banner_name} • {tag} • {result['status']} • "
             f"Jades left: {new_jades:,} • 5★ Pity: {pity_5}/{game['pity']['hard_5']}"
@@ -3410,7 +3452,7 @@ def execute_pull_ten(
             return (
                 None,
                 None,
-                f"Not enough Stellar Jades! Need {ICONS['jade']} **`{PULL10_COST:,}`**, "
+                f"Not enough Jades! Need {ICONS['jade']} **`{PULL10_COST:,}`**, "
                 f"you have {ICONS['jade']} **`{jades:,}`** ({ICONS['ticket']} `{jades // PULL_COST}` single pulls available). "
                 f"Earn more with `{PREFIX}daily`, `{PREFIX}floor <num>`, or `{PREFIX}tower <num>`.",
             )
@@ -3649,7 +3691,7 @@ def build_roster_embed(
         name=f"{ICONS['wallet']} Collection & Wallet",
         value=(
             f"{ICONS['box']} `{len(owned)}/{len(all_chars)}` unique • `{total_copies}` copies\n"
-            f"{ICONS['jade']} Stellar Jades: **`{jades:,}`** • {ICONS['shard']} Shards: **`{total_shards:,}`**"
+            f"{ICONS['jade']} Jades: **`{jades:,}`** • {ICONS['shard']} Shards: **`{total_shards:,}`**"
         ),
         inline=False,
     )
@@ -4357,7 +4399,7 @@ async def start_cmd(ctx: commands.Context):
         title=f"{ICONS['gift']} Welcome to Herastia, {ctx.author.display_name}!",
         description=(
             f"Your account is now registered and you received starter rewards:\n\n"
-            f"{ICONS['jade']} **+{STARTER_JADES:,} Stellar Jades** "
+            f"{ICONS['jade']} **+{STARTER_JADES:,} Jades** "
             f"({ICONS['ticket']} **`{starter_pulls}` pulls**)\n"
             f"Current balance: {ICONS['jade']} **`{jades:,}`**"
         ),
@@ -4378,10 +4420,10 @@ async def start_cmd(ctx: commands.Context):
     await ctx.send(embed=embed)
 
 @bot.command(name="balance", aliases=["bal", "jades", "wallet", "currency"])
-async def balance(ctx, game_id: str = DEFAULT_GAME):
-    game = resolve_game(game_id)
+async def balance(ctx):
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
 
     today = utc_today_str()
@@ -4402,11 +4444,11 @@ async def balance(ctx, game_id: str = DEFAULT_GAME):
     )
 
     embed = discord.Embed(
-        title=f"{ICONS['wallet']} {ctx.author.display_name}'s Wallet — {game['name']}",
+        title=f"{ICONS['wallet']} {ctx.author.display_name}'s Wallet",
         color=0xF1C40F,
     )
     embed.add_field(
-        name=f"{ICONS['jade']} Stellar Jades",
+        name=f"{ICONS['jade']} Jades",
         value=f"**`{jades:,}`** *({ICONS['ticket']} `{jades // PULL_COST}` pulls)*",
         inline=False,
     )
@@ -4446,7 +4488,7 @@ async def redeem_cmd(ctx: commands.Context, *, code: str):
 
     reward_lines = []
     if reward["jades"]:
-        reward_lines.append(f"{ICONS['jade']} **+{reward['jades']:,} Stellar Jades**")
+        reward_lines.append(f"{ICONS['jade']} **+{reward['jades']:,} Jades**")
     if reward["shards"]:
         reward_lines.append(f"{ICONS['shard']} **+{reward['shards']:,} {SHARD_ITEM}**")
     message = str(reward["message"])
@@ -4460,16 +4502,15 @@ async def redeem_cmd(ctx: commands.Context, *, code: str):
 async def profile(
     ctx,
     member: discord.Member | None = None,
-    game_id: str = DEFAULT_GAME,
 ):
     target = member or ctx.author
     if target.bot:
         await ctx.send("Bots don't have profiles.")
         return
 
-    game = resolve_game(game_id)
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
 
     all_chars = game.get("characters", [])
@@ -4587,7 +4628,7 @@ async def profile(
 
     title_prefix = f"{guild_tag} " if guild_tag else ""
     embed = discord.Embed(
-        title=f"{title_prefix}{target.display_name}'s Profile — {game['name']}",
+        title=f"{title_prefix}{target.display_name}'s Profile",
         description=desc,
         color=color,
     )
@@ -4638,23 +4679,13 @@ async def profile(
 
 @bot.command(name="setfav", aliases=["fav"])
 async def setfav(ctx, *, query: str = ""):
-    default_game = resolve_game(DEFAULT_GAME)
-    if not default_game:
+    game = resolve_game(DEFAULT_GAME)
+    if not game:
         await ctx.send(f"Default game `{DEFAULT_GAME}` not found.")
         return
 
     q = query.strip()
-    game = default_game
     char_query = q
-
-    # Opsional: support `!setfav <game> <char|clear>`
-    if q and not find_char(default_game, q):
-        parts = q.split(maxsplit=1)
-        if len(parts) == 2:
-            alt_game = resolve_game(parts[0])
-            if alt_game:
-                game = alt_game
-                char_query = parts[1].strip()
 
     if not char_query:
         with sqlite3.connect(DB_PATH) as conn:
@@ -4669,7 +4700,7 @@ async def setfav(ctx, *, query: str = ""):
             )
             if cur_char:
                 await ctx.send(
-                    f"{ICONS['star']} Current favorite ({game['name']}): "
+                    f"{ICONS['star']} Current favorite: "
                     f"{el_icon(cur_char['element'])} **{cur_char['name']}**\n"
                     f"Change: `{PREFIX}setfav <character>` • Reset: `{PREFIX}setfav clear`"
                 )
@@ -4687,14 +4718,14 @@ async def setfav(ctx, *, query: str = ""):
             )
             conn.commit()
         await ctx.send(
-            f"{ICONS['cleared']} Favorite character cleared for **{game['name']}**. "
+            f"{ICONS['cleared']} Favorite character cleared. "
             f"`{PREFIX}profile` will now showcase Slot 1."
         )
         return
 
     char = find_char(game, char_query)
     if not char:
-        await ctx.send(f"Character `{char_query}` not found in **{game['name']}**.")
+        await ctx.send(f"Character `{char_query}` was not found in the shared collection.")
         return
 
     with sqlite3.connect(DB_PATH) as conn:
@@ -4706,7 +4737,7 @@ async def setfav(ctx, *, query: str = ""):
             (ctx.author.id, game["id"], char["id"]),
         ).fetchone()
         if not inv_row:
-            await ctx.send(f"You don't own **{char['name']}** in **{game['name']}** yet.")
+            await ctx.send(f"You don't own **{char['name']}** yet.")
             return
         conn.execute(
             """
@@ -4725,7 +4756,7 @@ async def setfav(ctx, *, query: str = ""):
     embed = discord.Embed(
         title=f"{ICONS['star']} Showcase Updated",
         description=(
-            f"Favorite character for **{game['name']}** set to:\n"
+            "Favorite character set to:\n"
             f"{el_icon(char['element'])} **{char['name']}** — `Lv.{lvl}` `A{asc}` `E{eid}`"
         ),
         color=ELEMENT_COLORS.get(char["element"], 0x3498DB),
@@ -4737,10 +4768,10 @@ async def setfav(ctx, *, query: str = ""):
     await ctx.send(embed=embed)
 
 @bot.command(name="daily", aliases=["claim"])
-async def daily(ctx, game_id: str = DEFAULT_GAME):
-    game = resolve_game(game_id)
+async def daily(ctx):
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
 
     today = utc_today_str()
@@ -4773,9 +4804,9 @@ async def daily(ctx, game_id: str = DEFAULT_GAME):
 
     bonus_line = f" *(incl. `+{streak_bonus}` {ICONS['streak']} streak bonus)*" if streak_bonus > 0 else ""
     embed = discord.Embed(
-        title=f"{ICONS['gift']} Daily Claim — {game['name']}",
+        title=f"{ICONS['gift']} Daily Claim",
         description=(
-            f"{ICONS['jade']} +**`{reward_jades}`** Stellar Jades{bonus_line}\n"
+            f"{ICONS['jade']} +**`{reward_jades}`** Jades{bonus_line}\n"
             f"{ICONS['shard']} +**`{DAILY_SHARDS}`** {SHARD_ITEM}"
         ),
         color=0x2ECC71,
@@ -4792,10 +4823,10 @@ async def daily(ctx, game_id: str = DEFAULT_GAME):
     await ctx.send(embed=embed)
 
 @bot.command(name="cooldown", aliases=["cd", "cooldowns", "cds"])
-async def cooldown_cmd(ctx, game_id: str = DEFAULT_GAME):
-    game = resolve_game(game_id)
+async def cooldown_cmd(ctx):
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
 
     now = time.time()
@@ -4927,13 +4958,13 @@ async def cooldown_cmd(ctx, game_id: str = DEFAULT_GAME):
 # ---------- Info Commands ----------
 @bot.command(name="games")
 async def list_games(ctx):
-    lines = [
-        f"`{gid}` — **{g['name']}** ({len(g.get('characters', []))} characters)"
-        for gid, g in GAMES.items()
-    ]
+    if not GAMES:
+        await ctx.send("The shared collection configuration is missing.")
+        return
+    character_count = sum(len(g.get("characters", [])) for g in GAMES.values())
     embed = discord.Embed(
-        title=f"{ICONS['box']} Available Gacha Games",
-        description="\n".join(lines) if lines else "No game JSON files found in `games/`.",
+        title=f"{ICONS['box']} Shared Collection",
+        description=f"One shared roster with **{character_count} characters**. Game selection is disabled.",
         color=0x3498DB,
     )
     embed.set_footer(text=f"Abilities: {len(ABILITIES)} • Floors: {len(FLOORS)} • Towers: {len(TOWERS)}")
@@ -5275,10 +5306,10 @@ def build_dex_list_embed(game: dict, chars: list[dict], page: int) -> discord.Em
     blocks = []
     for c in chunk:
         el = c.get("element", "Physical")
-        path = c.get("path", "-")
+        path_line = f" • Path: {c['path']}" if c.get("path") else ""
         blocks.append(
             f"**{c['name']}**\n"
-            f"{el_icon(el)} {el} • {path}\n"
+            f"{el_icon(el)} {el}{path_line}\n"
             f"{_dex_stats_line(c)}"
         )
 
@@ -5295,7 +5326,7 @@ def build_dex_list_embed(game: dict, chars: list[dict], page: int) -> discord.Em
 
 def build_dex_detail_embed(char: dict) -> discord.Embed:
     el = normalize_element(char.get("element")) or char.get("element", "Physical")
-    path = char.get("path", "-")
+    path_line = f" • **{char['path']}**" if char.get("path") else ""
     skill_name, skill_desc = _dex_ability_info(char.get("skill"))
     ult_name, ult_desc = _dex_ability_info(char.get("ultimate"))
     weak_txt = format_element_list(ELEMENT_WEAK_VS.get(el, []))
@@ -5303,7 +5334,7 @@ def build_dex_detail_embed(char: dict) -> discord.Embed:
     embed = discord.Embed(
         title=char["name"],
         description=(
-            f"{el_icon(el)} **{el}** • **{path}**\n"
+            f"{el_icon(el)} **{el}**{path_line}\n"
             f"Weak vs.: {weak_txt}\n"
             f"{_dex_stats_line(char)}"
         ),
@@ -5662,28 +5693,24 @@ async def banner(ctx, *, query: str | None = None):
     bid = None
     if query:
         q_clean = query.strip()
-        if q_clean.lower() in GAMES:
-            game = resolve_game(q_clean.lower())
-        else:
-            if not game:
-                await ctx.send(f"Unknown game `{DEFAULT_GAME}`.")
-                return
-            if not get_game_banners(game):
-                await ctx.send(f"No `banners` configuration found for **{game['name']}**.")
-                return
-            bid, _ = resolve_banner(game, q_clean)
-            if not bid:
-                await ctx.send(
-                    f"Banner `{q_clean}` not found. Options: "
-                    f"`standard`, `stellaron_hunter` (`sh`), `herta_space_station` (`hss`)."
-                )
-                return
+        if not game:
+            await ctx.send("The shared collection is unavailable.")
+            return
+        if not get_game_banners(game):
+            await ctx.send("No banner configuration is available.")
+            return
+        bid, _ = resolve_banner(game, q_clean)
+        if not bid:
+            await ctx.send(
+                f"Banner `{q_clean}` not found. Use `{PREFIX}banner` to browse available banners."
+            )
+            return
 
     if not game:
-        await ctx.send(f"Unknown game `{DEFAULT_GAME}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
     if not get_game_banners(game):
-        await ctx.send(f"No `banners` configuration found for **{game['name']}**.")
+        await ctx.send("No banner configuration is available.")
         return
 
     with sqlite3.connect(DB_PATH) as conn:
@@ -5695,17 +5722,17 @@ async def banner(ctx, *, query: str | None = None):
 
     view = BannerView(ctx.author.id, game["id"], active_id=bid)
     view.message = await ctx.send(
-        content=f"{ICONS['target']} **Banner — {game['name']}**",
+        content=f"{ICONS['target']} **Banner**",
         embed=build_banner_embed(ctx.author, game, view_banner_id=bid),
         view=view,
     )
 
 # ---------- Pull Commands ----------
 @bot.command(name="pull", aliases=["warp"])
-async def pull(ctx, game_id: str = DEFAULT_GAME):
-    game = resolve_game(game_id)
+async def pull(ctx):
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
     embed, file_obj, err = execute_pull_one(ctx.author, game)
     if err:
@@ -5719,10 +5746,10 @@ async def pull(ctx, game_id: str = DEFAULT_GAME):
 
 
 @bot.command(name="pull10", aliases=["warp10"])
-async def pull10(ctx, game_id: str = DEFAULT_GAME):
-    game = resolve_game(game_id)
+async def pull10(ctx):
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
     embed, file_obj, err = execute_pull_ten(ctx.author, game)
     if err:
@@ -5987,15 +6014,12 @@ async def ascend_char(ctx, *, args: str):
 # ---------- Roster / Inventory & View ----------
 @bot.command(name="roster", aliases=["inventory", "inv", "box"])
 async def roster(ctx, *args):
-    game_id = DEFAULT_GAME
     page = 1
     show_missing = False
 
     for arg in args:
         a = arg.lower()
-        if a in GAMES:
-            game_id = a
-        elif a in ("missing", "unowned"):
+        if a in ("missing", "unowned"):
             show_missing = True
         elif a.isdigit():
             page = max(1, int(arg))
@@ -6006,9 +6030,9 @@ async def roster(ctx, *args):
             )
             return
 
-    game = resolve_game(game_id)
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
 
     embed, cur_page, total_pages = build_roster_embed(
@@ -6019,7 +6043,7 @@ async def roster(ctx, *args):
             jades = get_jades(conn, ctx.author.id, game["id"])
             conn.commit()
         await ctx.send(
-            f"Your **{game['name']}** roster is empty. Pull with `{PREFIX}pull` or `{PREFIX}pull10` "
+            f"Your roster is empty. Pull with `{PREFIX}pull` or `{PREFIX}pull10` "
             f"(you have {ICONS['jade']} **`{jades:,}`** Jades)!"
         )
         return
@@ -6053,7 +6077,6 @@ async def card(ctx, *, query: str):
 
             embed, file_obj = build_character_embed(
                 c,
-                game,
                 footer_text=f"{owned_text} • Back: {PREFIX}roster",
                 copies=copies,
                 level=lvl,
@@ -6135,7 +6158,7 @@ async def pity(ctx, *, query: str | None = None):
             f"{ICONS['star']} **5★ Pity:** `{pity_5}/{game['pity']['hard_5']}` (soft pity {game['pity']['soft_5']})\n"
             f"{ICONS['shard']} **4★ Pity:** `{pity_4}/{game['pity']['hard_4']}`\n"
             f"{ICONS['target']} **Guaranteed Featured:** `{'Yes' if guaranteed_5 else 'No (50/50)'}`\n"
-            f"{ICONS['jade']} **Stellar Jades:** `{jades:,}` ({ICONS['ticket']} `{jades // PULL_COST}` pulls)"
+            f"{ICONS['jade']} **Jades:** `{jades:,}` ({ICONS['ticket']} `{jades // PULL_COST}` pulls)"
         ),
         color=0xF1C40F,
     )
@@ -6150,10 +6173,10 @@ async def pity(ctx, *, query: str | None = None):
 
 # ---------- Team Builder ----------
 @bot.group(name="team", invoke_without_command=True)
-async def team(ctx, game_id: str = DEFAULT_GAME):
-    game = resolve_game(game_id)
+async def team(ctx):
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
     char_map = {c["id"]: c for c in game.get("characters", [])}
     with sqlite3.connect(DB_PATH) as conn:
@@ -6184,7 +6207,7 @@ async def team(ctx, game_id: str = DEFAULT_GAME):
             lines.append(f"**Slot {slot}:** *(empty)*")
 
     embed = discord.Embed(
-        title=f"{ICONS['team']} {ctx.author.display_name}'s {game['name']} Team",
+        title=f"{ICONS['team']} {ctx.author.display_name}'s Team",
         description="\n".join(lines),
         color=0x3498DB,
     )
@@ -6293,8 +6316,8 @@ async def list_floors(ctx, *, query: str | None = None):
 
 
 @bot.command(name="floor")
-async def run_floor(ctx, floor_num: int, game_id: str = DEFAULT_GAME):
-    await start_floor_battle(ctx.channel, ctx.author, floor_num, game_id)
+async def run_floor(ctx, floor_num: int):
+    await start_floor_battle(ctx.channel, ctx.author, floor_num, DEFAULT_GAME)
 
 def _element_chars(game: dict, element: str) -> list[dict]:
     return sorted(
@@ -6489,7 +6512,7 @@ async def admin_group(ctx):
             f"`{PREFIX}admin resetquest @user [daily|weekly]` — Reset specific quest cooldowns\n"
             f"`{PREFIX}admin announce <code> <jades> <shards> <hours|0> <claims|0> <message>` — DM a redeem campaign\n"
             f"`{PREFIX}admin resetraid @user` — Reset raid cooldowns & refill entries (5/5)\n"
-            f"`{PREFIX}admin resettower [game]` — Force-roll Tower rotation to a new season\n"
+            f"`{PREFIX}admin resettower` — Force-roll Tower rotation to a new season\n"
             f"`{PREFIX}admin wipe @user` — Delete all player data"
         ),
         color=0xE74C3C,
@@ -6610,7 +6633,7 @@ async def admin_announce(
     )
     reward_lines = []
     if jades:
-        reward_lines.append(f"{ICONS['jade']} **{jades:,} Stellar Jades**")
+        reward_lines.append(f"{ICONS['jade']} **{jades:,} Jades**")
     if shards:
         reward_lines.append(f"{ICONS['shard']} **{shards:,} {SHARD_ITEM}**")
     announcement.add_field(
@@ -6693,7 +6716,7 @@ async def admin_givejade(ctx, member: discord.Member, amount: int):
 
     sign = "+" if amount >= 0 else ""
     await ctx.send(
-        f"{ICONS['cleared']} {ICONS['jade']} **`{sign}{amount:,}`** Stellar Jades for {member.mention} "
+        f"{ICONS['cleared']} {ICONS['jade']} **`{sign}{amount:,}`** Jades for {member.mention} "
         f"*(new balance: **`{new_bal:,}`**)*."
     )
 
@@ -6817,10 +6840,10 @@ async def admin_resetquest(ctx: commands.Context, member: discord.Member, period
 
 @admin_group.command(name="resettower", aliases=["rerolltower"])
 @is_bot_admin()
-async def admin_resettower(ctx, game_id: str = DEFAULT_GAME):
-    game = resolve_game(game_id)
+async def admin_resettower(ctx):
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -6913,22 +6936,22 @@ async def admin_wipe(ctx, member: discord.Member):
     await ctx.send(f"{ICONS['cleared']} Wiped all **{game['name']}** data for {member.mention}.")
 
 @bot.command(name="towers", aliases=["towerlist"])
-async def list_towers(ctx, page: int = 1, game_id: str = DEFAULT_GAME):
-    game = resolve_game(game_id)
+async def list_towers(ctx, page: int = 1):
+    game = resolve_game(DEFAULT_GAME)
     if not game or not game.get("characters"):
-        await ctx.send(f"Game `{game_id}` tidak ditemukan atau belum punya karakter.")
+        await ctx.send("The shared collection is unavailable or has no characters yet.")
         return
     view = TowersView(ctx.author.id, game["id"], page=page)
     view.message = await ctx.send(embed=view.last_embed, view=view)
 
 @bot.command(name="tower")
-async def run_tower(ctx, tower_num: int, difficulty: str | None = None, game_id: str = DEFAULT_GAME):
+async def run_tower(ctx, tower_num: int, difficulty: str | None = None):
     if tower_num < 1 or tower_num > TOWER_COUNT:
         await ctx.send(f"Tower harus di antara `1` dan `{TOWER_COUNT}`.")
         return
-    game = resolve_game(game_id)
+    game = resolve_game(DEFAULT_GAME)
     if not game:
-        await ctx.send(f"Unknown game `{game_id}`.")
+        await ctx.send("The shared collection is unavailable.")
         return
 
     # Kalau difficulty tidak diketik, langsung buka menu 4 tombol difficulty
@@ -7078,7 +7101,7 @@ HELP_CATEGORIES = {
             ("pull", "", "Pull 1× on the active banner"),
             ("pull10", "", "Pull 10× on the active banner"),
             ("pity", "", "Check 5★/4★ pity count & 50/50 status"),
-            ("games", "", "List available games"),
+            ("games", "", "View the shared collection and character count"),
         ],
     },
     "roster": {
@@ -7148,12 +7171,12 @@ HELP_CATEGORIES = {
         "field_name": f"{ICONS['wallet']} Economy & General",
         "commands": [
             ("daily", "", "Claim daily reward & streak bonus"),
-            ("balance", "", "Check your Stellar Jades & Shard balance"),
+            ("balance", "", "Check your Jades & Shard balance"),
             ("redeem", "<code>", "Redeem a registered player's promotional code once"),
             ("help", "[command]", "Show this command guide"),
             ("cooldown", "", "Check active cooldowns & raid entries"),
-            ("profile", "[@user] [game]", "View profile, economy, progression, & active team"),
-            ("setfav", "[game] <char|clear>", f"Set showcase character for {PREFIX}profile"),
+            ("profile", "[@user]", "View profile, economy, progression, & active team"),
+            ("setfav", "<char|clear>", f"Set showcase character for {PREFIX}profile"),
             ("quest", "[daily|weekly]", "View & claim Daily and Weekly Quests"),
         ],
     },
