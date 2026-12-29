@@ -13,7 +13,7 @@
     }
   },
   "featured_5": "1005",
-  "default_banner": "yinlin",
+  "default_banner": "huanglong",
   "standard_5": ["1101", "1003", "1211", "1104", "8002", "1004", "1107"],
   "banners": {
     "standard": {
@@ -102,18 +102,6 @@
       "featured_5": [],
       "standard_5": ["ww_calcharo", "ww_encore", "ww_jianxin", "ww_lingyang", "ww_verina"],
       "has_5050": false
-    },
-    "yinlin": {
-      "name": "Yinlin Banner",
-      "game_id": "wuthering_waves",
-      "type": "limited",
-      "pity_group": "limited",
-      "aliases": ["yinlin", "yin"],
-      "color": "8E44AD",
-      "emoji": "⚡",
-      "featured_5": ["ww_yinlin"],
-      "standard_5": ["ww_calcharo", "ww_encore", "ww_jianxin", "ww_lingyang", "ww_verina"],
-      "has_5050": true
     },
     "huanglong": {
       "name": "Huanglong Limited Banner",
