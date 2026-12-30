@@ -881,7 +881,7 @@ def _apply_damage(
         elif target.e6_revive:
             target.hp = 1
             target.e6_revive = False
-            state.log(f"★ **Vesper 6** saves **{target.name}** at 1 HP!", highlight=True)
+            state.log(f"★ **Vestige 6** saves **{target.name}** at 1 HP!", highlight=True)
         else:
             target.hp = 0
             target.alive = False

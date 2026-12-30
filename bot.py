@@ -4207,7 +4207,7 @@ class PullAgainView(OwnerView):
 def filter_roster_owned(
     owned: list[tuple[dict, int, int, int]],
     element_filter: str | None = None,
-    vesper_filter: int | None = None,
+    vestige_filter: int | None = None,
 ) -> list[tuple[dict, int, int, int]]:
     filtered: list[tuple[dict, int, int, int]] = []
     for row in owned:
@@ -4217,8 +4217,8 @@ def filter_roster_owned(
             and normalize_element(char.get("element")) != element_filter
         ):
             continue
-        vesper = min(max(0, int(copies) - 1), MAX_EIDOLON)
-        if vesper_filter is not None and vesper != vesper_filter:
+        vestige = min(max(0, int(copies) - 1), MAX_EIDOLON)
+        if vestige_filter is not None and vestige != vestige_filter:
             continue
         filtered.append(row)
     return filtered
@@ -4230,7 +4230,7 @@ def build_roster_embed(
     page: int = 1,
     show_missing: bool = False,
     element_filter: str | None = None,
-    vesper_filter: int | None = None,
+    vestige_filter: int | None = None,
 ) -> tuple[discord.Embed | None, int, int]:
     all_chars = game.get("characters", [])
     char_map = {c["id"]: c for c in all_chars}
@@ -4292,14 +4292,14 @@ def build_roster_embed(
     if not all_owned and not item_rows:
         return None, 1, 1
 
-    owned = filter_roster_owned(all_owned, element_filter, vesper_filter)
+    owned = filter_roster_owned(all_owned, element_filter, vestige_filter)
     owned.sort(key=lambda x: (-x[0]["rarity"], -x[2], x[0]["name"]))
     total_copies = sum(copies for _, copies, _, _ in all_owned)
     filter_labels = []
     if element_filter is not None:
         filter_labels.append(element_filter)
-    if vesper_filter is not None:
-        filter_labels.append(f"V{vesper_filter}")
+    if vestige_filter is not None:
+        filter_labels.append(f"V{vestige_filter}")
     filter_summary = " • ".join(filter_labels)
 
     per_page = 5
@@ -4382,7 +4382,7 @@ class RosterView(OwnerView):
         total_pages: int,
         show_missing: bool = False,
         element_filter: str | None = None,
-        vesper_filter: int | None = None,
+        vestige_filter: int | None = None,
     ):
         super().__init__(owner_id, timeout=VIEW_TIMEOUT)
         self.game_id = game_id
@@ -4390,7 +4390,7 @@ class RosterView(OwnerView):
         self.total_pages = total_pages
         self.show_missing = show_missing
         self.element_filter = element_filter
-        self.vesper_filter = vesper_filter
+        self.vestige_filter = vestige_filter
         self._sync_buttons()
 
     def _sync_buttons(self) -> None:
@@ -4398,7 +4398,7 @@ class RosterView(OwnerView):
         self.page_btn.label = f"{self.page}/{self.total_pages}"
         self.next_btn.disabled = self.page >= self.total_pages
         has_filters = (
-            self.element_filter is not None or self.vesper_filter is not None
+            self.element_filter is not None or self.vestige_filter is not None
         )
         if has_filters:
             self.toggle_btn.label = "Filtered"
@@ -4422,7 +4422,7 @@ class RosterView(OwnerView):
             page=self.page,
             show_missing=self.show_missing,
             element_filter=self.element_filter,
-            vesper_filter=self.vesper_filter,
+            vestige_filter=self.vestige_filter,
         )
         if embed is None:
             disable_all_buttons(self)
@@ -5166,10 +5166,20 @@ async def redeem_cmd(ctx: commands.Context, *, code: str):
         reward_lines.append(f"{ICONS['jade']} **+{reward['jades']:,} Jades**")
     if reward["shards"]:
         reward_lines.append(f"{ICONS['shard']} **+{reward['shards']:,} {SHARD_ITEM}**")
-    message = str(reward["message"])
+    message = str(reward.get("message") or "").strip()
+    embed = discord.Embed(
+        title=f"🎉 Code {normalized_code} Redeemed!",
+        description=message or None,
+        color=0x5DADE2,
+    )
+    embed.add_field(
+        name="Rewards Received",
+        value="\n".join(reward_lines) if reward_lines else "None",
+        inline=False,
+    )
     await ctx.send(
-        f"🎉 Code `{normalized_code}` redeemed successfully!\n"
-        + "\n".join(reward_lines)
+        embed=embed,
+        allowed_mentions=discord.AllowedMentions.none(),
     )
 
 
@@ -6869,7 +6879,7 @@ async def roster(ctx, *args):
     page = 1
     show_missing = False
     element_filter = None
-    vesper_filter = None
+    vestige_filter = None
     idx = 0
 
     while idx < len(args):
@@ -6894,39 +6904,39 @@ async def roster(ctx, *args):
                 )
                 return
             idx += 1
-        elif a in ("-v", "--vesper"):
+        elif a in ("-v", "-vestige", "--vestige"):
             if idx + 1 >= len(args):
                 await ctx.send(
-                    f"Missing Vesper rank. Use `{PREFIX}inv -v 6` "
+                    f"Missing Vestige rank. Use `{PREFIX}inv -vestige 6` "
                     f"(valid range: 0-{MAX_EIDOLON})."
                 )
                 return
             try:
-                vesper_filter = int(args[idx + 1])
+                vestige_filter = int(args[idx + 1])
             except ValueError:
                 await ctx.send(
-                    f"Invalid Vesper rank `{args[idx + 1]}`. "
+                    f"Invalid Vestige rank `{args[idx + 1]}`. "
                     f"Use a number from `0` to `{MAX_EIDOLON}`."
                 )
                 return
-            if not 0 <= vesper_filter <= MAX_EIDOLON:
+            if not 0 <= vestige_filter <= MAX_EIDOLON:
                 await ctx.send(
-                    f"Vesper rank must be from `0` to `{MAX_EIDOLON}`."
+                    f"Vestige rank must be from `0` to `{MAX_EIDOLON}`."
                 )
                 return
             idx += 1
         else:
             await ctx.send(
                 f"Unknown option `{arg}`. Try `{PREFIX}inv`, `{PREFIX}inv 2`, "
-                f"`{PREFIX}inv -e neutral`, `{PREFIX}inv -v 6`, "
+                f"`{PREFIX}inv -e neutral`, `{PREFIX}inv -vestige 6`, "
                 f"`{PREFIX}inv missing`, or `{PREFIX}view <name>`."
             )
             return
         idx += 1
 
-    if show_missing and (element_filter is not None or vesper_filter is not None):
+    if show_missing and (element_filter is not None or vestige_filter is not None):
         await ctx.send(
-            "Element and Vesper filters apply to owned inventory; "
+            "Element and Vestige filters apply to owned inventory; "
             f"they cannot be combined with `{PREFIX}inv missing`."
         )
         return
@@ -6942,7 +6952,7 @@ async def roster(ctx, *args):
         page=page,
         show_missing=show_missing,
         element_filter=element_filter,
-        vesper_filter=vesper_filter,
+        vestige_filter=vestige_filter,
     )
     if embed is None:
         with sqlite3.connect(DB_PATH) as conn:
@@ -6961,7 +6971,7 @@ async def roster(ctx, *args):
         total_pages,
         show_missing=show_missing,
         element_filter=element_filter,
-        vesper_filter=vesper_filter,
+        vestige_filter=vestige_filter,
     )
     view.message = await ctx.send(embed=embed, view=view)
 
@@ -8088,7 +8098,7 @@ HELP_CATEGORIES = {
         "emoji": "📦",
         "field_name": f"{ICONS['box']} Characters & Progress",
         "commands": [
-            ("roster", "[-e element] [-v rank] [page]", "Filter your owned collection by element or Vesper rank"),
+            ("roster", "[-e element] [-vestige rank] [page]", "Filter your owned collection by element or Vestige rank"),
             ("dex", "[name]", "Browse all characters, stats, skills, & ults"),
             ("card", "<name>", "View a character's detail card"),
             ("abilities", "", "List all available skills & ultimates"),

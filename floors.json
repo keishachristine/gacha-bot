@@ -26,7 +26,7 @@
         {
           "name": "March 7th",
           "element": "Ice",
-          "weaknesses": ["Fire", "Lightning"],
+          "weaknesses": ["Fire", "Neutral"],
           "hp": 1060,
           "atk": 480,
           "def": 470,
@@ -44,7 +44,7 @@
         {
           "name": "Arlan",
           "element": "Lightning",
-          "weaknesses": ["Neutral", "Ice"],
+          "weaknesses": ["Fire", "Ice"],
           "hp": 1020,
           "atk": 520,
           "def": 340,
@@ -62,7 +62,7 @@
         {
           "name": "Asta",
           "element": "Fire",
-          "weaknesses": ["Ice", "Dark"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 1180,
           "atk": 525,
           "def": 440,
@@ -80,7 +80,7 @@
         {
           "name": "Herta",
           "element": "Ice",
-          "weaknesses": ["Fire", "Lightning"],
+          "weaknesses": ["Fire", "Neutral"],
           "hp": 1260,
           "atk": 565,
           "def": 420,
@@ -98,7 +98,7 @@
         {
           "name": "Trailblazer (Destruction)",
           "element": "Neutral",
-          "weaknesses": ["Fire", "Ice", "Dark"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 1420,
           "atk": 600,
           "def": 460,
@@ -116,7 +116,7 @@
         {
           "name": "Himeko",
           "element": "Fire",
-          "weaknesses": ["Neutral", "Ice", "Lightning"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 1520,
           "atk": 660,
           "def": 450,
@@ -134,7 +134,7 @@
         {
           "name": "Welt",
           "element": "Light",
-          "weaknesses": ["Neutral", "Ice", "Lightning"],
+          "weaknesses": ["Dark"],
           "hp": 1680,
           "atk": 635,
           "def": 490,
@@ -152,7 +152,7 @@
         {
           "name": "Dr. Ratio",
           "element": "Light",
-          "weaknesses": ["Fire", "Lightning", "Dark"],
+          "weaknesses": ["Dark"],
           "hp": 1840,
           "atk": 700,
           "def": 475,
@@ -170,7 +170,7 @@
         {
           "name": "Ruan Mei",
           "element": "Ice",
-          "weaknesses": ["Fire", "Lightning", "Light"],
+          "weaknesses": ["Fire", "Neutral"],
           "hp": 2020,
           "atk": 670,
           "def": 510,
@@ -188,7 +188,7 @@
         {
           "name": "The Herta",
           "element": "Ice",
-          "weaknesses": ["Fire", "Lightning", "Light"],
+          "weaknesses": ["Fire", "Neutral"],
           "hp": 2380,
           "atk": 735,
           "def": 525,
@@ -206,7 +206,7 @@
         {
           "name": "Hook",
           "element": "Fire",
-          "weaknesses": ["Neutral", "Ice", "Wind"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 2560,
           "atk": 745,
           "def": 490,
@@ -224,7 +224,7 @@
         {
           "name": "Sampo",
           "element": "Wind",
-          "weaknesses": ["Fire", "Lightning", "Dark"],
+          "weaknesses": ["Ice", "Lightning"],
           "hp": 2680,
           "atk": 775,
           "def": 520,
@@ -242,7 +242,7 @@
         {
           "name": "Natasha",
           "element": "Neutral",
-          "weaknesses": ["Ice", "Lightning", "Dark"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 2860,
           "atk": 720,
           "def": 560,
@@ -260,7 +260,7 @@
         {
           "name": "Pela",
           "element": "Ice",
-          "weaknesses": ["Fire", "Lightning", "Neutral"],
+          "weaknesses": ["Fire", "Neutral"],
           "hp": 2940,
           "atk": 805,
           "def": 555,
@@ -278,7 +278,7 @@
         {
           "name": "Serval",
           "element": "Lightning",
-          "weaknesses": ["Fire", "Ice", "Neutral"],
+          "weaknesses": ["Fire", "Ice"],
           "hp": 3080,
           "atk": 875,
           "def": 530,
@@ -296,7 +296,7 @@
         {
           "name": "Luka",
           "element": "Neutral",
-          "weaknesses": ["Fire", "Lightning", "Wind"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 3220,
           "atk": 895,
           "def": 585,
@@ -314,7 +314,7 @@
         {
           "name": "Lynx",
           "element": "Dark",
-          "weaknesses": ["Ice", "Lightning", "Neutral"],
+          "weaknesses": ["Light"],
           "hp": 3400,
           "atk": 815,
           "def": 625,
@@ -332,7 +332,7 @@
         {
           "name": "Seele",
           "element": "Dark",
-          "weaknesses": ["Lightning", "Wind", "Light"],
+          "weaknesses": ["Light"],
           "hp": 3580,
           "atk": 960,
           "def": 590,
@@ -350,7 +350,7 @@
         {
           "name": "Trailblazer (Preservation)",
           "element": "Fire",
-          "weaknesses": ["Ice", "Neutral", "Dark"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 3980,
           "atk": 930,
           "def": 690,
@@ -368,7 +368,7 @@
         {
           "name": "Clara",
           "element": "Neutral",
-          "weaknesses": ["Ice", "Lightning", "Dark"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 4160,
           "atk": 1045,
           "def": 635,
@@ -386,7 +386,7 @@
         {
           "name": "Gepard",
           "element": "Ice",
-          "weaknesses": ["Fire", "Lightning", "Light"],
+          "weaknesses": ["Fire", "Neutral"],
           "hp": 4520,
           "atk": 970,
           "def": 785,
@@ -404,7 +404,7 @@
         {
           "name": "Bronya",
           "element": "Wind",
-          "weaknesses": ["Neutral", "Fire", "Light"],
+          "weaknesses": ["Ice", "Lightning"],
           "hp": 4860,
           "atk": 1060,
           "def": 710,
@@ -422,7 +422,7 @@
         {
           "name": "Guinaifen",
           "element": "Fire",
-          "weaknesses": ["Neutral", "Wind", "Ice"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 5120,
           "atk": 1085,
           "def": 690,
@@ -440,7 +440,7 @@
         {
           "name": "Sushang",
           "element": "Neutral",
-          "weaknesses": ["Lightning", "Wind", "Fire"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 5340,
           "atk": 1125,
           "def": 705,
@@ -458,7 +458,7 @@
         {
           "name": "Qingque",
           "element": "Dark",
-          "weaknesses": ["Light", "Lightning", "Wind"],
+          "weaknesses": ["Light"],
           "hp": 5560,
           "atk": 1165,
           "def": 725,
@@ -476,7 +476,7 @@
         {
           "name": "March 7th (The Hunt)",
           "element": "Light",
-          "weaknesses": ["Dark", "Fire", "Ice"],
+          "weaknesses": ["Dark"],
           "hp": 5820,
           "atk": 1190,
           "def": 740,
@@ -494,7 +494,7 @@
         {
           "name": "Tingyun",
           "element": "Lightning",
-          "weaknesses": ["Fire", "Ice", "Wind"],
+          "weaknesses": ["Fire", "Ice"],
           "hp": 6040,
           "atk": 1175,
           "def": 745,
@@ -512,7 +512,7 @@
         {
           "name": "Yukong",
           "element": "Light",
-          "weaknesses": ["Dark", "Ice", "Wind"],
+          "weaknesses": ["Dark"],
           "hp": 6300,
           "atk": 1225,
           "def": 755,
@@ -530,7 +530,7 @@
         {
           "name": "Hanya",
           "element": "Neutral",
-          "weaknesses": ["Lightning", "Wind", "Ice"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 6540,
           "atk": 1245,
           "def": 765,
@@ -548,7 +548,7 @@
         {
           "name": "Xueyi",
           "element": "Dark",
-          "weaknesses": ["Light", "Ice", "Lightning"],
+          "weaknesses": ["Light"],
           "hp": 6780,
           "atk": 1285,
           "def": 780,
@@ -566,7 +566,7 @@
         {
           "name": "Moze",
           "element": "Lightning",
-          "weaknesses": ["Fire", "Ice", "Neutral"],
+          "weaknesses": ["Fire", "Ice"],
           "hp": 6980,
           "atk": 1320,
           "def": 760,
@@ -584,7 +584,7 @@
         {
           "name": "Bailu",
           "element": "Lightning",
-          "weaknesses": ["Fire", "Ice", "Dark"],
+          "weaknesses": ["Fire", "Ice"],
           "hp": 7420,
           "atk": 1245,
           "def": 825,
@@ -602,7 +602,7 @@
         {
           "name": "Yanqing",
           "element": "Ice",
-          "weaknesses": ["Fire", "Neutral", "Lightning"],
+          "weaknesses": ["Fire", "Neutral"],
           "hp": 7560,
           "atk": 1390,
           "def": 810,
@@ -620,7 +620,7 @@
         {
           "name": "Huohuo",
           "element": "Wind",
-          "weaknesses": ["Ice", "Lightning", "Dark"],
+          "weaknesses": ["Ice", "Lightning"],
           "hp": 7980,
           "atk": 1300,
           "def": 865,
@@ -638,7 +638,7 @@
         {
           "name": "Luocha",
           "element": "Light",
-          "weaknesses": ["Dark", "Wind", "Neutral"],
+          "weaknesses": ["Dark"],
           "hp": 8240,
           "atk": 1395,
           "def": 850,
@@ -656,7 +656,7 @@
         {
           "name": "Lingsha",
           "element": "Fire",
-          "weaknesses": ["Neutral", "Wind", "Dark"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 8520,
           "atk": 1385,
           "def": 885,
@@ -674,7 +674,7 @@
         {
           "name": "Jiaoqiu",
           "element": "Fire",
-          "weaknesses": ["Neutral", "Wind", "Light"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 8800,
           "atk": 1440,
           "def": 900,
@@ -692,7 +692,7 @@
         {
           "name": "Yunli",
           "element": "Neutral",
-          "weaknesses": ["Lightning", "Wind", "Dark"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 9180,
           "atk": 1520,
           "def": 935,
@@ -710,7 +710,7 @@
         {
           "name": "Fugue",
           "element": "Fire",
-          "weaknesses": ["Neutral", "Wind", "Lightning"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 9380,
           "atk": 1495,
           "def": 955,
@@ -728,7 +728,7 @@
         {
           "name": "Fu Xuan",
           "element": "Dark",
-          "weaknesses": ["Light", "Wind", "Lightning"],
+          "weaknesses": ["Light"],
           "hp": 9960,
           "atk": 1410,
           "def": 1085,
@@ -746,7 +746,7 @@
         {
           "name": "Dan Heng (Imbibitor Lunae)",
           "element": "Light",
-          "weaknesses": ["Dark", "Ice", "Lightning"],
+          "weaknesses": ["Dark"],
           "hp": 9980,
           "atk": 1610,
           "def": 945,
@@ -764,7 +764,7 @@
         {
           "name": "Feixiao",
           "element": "Wind",
-          "weaknesses": ["Ice", "Lightning", "Fire"],
+          "weaknesses": ["Ice", "Lightning"],
           "hp": 10220,
           "atk": 1645,
           "def": 965,
@@ -782,7 +782,7 @@
         {
           "name": "Jingliu",
           "element": "Ice",
-          "weaknesses": ["Fire", "Neutral", "Dark"],
+          "weaknesses": ["Fire", "Neutral"],
           "hp": 10540,
           "atk": 1675,
           "def": 990,
@@ -800,7 +800,7 @@
         {
           "name": "Jing Yuan",
           "element": "Lightning",
-          "weaknesses": ["Fire", "Ice", "Dark"],
+          "weaknesses": ["Fire", "Ice"],
           "hp": 11080,
           "atk": 1710,
           "def": 1030,
@@ -818,7 +818,7 @@
         {
           "name": "Gallagher",
           "element": "Fire",
-          "weaknesses": ["Neutral", "Wind", "Ice"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 11520,
           "atk": 1660,
           "def": 1015,
@@ -836,7 +836,7 @@
         {
           "name": "Misha",
           "element": "Ice",
-          "weaknesses": ["Fire", "Neutral", "Lightning"],
+          "weaknesses": ["Fire", "Neutral"],
           "hp": 11780,
           "atk": 1745,
           "def": 1005,
@@ -854,7 +854,7 @@
         {
           "name": "Acheron",
           "element": "Lightning",
-          "weaknesses": ["Fire", "Ice", "Dark"],
+          "weaknesses": ["Fire", "Ice"],
           "hp": 12120,
           "atk": 1825,
           "def": 1045,
@@ -872,7 +872,7 @@
         {
           "name": "Archer",
           "element": "Dark",
-          "weaknesses": ["Light", "Ice", "Lightning"],
+          "weaknesses": ["Light"],
           "hp": 12460,
           "atk": 1835,
           "def": 1075,
@@ -890,7 +890,7 @@
         {
           "name": "Argenti",
           "element": "Neutral",
-          "weaknesses": ["Lightning", "Wind", "Fire"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 12680,
           "atk": 1910,
           "def": 1030,
@@ -908,7 +908,7 @@
         {
           "name": "Aventurine",
           "element": "Light",
-          "weaknesses": ["Dark", "Ice", "Wind"],
+          "weaknesses": ["Dark"],
           "hp": 13240,
           "atk": 1765,
           "def": 1215,
@@ -926,7 +926,7 @@
         {
           "name": "Black Swan",
           "element": "Wind",
-          "weaknesses": ["Ice", "Lightning", "Fire"],
+          "weaknesses": ["Ice", "Lightning"],
           "hp": 13380,
           "atk": 1935,
           "def": 1110,
@@ -944,7 +944,7 @@
         {
           "name": "Boothill",
           "element": "Neutral",
-          "weaknesses": ["Lightning", "Wind", "Dark"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 13720,
           "atk": 1970,
           "def": 1105,
@@ -962,7 +962,7 @@
         {
           "name": "Rappa",
           "element": "Light",
-          "weaknesses": ["Dark", "Fire", "Ice"],
+          "weaknesses": ["Dark"],
           "hp": 13960,
           "atk": 2045,
           "def": 1130,
@@ -980,7 +980,7 @@
         {
           "name": "Robin",
           "element": "Neutral",
-          "weaknesses": ["Lightning", "Wind", "Ice"],
+          "weaknesses": ["Lightning", "Wind"],
           "hp": 14420,
           "atk": 1995,
           "def": 1165,
@@ -998,7 +998,7 @@
         {
           "name": "Sunday",
           "element": "Light",
-          "weaknesses": ["Dark", "Lightning", "Wind"],
+          "weaknesses": ["Dark"],
           "hp": 14760,
           "atk": 2030,
           "def": 1200,
@@ -1016,7 +1016,7 @@
         {
           "name": "Saber",
           "element": "Wind",
-          "weaknesses": ["Ice", "Lightning", "Neutral"],
+          "weaknesses": ["Ice", "Lightning"],
           "hp": 15140,
           "atk": 2075,
           "def": 1265,
@@ -1034,7 +1034,7 @@
         {
           "name": "Sparkle",
           "element": "Dark",
-          "weaknesses": ["Light", "Wind", "Neutral"],
+          "weaknesses": ["Light"],
           "hp": 15680,
           "atk": 1990,
           "def": 1215,
@@ -1052,7 +1052,7 @@
         {
           "name": "The Dahlia",
           "element": "Fire",
-          "weaknesses": ["Neutral", "Wind", "Dark"],
+          "weaknesses": ["Wind", "Neutral"],
           "hp": 15820,
           "atk": 2125,
           "def": 1245,
@@ -1070,7 +1070,7 @@
         {
           "name": "Trailblazer (Harmony)",
           "element": "Light",
-          "weaknesses": ["Dark", "Fire", "Lightning"],
+          "weaknesses": ["Dark"],
           "hp": 16320,
           "atk": 2060,
           "def": 1340,
