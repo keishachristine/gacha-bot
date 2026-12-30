@@ -1516,6 +1516,329 @@
           "ultimate": "spotlight_encore"
         }
       ]
+    },
+    {
+      "floor": 24,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Lanterns Over Ragunna",
+      "enemies": [
+        {
+          "name": "Lumi",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice"],
+          "hp": 6300,
+          "atk": 1225,
+          "def": 755,
+          "spd": 110,
+          "skill": "slipstream_cut",
+          "ultimate": "overclock_override"
+        }
+      ]
+    },
+    {
+      "floor": 25,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Fortune Beneath the Waves",
+      "enemies": [
+        {
+          "name": "Youhu",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Neutral"],
+          "hp": 6600,
+          "atk": 1255,
+          "def": 770,
+          "spd": 100,
+          "skill": "tactical_gambit",
+          "ultimate": "renewal_wave"
+        }
+      ]
+    },
+    {
+      "floor": 26,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Thunder at the Golden City",
+      "enemies": [
+        {
+          "name": "Augusta",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice"],
+          "hp": 6900,
+          "atk": 1285,
+          "def": 785,
+          "spd": 101,
+          "skill": "gale_scabbard",
+          "ultimate": "sovereign_collapse"
+        }
+      ]
+    },
+    {
+      "floor": 27,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Captain of the Fool's Troupe",
+      "enemies": [
+        {
+          "name": "Brant",
+          "element": "Fire",
+          "weaknesses": ["Wind", "Neutral"],
+          "hp": 7200,
+          "atk": 1315,
+          "def": 805,
+          "spd": 103,
+          "skill": "field_triage",
+          "ultimate": "overclock_override"
+        }
+      ]
+    },
+    {
+      "floor": 28,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "The Fathomless Matriarch",
+      "enemies": [
+        {
+          "name": "Cantarella",
+          "element": "Dark",
+          "weaknesses": ["Light"],
+          "hp": 7500,
+          "atk": 1345,
+          "def": 820,
+          "spd": 102,
+          "skill": "cinder_hex",
+          "ultimate": "hollow_eclipse"
+        }
+      ]
+    },
+    {
+      "floor": 29,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Frostbound Opera",
+      "enemies": [
+        {
+          "name": "Carlotta",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Neutral"],
+          "hp": 7800,
+          "atk": 1375,
+          "def": 840,
+          "spd": 107,
+          "skill": "deadeye_parley",
+          "ultimate": "crimson_verdict"
+        }
+      ]
+    },
+    {
+      "floor": 30,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Cartethyia's Oath",
+      "enemies": [
+        {
+          "name": "Cartethyia",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 8100,
+          "atk": 1405,
+          "def": 855,
+          "spd": 103,
+          "skill": "blood_toll",
+          "ultimate": "complete_combustion"
+        }
+      ]
+    },
+    {
+      "floor": 31,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Silent Blade of the Abbey",
+      "enemies": [
+        {
+          "name": "Chisa",
+          "element": "Dark",
+          "weaknesses": ["Light"],
+          "hp": 8400,
+          "atk": 1435,
+          "def": 875,
+          "spd": 104,
+          "skill": "intellectual_midwifery",
+          "ultimate": "monochrome_finale"
+        }
+      ]
+    },
+    {
+      "floor": 32,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Ciaccona's Last Refrain",
+      "enemies": [
+        {
+          "name": "Ciaccona",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 8700,
+          "atk": 1465,
+          "def": 890,
+          "spd": 105,
+          "skill": "silver_cadence",
+          "ultimate": "halcyon_crescendo"
+        }
+      ]
+    },
+    {
+      "floor": 33,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Ashes of Septimont",
+      "enemies": [
+        {
+          "name": "Galbrena",
+          "element": "Fire",
+          "weaknesses": ["Wind", "Neutral"],
+          "hp": 9000,
+          "atk": 1495,
+          "def": 910,
+          "spd": 105,
+          "skill": "cinder_hex",
+          "ultimate": "pyre_nocturne"
+        }
+      ]
+    },
+    {
+      "floor": 34,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Moonlit Judgment",
+      "enemies": [
+        {
+          "name": "Iuno",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 9300,
+          "atk": 1525,
+          "def": 925,
+          "spd": 102,
+          "skill": "vesper_edict",
+          "ultimate": "seventh_canticle"
+        }
+      ]
+    },
+    {
+      "floor": 35,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Phoebe's Radiant Hymn",
+      "enemies": [
+        {
+          "name": "Phoebe",
+          "element": "Light",
+          "weaknesses": ["Dark"],
+          "hp": 9600,
+          "atk": 1555,
+          "def": 945,
+          "spd": 100,
+          "skill": "arc_surge",
+          "ultimate": "petals_to_stream"
+        }
+      ]
+    },
+    {
+      "floor": 36,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Phantom's Final Waltz",
+      "enemies": [
+        {
+          "name": "Phrolova",
+          "element": "Dark",
+          "weaknesses": ["Light"],
+          "hp": 9900,
+          "atk": 1585,
+          "def": 960,
+          "spd": 104,
+          "skill": "one_time_offer",
+          "ultimate": "told_ya_magic"
+        }
+      ]
+    },
+    {
+      "floor": 37,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "The Wandering Edge",
+      "enemies": [
+        {
+          "name": "Qiuyuan",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 10200,
+          "atk": 1615,
+          "def": 980,
+          "spd": 106,
+          "skill": "gale_scabbard",
+          "ultimate": "mirage_armory"
+        }
+      ]
+    },
+    {
+      "floor": 38,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Roccia's Masquerade",
+      "enemies": [
+        {
+          "name": "Roccia",
+          "element": "Dark",
+          "weaknesses": ["Light"],
+          "hp": 10500,
+          "atk": 1645,
+          "def": 995,
+          "spd": 103,
+          "skill": "velvet_bluff",
+          "ultimate": "curtain_call"
+        }
+      ]
+    },
+    {
+      "floor": 39,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Aero's Returning Echo",
+      "enemies": [
+        {
+          "name": "Rover (Aero)",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 10800,
+          "atk": 1675,
+          "def": 1015,
+          "spd": 103,
+          "skill": "field_triage",
+          "ultimate": "ashen_pact"
+        }
+      ]
+    },
+    {
+      "floor": 40,
+      "game_id": "wuthering_waves",
+      "map": "rinascita",
+      "name": "Sentinel of the Eternal City",
+      "enemies": [
+        {
+          "name": "Zani",
+          "element": "Light",
+          "weaknesses": ["Dark"],
+          "hp": 11080,
+          "atk": 1710,
+          "def": 1030,
+          "spd": 98,
+          "skill": "iron_reprisal",
+          "ultimate": "sentinel_protocol"
+        }
+      ]
     }
   ]
 }

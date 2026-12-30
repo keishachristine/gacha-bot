@@ -429,6 +429,13 @@ MAPS_BY_GAME = {
             "color": 0x2ECC71,
             "desc": "The Huanglong region of Solaris-3.",
         },
+        {
+            "id": "rinascita",
+            "name": "Rinascita",
+            "emoji": "🎭",
+            "color": 0x9B59B6,
+            "desc": "A nation of city-states, masked festivals, and ancient legends.",
+        },
     ],
 }
 
