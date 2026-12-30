@@ -3507,9 +3507,7 @@ def get_banner_rotation(
         return candidates, None
 
     now = datetime.now(timezone.utc)
-    phase_start = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(
-        days=now.weekday()
-    )
+    phase_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     phase_key = phase_start.isoformat()
     next_rotation_ts = int((phase_start + timedelta(days=1)).timestamp())
 
@@ -6155,7 +6153,7 @@ def build_banner_embed(
     is_active = bid == active_id and selected_game_id == active_game_id
     status_tag = "✅ **Active Banner**" if is_active else "👀 Preview"
     rotation_text = (
-        f"\nFeatured rotation resets <t:{rotation_ts}:R> (Mondays at 00:00 UTC)."
+        f"\nFeatured rotation resets <t:{rotation_ts}:R> (daily at 00:00 UTC)."
         if rotation_ts is not None
         else ""
     )
