@@ -1952,6 +1952,10 @@ async def execute_raid_attack(
                     track_quest(conn, user.id, game["id"], "raid_attack", 1)
 
                     if defeated_now:
+                        conn.execute(
+                            "DELETE FROM raid_attack_cd WHERE raid_id=?",
+                            (raid_id,),
+                        )
                         rows = conn.execute(
                             """
                             SELECT user_id, damage FROM raid_damage

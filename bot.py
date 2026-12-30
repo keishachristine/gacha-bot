@@ -917,6 +917,16 @@ def init_db():
                 PRIMARY KEY (user_id, game)
             )
         """)
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS banner_rotations (
+                game TEXT NOT NULL,
+                banner_id TEXT NOT NULL,
+                phase_start TEXT NOT NULL,
+                featured_ids TEXT NOT NULL,
+                PRIMARY KEY (game, banner_id)
+            )
+        """)
         init_quest_tables(conn)
         init_tower_tables(conn)
         init_guild_tables(conn)
@@ -3486,6 +3496,56 @@ def save_banner_pity(
     )
 
 
+def get_banner_rotation(
+    conn: sqlite3.Connection,
+    game_id: str,
+    banner_id: str,
+    banner: dict,
+) -> tuple[list[str], int | None]:
+    candidates = list(dict.fromkeys(banner.get("featured_5", [])))
+    if banner.get("type") == "standard" or not candidates:
+        return candidates, None
+
+    now = datetime.now(timezone.utc)
+    phase_start = now.replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(
+        days=now.weekday()
+    )
+    phase_key = phase_start.isoformat()
+    next_rotation_ts = int((phase_start + timedelta(days=7)).timestamp())
+
+    row = conn.execute(
+        "SELECT phase_start, featured_ids FROM banner_rotations WHERE game=? AND banner_id=?",
+        (game_id, banner_id),
+    ).fetchone()
+    if row and row[0] == phase_key:
+        try:
+            featured_ids = json.loads(row[1])
+        except json.JSONDecodeError:
+            featured_ids = []
+        if (
+            isinstance(featured_ids, list)
+            and 1 <= len(featured_ids) <= min(2, len(candidates))
+            and all(isinstance(char_id, str) for char_id in featured_ids)
+            and len(featured_ids) == len(set(featured_ids))
+            and all(char_id in candidates for char_id in featured_ids)
+        ):
+            return featured_ids, next_rotation_ts
+
+    featured_count = random.randint(1, min(2, len(candidates)))
+    featured_ids = random.sample(candidates, featured_count)
+    conn.execute(
+        """
+        INSERT INTO banner_rotations (game, banner_id, phase_start, featured_ids)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT (game, banner_id) DO UPDATE SET
+            phase_start=excluded.phase_start,
+            featured_ids=excluded.featured_ids
+        """,
+        (game_id, banner_id, phase_key, json.dumps(featured_ids)),
+    )
+    return featured_ids, next_rotation_ts
+
+
 def roll_on_banner(
     conn,
     user_id: int,
@@ -3530,7 +3590,8 @@ def roll_on_banner(
         if character_game_id(char) == selected_game_id
     ]
     char_by_id = {c["id"]: c for c in chars}
-    featured_5 = [char_by_id[cid] for cid in banner.get("featured_5", []) if cid in char_by_id]
+    rotating_featured_ids, _ = get_banner_rotation(conn, game_id, bid, banner)
+    featured_5 = [char_by_id[cid] for cid in rotating_featured_ids if cid in char_by_id]
     std_ids = banner.get("standard_5") or game.get("standard_5", [])
     standard_5 = [char_by_id[cid] for cid in std_ids if cid in char_by_id]
     if not standard_5:
@@ -6075,6 +6136,7 @@ def build_banner_embed(
     with sqlite3.connect(DB_PATH) as conn:
         pity_group = b.get("pity_group", bid)
         pity_5, pity_4, guaranteed_5 = get_banner_pity(conn, user.id, game["id"], pity_group)
+        featured_ids, rotation_ts = get_banner_rotation(conn, game["id"], bid, b)
         conn.commit()
 
     color = int(str(b.get("color", "9B59B6")).lstrip("#"), 16)
@@ -6092,17 +6154,21 @@ def build_banner_embed(
 
     is_active = bid == active_id and selected_game_id == active_game_id
     status_tag = "✅ **Active Banner**" if is_active else "👀 Preview"
+    rotation_text = (
+        f"\nFeatured rotation resets <t:{rotation_ts}:R> (Mondays at 00:00 UTC)."
+        if rotation_ts is not None
+        else ""
+    )
     embed = discord.Embed(
         title=f"{b.get('emoji', ICONS['target'])} {b['name']}",
         description=(
             f"Game: **{game_display_name(selected_game_id)}** • {status_tag}\n"
-            f"Pity Group: `{pity_group}` • `{PULL_COST}` Jades/pull"
+            f"Pity Group: `{pity_group}` • `{PULL_COST}` Jades/pull{rotation_text}"
         ),
         color=color,
     )
 
     if b.get("has_5050"):
-        featured_ids = b.get("featured_5", [])
         embed.add_field(name="⭐ Rate-Up 5★ (50/50)", value=_fmt_chars(featured_ids), inline=False)
         embed.add_field(name="🔄 Lost 50/50 (Standard Pool)", value=_fmt_chars(b.get("standard_5", [])), inline=False)
         g_txt = "🟢 **GUARANTEED**" if guaranteed_5 else "🎲 **50/50**"
@@ -6110,7 +6176,6 @@ def build_banner_embed(
         if first_char and (first_char.get("image") or "").startswith("http"):
             embed.set_thumbnail(url=first_char["image"])
     elif b.get("type") == "limited":
-        featured_ids = b.get("featured_5", [])
         embed.add_field(name="⭐ Featured 5★ (No 50/50)", value=_fmt_chars(featured_ids), inline=False)
         g_txt = "➖ No 50/50 pool configured"
     else:

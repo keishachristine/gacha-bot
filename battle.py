@@ -544,6 +544,9 @@ def _strip_buffs(target: Unit) -> int:
     if target.regen_turns > 0:
         target.regen_turns = 0
         removed += 1
+    if target.combustion_turns > 0:
+        target.combustion_turns = 0
+        removed += 1
     if target.grudge_active:
         target.grudge_active = False
         removed += 1
