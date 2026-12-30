@@ -3511,7 +3511,7 @@ def get_banner_rotation(
         days=now.weekday()
     )
     phase_key = phase_start.isoformat()
-    next_rotation_ts = int((phase_start + timedelta(days=7)).timestamp())
+    next_rotation_ts = int((phase_start + timedelta(days=1)).timestamp())
 
     row = conn.execute(
         "SELECT phase_start, featured_ids FROM banner_rotations WHERE game=? AND banner_id=?",
