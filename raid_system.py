@@ -65,11 +65,12 @@ RAID_TIERS = {
         "spd_mult": 1.10,
         "dmg_cap_pct": 0.30,
         "max_party": 5,
-        "jades": 600,
-        "shards": 6,
+        "jades": 150,
+        "shards": 2,
         "last_hit_jades": 0,
         "random_4_chance": 0.15,
         "boss_drop_chance": 0.01,
+        "boss_5_drop_chance": 0.005,
         "duration_sec": 120 * 60,
         "color": 0x2ECC71,
     },
@@ -81,11 +82,12 @@ RAID_TIERS = {
         "spd_mult": 1.15,
         "dmg_cap_pct": 0.24,
         "max_party": 5,
-        "jades": 1200,
-        "shards": 12,
+        "jades": 300,
+        "shards": 3,
         "last_hit_jades": 0,
         "random_4_chance": 0.30,
         "boss_drop_chance": 0.03,
+        "boss_5_drop_chance": 0.01,
         "duration_sec": 120 * 60,
         "color": 0x3498DB,
     },
@@ -97,11 +99,12 @@ RAID_TIERS = {
         "spd_mult": 1.30,
         "dmg_cap_pct": 0.19,
         "max_party": 5,
-        "jades": 2400,
-        "shards": 24,
+        "jades": 600,
+        "shards": 6,
         "last_hit_jades": 0,
         "random_4_chance": 0.50,
         "boss_drop_chance": 0.05,
+        "boss_5_drop_chance": 0.02,
         "duration_sec": 150 * 60,
         "color": 0xE67E22,
     },
@@ -113,11 +116,12 @@ RAID_TIERS = {
         "spd_mult": 1.45,
         "dmg_cap_pct": 0.17,
         "max_party": 5,
-        "jades": 4800,
-        "shards": 48,
+        "jades": 1200,
+        "shards": 12,
         "last_hit_jades": 0,
         "random_4_chance": 0.75,
         "boss_drop_chance": 0.10,
+        "boss_5_drop_chance": 0.03,
         "duration_sec": 180 * 60,
         "color": 0xE74C3C,
     },
@@ -134,6 +138,12 @@ RAID_AUTO_SPAWN_INTERVAL_SEC = 15 * 60
 RAID_AUTO_SPAWN_COUNT = 5
 RAID_AUTO_SPAWN_MAX_OPEN = 50
 RAID_AUTO_SPAWN_IN_LOOP = True
+def raid_boss_drop_chance(tier: dict, char: dict) -> float:
+    if int(char.get("rarity", 4)) == 5:
+        return float(tier.get("boss_5_drop_chance", tier.get("boss_drop_chance", 0.0)))
+    return float(tier.get("boss_drop_chance", 0.0))
+
+
 RAID_AUTO_TIER_WEIGHTS = {
     "easy": 35,
     "medium": 35,
@@ -1109,8 +1119,8 @@ def grant_raid_char_drop(conn, user_id: int, game_id: str, char: dict) -> str:
             add_jades(conn, user_id, game_id, ov_jades)
         if ov_shards > 0:
             add_item(conn, user_id, game_id, SHARD_ITEM, ov_shards)
-        return f"{stars} **{char['name']}** *(E{MAX_EIDOLON}+ → +{ov_jades} Jade, +{ov_shards} Shard)*"
-    tag = "NEW!" if copies == 1 else f"E{copies - 1}"
+        return f"{stars} **{char['name']}** *(V{MAX_EIDOLON}+ → +{ov_jades} Jade, +{ov_shards} Shard)*"
+    tag = "NEW!" if copies == 1 else f"V{copies - 1}"
     return f"{stars} **{char['name']}** *({tag})*"
 
 def compute_raid_view_timeout(raid_id: int) -> float:
@@ -1283,13 +1293,13 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
         inline=False,
     )
     r4_pct = int(round(t.get("random_4_chance", 0.0) * 100))
-    boss_pct = int(round(t.get("boss_drop_chance", 0.0) * 100))
     boss_rarity = int(char.get("rarity", 4)) if char else 4
+    boss_pct = f"{raid_boss_drop_chance(t, char or {'rarity': boss_rarity}) * 100:g}%"
     lh_part = f" • Last-Hit: +{ICONS['jade']} **`{t['last_hit_jades']:,}`**" if t.get("last_hit_jades", 0) > 0 else ""
     reward_line = (
         f"Each Participant (`DMG > 0`):\n"
         f"• {ICONS['jade']} **`+{t['jades']:,}`** Jade • {ICONS['shard']} **`+{t['shards']}`** {SHARD_ITEM} *(100%)*{lh_part}\n"
-        f"• Random `4★`: **`{r4_pct}%`** • `{boss_rarity}★` **{boss_name}**: **`{boss_pct}%`**"
+        f"• Random `4★`: **`{r4_pct}%`** • `{boss_rarity}★` **{boss_name}**: **`{boss_pct}`**"
     )
     embed.add_field(name=f"{ICONS['gift']} Rewards", value=reward_line, inline=False)
 
@@ -1847,12 +1857,12 @@ async def execute_raid_attack(
 
         if preview_defeated:
             r4_pct = int(round(t.get("random_4_chance", 0.0) * 100))
-            boss_pct = int(round(t.get("boss_drop_chance", 0.0) * 100))
             boss_rarity = int(char.get("rarity", 4))
+            boss_pct = f"{raid_boss_drop_chance(t, char) * 100:g}%"
             reward_text = (
                 f"{ICONS['trophy']} **LAST HIT:** {user.display_name} ({preview_actual_dmg:,} DMG{cap_note})\n"
                 f"Each participant (`DMG > 0`): +{t['jades']:,} Jade, +{t['shards']} Shard (100%)\n"
-                f"Bonus rolls: `{r4_pct}%` Random 4★ • `{boss_pct}%` {boss_rarity}★ {char['name']}\n"
+                f"Bonus rolls: `{r4_pct}%` Random 4★ • `{boss_pct}` {boss_rarity}★ {char['name']}\n"
                 f"*(Actual rolled drops are shown on the Raid Clear board)*"
             )
         elif preview_actual_dmg == 0:
@@ -1962,7 +1972,7 @@ async def execute_raid_attack(
                         ).fetchall()
                         pool_4 = [c for c in game.get("characters", []) if c.get("rarity") == 4]
                         r4_chance = float(t.get("random_4_chance", 0.0))
-                        boss_chance = float(t.get("boss_drop_chance", 0.0))
+                        boss_chance = raid_boss_drop_chance(t, char)
                         lh_bonus = int(t.get("last_hit_jades", 0))
 
                         for uid, _ in rows:

@@ -235,7 +235,7 @@ ASCENSION_COSTS = {
     5: (130, 4800),   # Cap 70 -> 80
 }
 MAX_EIDOLON = 6
-MAX_COPIES = MAX_EIDOLON + 1  # 7 copies = E6; 8th+ triggers overflow refund
+MAX_COPIES = MAX_EIDOLON + 1  # 7 copies = V6; 8th+ triggers overflow refund
 
 OVERFLOW_REWARDS = {
     4: (160, 3),   # (jades, shards)
@@ -524,6 +524,29 @@ def check_map_unlocked(
         return True, ""
     return False, f"Clear all floors in **{prev_map['name']}** first."
 
+
+def check_floor_unlocked(
+    floor_num: int,
+    map_id: str,
+    cleared_floors: set[int],
+    world_id: str = DEFAULT_MAP_GAME,
+) -> tuple[bool, str]:
+    map_floors = get_floors_for_map(map_id, world_id)
+    floor_idx = next(
+        (idx for idx, floor in enumerate(map_floors) if floor["floor"] == floor_num),
+        None,
+    )
+    if floor_idx is None:
+        return False, f"Floor {floor_num} is not in this map."
+    if floor_num in cleared_floors:
+        return True, ""
+
+    for previous_floor in map_floors[:floor_idx]:
+        if previous_floor["floor"] not in cleared_floors:
+            return False, f"Locked — clear Floor {previous_floor['floor']} first."
+    return True, ""
+
+
 def load_towers() -> list[dict]:
     if not TOWERS_PATH.exists():
         return []
@@ -602,11 +625,11 @@ def shard_cost_for_next_level(level: int) -> int:
     return 20 + (lv - 20) // 3
 
 def floor_first_clear_reward(floor_num: int) -> tuple[int, int]:
-    return 320 + floor_num * 160, floor_num * 2
+    return 160 + floor_num * 80, floor_num
 
 
 def floor_replay_reward(floor_num: int) -> tuple[int, int]:
-    return 40 + floor_num * 20, 1
+    return 10 + floor_num * 5, 1
 
 EIDOLON_CURVES = {
     4: {
@@ -1595,6 +1618,15 @@ def build_map_floors_embed(
         lines = [f"*{map_data['desc']}*\n"]
         for f in chunk:
             fnum = f["floor"]
+            floor_unlocked, floor_lock_reason = check_floor_unlocked(
+                fnum, map_data["id"], cleared, world_id
+            )
+            if not floor_unlocked:
+                lines.append(
+                    f"{ICONS['lock']} **Floor {fnum}** — Locked\n└ {floor_lock_reason}"
+                )
+                continue
+
             mark = ICONS["cleared"] if fnum in cleared else ICONS["pending"]
             if fnum in cleared:
                 rj, rs = floor_replay_reward(fnum)
@@ -1719,13 +1751,29 @@ class MapView(OwnerView):
             options = []
             for f in chunk:
                 fnum = f["floor"]
-                tag = "Cleared • Replay" if fnum in cleared else "First Clear"
+                floor_unlocked, floor_lock_reason = check_floor_unlocked(
+                    fnum, map_id, cleared, self.world_id
+                )
+                if fnum in cleared:
+                    tag = "Cleared • Replay"
+                elif floor_unlocked:
+                    tag = "First Clear"
+                else:
+                    tag = floor_lock_reason
                 options.append(
                     discord.SelectOption(
-                        label=f"Floor {fnum} — {f['name']}"[:100],
+                        label=(
+                            f"Floor {fnum} — {f['name']}"
+                            if floor_unlocked
+                            else f"Floor {fnum} — Locked"
+                        )[:100],
                         value=str(fnum),
                         description=f"SOLO • {tag}"[:100],
-                        emoji=btn_emoji("cleared") if fnum in cleared else btn_emoji("floor"),
+                        emoji=(
+                            btn_emoji("cleared")
+                            if fnum in cleared
+                            else btn_emoji("floor") if floor_unlocked else ICONS["lock"]
+                        ),
                     )
                 )
             select = discord.ui.Select(
@@ -1977,6 +2025,10 @@ class FloorEndView(OwnerView):
             with sqlite3.connect(DB_PATH) as conn:
                 cleared = get_cleared_floors(conn, owner_id, self.world_id)
             can_next, _ = check_map_unlocked(next_map_id, cleared, self.world_id)
+            can_next_floor, _ = check_floor_unlocked(
+                next_num, next_map_id, cleared, self.world_id
+            )
+            can_next = can_next and can_next_floor
             if can_next:
                 next_label = (
                     f"Next Floor ({next_num})"
@@ -2240,6 +2292,16 @@ async def start_floor_battle(
     unlocked, lock_reason = check_map_unlocked(floor_map_id, cleared_now, world_id)
     if not unlocked:
         await channel.send(f"{ICONS['lock']} {lock_reason} Open `{PREFIX}map` to check your progress.")
+        return
+    floor_unlocked, floor_lock_reason = check_floor_unlocked(
+        floor_num, floor_map_id, cleared_now, world_id
+    )
+    if not floor_unlocked:
+        message = f"{ICONS['lock']} {floor_lock_reason}"
+        if interaction is not None and interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await channel.send(message)
         return
 
     char_map = {c["id"]: c for c in game.get("characters", [])}
@@ -3626,7 +3688,7 @@ def roll_on_banner(
             overflow_jades, overflow_shards = OVERFLOW_REWARDS[5]
             add_jades(conn, user_id, game_id, overflow_jades)
             add_item(conn, user_id, game_id, SHARD_ITEM, overflow_shards)
-            status += " (E6 Max Overflow)"
+            status += " (V6 Max Overflow)"
 
         result = {
             "type": "character",
@@ -3647,9 +3709,9 @@ def roll_on_banner(
             overflow_jades, overflow_shards = OVERFLOW_REWARDS[4]
             add_jades(conn, user_id, game_id, overflow_jades)
             add_item(conn, user_id, game_id, SHARD_ITEM, overflow_shards)
-            status = "E6 Max Overflow"
+            status = "V6 Max Overflow"
         else:
-            status = "4★ Pull" if copies == 1 else f"Duplicate (E{min(copies - 1, MAX_EIDOLON)})"
+            status = "4★ Pull" if copies == 1 else f"Duplicate (V{min(copies - 1, MAX_EIDOLON)})"
 
         result = {
             "type": "character",
@@ -3728,7 +3790,7 @@ def roll_one(conn, user_id: int, game: dict) -> dict:
             overflow_jades, overflow_shards = OVERFLOW_REWARDS[5]
             add_jades(conn, user_id, game_id, overflow_jades)
             add_item(conn, user_id, game_id, SHARD_ITEM, overflow_shards)
-            status += " (E6 Max Overflow)"
+            status += " (V6 Max Overflow)"
 
         result = {
             "type": "character",
@@ -3748,9 +3810,9 @@ def roll_one(conn, user_id: int, game: dict) -> dict:
             overflow_jades, overflow_shards = OVERFLOW_REWARDS[4]
             add_jades(conn, user_id, game_id, overflow_jades)
             add_item(conn, user_id, game_id, SHARD_ITEM, overflow_shards)
-            status = "E6 Max Overflow"
+            status = "V6 Max Overflow"
         else:
-            status = "4★ Pull" if copies == 1 else f"Duplicate (E{min(copies - 1, MAX_EIDOLON)})"
+            status = "4★ Pull" if copies == 1 else f"Duplicate (V{min(copies - 1, MAX_EIDOLON)})"
 
         result = {
             "type": "character",
@@ -3811,7 +3873,7 @@ def build_character_embed(
         tags.append(f"Lv.{st['level']}")
         tags.append(f"A{st['ascension']}")
         if copies > 1:
-            tags.append(f"E{st['eidolon']}")
+            tags.append(f"V{st['eidolon']}")
     tag_text = f" • {' '.join(tags)}" if tags else ""
 
     embed = discord.Embed(
@@ -3822,13 +3884,13 @@ def build_character_embed(
 
     if st is not None:
         if copies > 1 or st["level"] > 1 or st["ascension"] > 0:
-            stats_name = f"Combat Stats (Lv.{st['level']} • A{st['ascension']} • E{st['eidolon']})"
+            stats_name = f"Combat Stats (Lv.{st['level']} • A{st['ascension']} • V{st['eidolon']})"
             stats_val = (
                 f"{ICONS['hp']} HP `{st['hp']}` *({char['hp']})* • {ICONS['atk']} ATK `{st['atk']}` *({char['atk']})*\n"
                 f"{ICONS['def']} DEF `{st['def']}` *({char['def']})* • {ICONS['spd']} SPD `{st['spd']}` *({char['spd']})*"
             )
         else:
-            stats_name = "Base Stats (Lv.1 • A0 • E0)"
+            stats_name = "Base Stats (Lv.1 • A0 • V0)"
             stats_val = (
                 f"{ICONS['hp']} HP `{char['hp']}` • {ICONS['atk']} ATK `{char['atk']}` • "
                 f"{ICONS['def']} DEF `{char['def']}` • {ICONS['spd']} SPD `{char['spd']}`"
@@ -3861,16 +3923,16 @@ def build_character_embed(
         cur_eid = st["eidolon"]
         eb = st["eidolon_bonus"]
         eid_lines = [
-            f"**Active (E{cur_eid}):** {format_eidolon_bonuses(eb)}"
+            f"**Active (V{cur_eid}):** {format_eidolon_bonuses(eb)}"
             if cur_eid > 0
-            else "**Active (E0):** None"
+            else "**Active (V0):** None"
         ]
         if cur_eid < MAX_EIDOLON:
             nxt_eb = get_eidolon_bonus(char, cur_eid + 1)
-            eid_lines.append(f"**Next (E{cur_eid + 1}):** {format_eidolon_bonuses(nxt_eb, prev=eb)}")
+            eid_lines.append(f"**Next (V{cur_eid + 1}):** {format_eidolon_bonuses(nxt_eb, prev=eb)}")
         else:
-            eid_lines.append("**Max Eidolon Reached (E6)**")
-        embed.add_field(name=f"{ICONS['star']} Eidolon Bonus", value="\n".join(eid_lines), inline=False)
+            eid_lines.append("**Max Vesper Reached (V6)**")
+        embed.add_field(name=f"{ICONS['star']} Vesper Bonus", value="\n".join(eid_lines), inline=False)
 
     embed.add_field(name=f"{ICONS['skill']} Skill", value=format_ability(char.get("skill"), title_only=True), inline=False)
     embed.add_field(name=f"{ICONS['ult']} Ultimate", value=format_ability(char.get("ultimate"), title_only=True), inline=False)
@@ -3974,7 +4036,7 @@ def execute_pull_one(
     )
     if result["overflow_jades"] > 0:
         embed.add_field(
-            name=f"{ICONS['jade']} E6 Overflow Refund",
+            name=f"{ICONS['jade']} V6 Overflow Refund",
             value=(
                 f"{ICONS['jade']} +**`{result['overflow_jades']}`** Jades • "
                 f"{ICONS['shard']} +**`{result['overflow_shards']}`** {SHARD_ITEM}"
@@ -4038,11 +4100,11 @@ def execute_pull_ten(
                 total_refund_jades += r["overflow_jades"]
                 total_refund_shards += r["overflow_shards"]
                 dup = (
-                    f"E6+ *(+{r['overflow_jades']} {ICONS['jade']}, "
+                    f"V6+ *(+{r['overflow_jades']} {ICONS['jade']}, "
                     f"+{r['overflow_shards']} {ICONS['shard']})*"
                 )
             else:
-                dup = "NEW" if r["copies"] == 1 else f"E{min(r['copies'] - 1, MAX_EIDOLON)}"
+                dup = "NEW" if r["copies"] == 1 else f"V{min(r['copies'] - 1, MAX_EIDOLON)}"
             status_tag = f" • `{r['status']}`" if c["rarity"] == 5 and r.get("status") else ""
             lines.append(f"`{'★' * c['rarity']}` {el_icon(c['element'])} **{c['name']}** — {dup}{status_tag}")
             if c["rarity"] >= best_rarity:
@@ -4057,7 +4119,7 @@ def execute_pull_ten(
     )
     if total_refund_jades > 0:
         embed.add_field(
-            name=f"{ICONS['jade']} Total E6 Overflow Refunds",
+            name=f"{ICONS['jade']} Total V6 Overflow Refunds",
             value=(
                 f"{ICONS['jade']} +**`{total_refund_jades}`** Jades • "
                 f"{ICONS['shard']} +**`{total_refund_shards}`** {SHARD_ITEM}"
@@ -4142,11 +4204,33 @@ class PullAgainView(OwnerView):
 
 
 # ---------- Roster Builder & Interactive View ----------
+def filter_roster_owned(
+    owned: list[tuple[dict, int, int, int]],
+    element_filter: str | None = None,
+    vesper_filter: int | None = None,
+) -> list[tuple[dict, int, int, int]]:
+    filtered: list[tuple[dict, int, int, int]] = []
+    for row in owned:
+        char, copies, _, _ = row
+        if (
+            element_filter is not None
+            and normalize_element(char.get("element")) != element_filter
+        ):
+            continue
+        vesper = min(max(0, int(copies) - 1), MAX_EIDOLON)
+        if vesper_filter is not None and vesper != vesper_filter:
+            continue
+        filtered.append(row)
+    return filtered
+
+
 def build_roster_embed(
     user: discord.abc.User,
     game: dict,
     page: int = 1,
     show_missing: bool = False,
+    element_filter: str | None = None,
+    vesper_filter: int | None = None,
 ) -> tuple[discord.Embed | None, int, int]:
     all_chars = game.get("characters", [])
     char_map = {c["id"]: c for c in all_chars}
@@ -4166,12 +4250,12 @@ def build_roster_embed(
         jades = get_jades(conn, user.id, game["id"])
         conn.commit()
 
-    owned = [
+    all_owned = [
         (char_map[cid], copies, max(1, min(MAX_LEVEL, lvl)), int(raw_asc))
         for cid, copies, lvl, raw_asc in char_rows
         if cid in char_map
     ]
-    owned_ids = {c["id"] for c, _, _, _ in owned}
+    owned_ids = {c["id"] for c, _, _, _ in all_owned}
 
     if show_missing:
         missing = [c for c in all_chars if c["id"] not in owned_ids]
@@ -4182,7 +4266,7 @@ def build_roster_embed(
                 description=f"You own every character in **{game['name']}** ({len(all_chars)}/{len(all_chars)})!",
                 color=0x2ECC71,
             )
-            embed.set_footer(text=f"Collected: {len(owned)}/{len(all_chars)}")
+            embed.set_footer(text=f"Collected: {len(all_owned)}/{len(all_chars)}")
             return embed, 1, 1
 
         per_page = 15
@@ -4202,14 +4286,21 @@ def build_roster_embed(
             description="\n\n".join(lines)[:4000],
             color=0x95A5A6,
         )
-        embed.set_footer(text=f"Page {page}/{total_pages} • Collected: {len(owned)}/{len(all_chars)}")
+        embed.set_footer(text=f"Page {page}/{total_pages} • Collected: {len(all_owned)}/{len(all_chars)}")
         return embed, page, total_pages
 
-    if not owned and not item_rows:
+    if not all_owned and not item_rows:
         return None, 1, 1
 
+    owned = filter_roster_owned(all_owned, element_filter, vesper_filter)
     owned.sort(key=lambda x: (-x[0]["rarity"], -x[2], x[0]["name"]))
-    total_copies = sum(copies for _, copies, _, _ in owned)
+    total_copies = sum(copies for _, copies, _, _ in all_owned)
+    filter_labels = []
+    if element_filter is not None:
+        filter_labels.append(element_filter)
+    if vesper_filter is not None:
+        filter_labels.append(f"V{vesper_filter}")
+    filter_summary = " • ".join(filter_labels)
 
     per_page = 5
     total_pages = max(1, (len(owned) + per_page - 1) // per_page)
@@ -4226,22 +4317,39 @@ def build_roster_embed(
         ult_name = get_ability_name(c.get("ultimate"))
         safe_team_tag = team_tag.replace("[Slot ", "[Slot\u00a0")
         lines.append(
-            f"`{stars}` {el_icon(c['element'])} **{c['name']}** — `Lv.{st['level']}` `E{st['eidolon']}`{safe_team_tag}\n"
+            f"`{stars}` {el_icon(c['element'])} **{c['name']}** — `Lv.{st['level']}` `V{st['eidolon']}`{safe_team_tag}\n"
             f"└ {c['element']}{extra} · `{copies}x`\n"
             f"└ {ICONS['hp']} `{st['hp']}` · {ICONS['atk']} `{st['atk']}` · {ICONS['def']} `{st['def']}` · {ICONS['spd']} `{st['spd']}`\n"
             f"└ {ICONS['skill']} {skill_name} | {ICONS['ult']} {ult_name}"
         )
 
     embed = discord.Embed(
-        title=f"{ICONS['box']} {user.display_name}'s {game['name']} Roster",
-        description="\n\n".join(lines) if lines else "No characters pulled yet—only 3★ items so far.",
+        title=(
+            f"{ICONS['box']} {user.display_name}'s {game['name']} Roster"
+            + (f" — {filter_summary}" if filter_summary else "")
+        ),
+        description=(
+            "\n\n".join(lines)
+            if lines
+            else (
+                f"No owned characters match **{filter_summary}**."
+                if filter_summary
+                else "No characters pulled yet—only 3★ items so far."
+            )
+        ),
         color=0x2ECC71,
     )
     total_shards = sum(qty for _, qty in item_rows)
+    collection_summary = (
+        f"{ICONS['box']} Matches: `{len(owned)}` • "
+        f"Total owned: `{len(all_owned)}/{len(all_chars)}` unique • `{total_copies}` copies"
+        if filter_summary
+        else f"{ICONS['box']} `{len(all_owned)}/{len(all_chars)}` unique • `{total_copies}` copies"
+    )
     embed.add_field(
         name=f"{ICONS['wallet']} Collection & Wallet",
         value=(
-            f"{ICONS['box']} `{len(owned)}/{len(all_chars)}` unique • `{total_copies}` copies\n"
+            f"{collection_summary}\n"
             f"{ICONS['jade']} Jades: **`{jades:,}`** • {ICONS['shard']} Shards: **`{total_shards:,}`**"
         ),
         inline=False,
@@ -4273,24 +4381,35 @@ class RosterView(OwnerView):
         page: int,
         total_pages: int,
         show_missing: bool = False,
+        element_filter: str | None = None,
+        vesper_filter: int | None = None,
     ):
         super().__init__(owner_id, timeout=VIEW_TIMEOUT)
         self.game_id = game_id
         self.page = page
         self.total_pages = total_pages
         self.show_missing = show_missing
+        self.element_filter = element_filter
+        self.vesper_filter = vesper_filter
         self._sync_buttons()
 
     def _sync_buttons(self) -> None:
         self.prev_btn.disabled = self.page <= 1
         self.page_btn.label = f"{self.page}/{self.total_pages}"
         self.next_btn.disabled = self.page >= self.total_pages
-        if self.show_missing:
+        has_filters = (
+            self.element_filter is not None or self.vesper_filter is not None
+        )
+        if has_filters:
+            self.toggle_btn.label = "Filtered"
+            self.toggle_btn.style = discord.ButtonStyle.secondary
+        elif self.show_missing:
             self.toggle_btn.label = "Owned"
             self.toggle_btn.style = discord.ButtonStyle.primary
         else:
             self.toggle_btn.label = "Missing"
             self.toggle_btn.style = discord.ButtonStyle.secondary
+        self.toggle_btn.disabled = has_filters
 
     async def _render(self, interaction: discord.Interaction) -> None:
         game = resolve_game(self.game_id)
@@ -4298,7 +4417,12 @@ class RosterView(OwnerView):
             await interaction.response.send_message(f"Unknown game `{self.game_id}`.", ephemeral=True)
             return
         embed, cur_page, total_pages = build_roster_embed(
-            interaction.user, game, page=self.page, show_missing=self.show_missing
+            interaction.user,
+            game,
+            page=self.page,
+            show_missing=self.show_missing,
+            element_filter=self.element_filter,
+            vesper_filter=self.vesper_filter,
         )
         if embed is None:
             disable_all_buttons(self)
@@ -5149,7 +5273,7 @@ async def profile(
             if showcase_char is None:
                 showcase_char = c
             team_lines.append(
-                f"`{slot}.` {el_icon(c['element'])} **{c['name']}** — `Lv.{lvl}` `A{asc}` `E{eid}`"
+                f"`{slot}.` {el_icon(c['element'])} **{c['name']}** — `Lv.{lvl}` `A{asc}` `V{eid}`"
             )
         else:
             team_lines.append(f"`{slot}.` *(empty)*")
@@ -5166,7 +5290,7 @@ async def profile(
     if max_lv_owned >= MAX_LEVEL:
         badges.append(f"{ICONS['star']} Max Level")
     if e6_count > 0:
-        badges.append(f"{ICONS['jade']} E6 Collector")
+        badges.append(f"{ICONS['jade']} V6 Collector")
     hsr_progress = map_progress[DEFAULT_MAP_GAME]
     if hsr_progress["total"] and hsr_progress["cleared"] >= hsr_progress["total"]:
         badges.append(f"{ICONS['map']} Floor Master")
@@ -5180,7 +5304,7 @@ async def profile(
         f_eid = min(max(0, f_copies - 1), MAX_EIDOLON)
         desc = (
             f"{ICONS['star']} Showcase: {el_icon(fav_char['element'])} "
-            f"**{fav_char['name']}** — `Lv.{f_lvl}` `A{f_asc}` `E{f_eid}`"
+            f"**{fav_char['name']}** — `Lv.{f_lvl}` `A{f_asc}` `V{f_eid}`"
         )
 
     title_prefix = f"{guild_tag} " if guild_tag else ""
@@ -5334,7 +5458,7 @@ async def setfav(ctx, *, query: str = ""):
         title=f"{ICONS['star']} Showcase Updated",
         description=(
             "Favorite character set to:\n"
-            f"{el_icon(char['element'])} **{char['name']}** — `Lv.{lvl}` `A{asc}` `E{eid}`"
+            f"{el_icon(char['element'])} **{char['name']}** — `Lv.{lvl}` `A{asc}` `V{eid}`"
         ),
         color=ELEMENT_COLORS.get(char["element"], 0x3498DB),
     )
@@ -6744,19 +6868,68 @@ async def ascend_char(ctx, *, args: str):
 async def roster(ctx, *args):
     page = 1
     show_missing = False
+    element_filter = None
+    vesper_filter = None
+    idx = 0
 
-    for arg in args:
+    while idx < len(args):
+        arg = args[idx]
         a = arg.lower()
         if a in ("missing", "unowned"):
             show_missing = True
         elif a.isdigit():
             page = max(1, int(arg))
+        elif a in ("-e", "--element"):
+            if idx + 1 >= len(args):
+                await ctx.send(
+                    f"Missing element. Use `{PREFIX}inv -e neutral` "
+                    f"(available: {', '.join(ELEMENT_ORDER)})."
+                )
+                return
+            element_filter = normalize_element(args[idx + 1])
+            if element_filter is None:
+                await ctx.send(
+                    f"Unknown element `{args[idx + 1]}`. "
+                    f"Available: {', '.join(ELEMENT_ORDER)}."
+                )
+                return
+            idx += 1
+        elif a in ("-v", "--vesper"):
+            if idx + 1 >= len(args):
+                await ctx.send(
+                    f"Missing Vesper rank. Use `{PREFIX}inv -v 6` "
+                    f"(valid range: 0-{MAX_EIDOLON})."
+                )
+                return
+            try:
+                vesper_filter = int(args[idx + 1])
+            except ValueError:
+                await ctx.send(
+                    f"Invalid Vesper rank `{args[idx + 1]}`. "
+                    f"Use a number from `0` to `{MAX_EIDOLON}`."
+                )
+                return
+            if not 0 <= vesper_filter <= MAX_EIDOLON:
+                await ctx.send(
+                    f"Vesper rank must be from `0` to `{MAX_EIDOLON}`."
+                )
+                return
+            idx += 1
         else:
             await ctx.send(
-                f"Unknown option `{arg}`. Try `{PREFIX}roster`, `{PREFIX}roster 2`, "
-                f"`{PREFIX}roster missing`, or `{PREFIX}view <name>`."
+                f"Unknown option `{arg}`. Try `{PREFIX}inv`, `{PREFIX}inv 2`, "
+                f"`{PREFIX}inv -e neutral`, `{PREFIX}inv -v 6`, "
+                f"`{PREFIX}inv missing`, or `{PREFIX}view <name>`."
             )
             return
+        idx += 1
+
+    if show_missing and (element_filter is not None or vesper_filter is not None):
+        await ctx.send(
+            "Element and Vesper filters apply to owned inventory; "
+            f"they cannot be combined with `{PREFIX}inv missing`."
+        )
+        return
 
     game = resolve_game(DEFAULT_GAME)
     if not game:
@@ -6764,7 +6937,12 @@ async def roster(ctx, *args):
         return
 
     embed, cur_page, total_pages = build_roster_embed(
-        ctx.author, game, page=page, show_missing=show_missing
+        ctx.author,
+        game,
+        page=page,
+        show_missing=show_missing,
+        element_filter=element_filter,
+        vesper_filter=vesper_filter,
     )
     if embed is None:
         with sqlite3.connect(DB_PATH) as conn:
@@ -6776,7 +6954,15 @@ async def roster(ctx, *args):
         )
         return
 
-    view = RosterView(ctx.author.id, game["id"], cur_page, total_pages, show_missing=show_missing)
+    view = RosterView(
+        ctx.author.id,
+        game["id"],
+        cur_page,
+        total_pages,
+        show_missing=show_missing,
+        element_filter=element_filter,
+        vesper_filter=vesper_filter,
+    )
     view.message = await ctx.send(embed=embed, view=view)
 
 
@@ -6799,7 +6985,7 @@ async def card(ctx, *, query: str):
                     if lvl < MAX_LEVEL
                     else "MAX LV"
                 )
-                owned_text = f"Owned: Lv.{lvl} E{min(copies - 1, MAX_EIDOLON)} ({copies}x) • {next_info}"
+                owned_text = f"Owned: Lv.{lvl} V{min(copies - 1, MAX_EIDOLON)} ({copies}x) • {next_info}"
             else:
                 owned_text = "Not owned yet"
 
@@ -6945,7 +7131,7 @@ async def team(ctx):
             skill_name = get_ability_name(c.get("skill"))
             ult_name = get_ability_name(c.get("ultimate"))
             lines.append(
-                f"**Slot {slot}{tag}:** {el_icon(c['element'])} **{c['name']}** (`Lv.{lvl} E{eid} A{asc}`)\n"
+                f"**Slot {slot}{tag}:** {el_icon(c['element'])} **{c['name']}** (`Lv.{lvl} V{eid} A{asc}`)\n"
                 f"└ {ICONS['skill']} **{skill_name}** | {ICONS['ult']} **{ult_name}**"
             )
         else:
@@ -7492,7 +7678,7 @@ async def admin_givechar(ctx, member: discord.Member, *, args: str):
     eid = min(max(0, total_copies - 1), MAX_EIDOLON)
     await ctx.send(
         f"{ICONS['cleared']} Granted **`{copies}x`** {el_icon(char['element'])} **{char['name']}** "
-        f"to {member.mention} *(now `E{eid}`, total `{total_copies}x` copies)*."
+        f"to {member.mention} *(now `V{eid}`, total `{total_copies}x` copies)*."
     )
 
 
@@ -7902,7 +8088,7 @@ HELP_CATEGORIES = {
         "emoji": "📦",
         "field_name": f"{ICONS['box']} Characters & Progress",
         "commands": [
-            ("roster", "", "Your collection, Lv, Eidolons, & wallet"),
+            ("roster", "[-e element] [-v rank] [page]", "Filter your owned collection by element or Vesper rank"),
             ("dex", "[name]", "Browse all characters, stats, skills, & ults"),
             ("card", "<name>", "View a character's detail card"),
             ("abilities", "", "List all available skills & ultimates"),

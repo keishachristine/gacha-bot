@@ -372,15 +372,15 @@ def mark_tower_cleared(
 
 def tower_first_clear_reward(tower_num: int, diff_key: str) -> tuple[int, int]:
     cfg = TOWER_DIFFICULTIES[diff_key]
-    jades = cfg["jade_base"] + tower_num * cfg["jade_step"]
-    shards = max(1, round(cfg["shard_base"] + (tower_num - 1) * cfg["shard_step"]))
+    jades = round((cfg["jade_base"] + tower_num * cfg["jade_step"]) * 0.5)
+    shards = max(1, round((cfg["shard_base"] + (tower_num - 1) * cfg["shard_step"]) * 0.5))
     return int(jades), int(shards)
 
 
 def tower_replay_reward(tower_num: int, diff_key: str) -> tuple[int, int]:
     cfg = TOWER_DIFFICULTIES[diff_key]
-    jades = cfg["replay_jade_base"] + tower_num * cfg["replay_jade_step"]
-    shards = int(cfg["replay_shard"])
+    jades = round((cfg["replay_jade_base"] + tower_num * cfg["replay_jade_step"]) * 0.5)
+    shards = max(1, round(cfg["replay_shard"] * 0.5))
     return int(jades), shards
 
 
