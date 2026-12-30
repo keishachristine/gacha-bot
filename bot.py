@@ -7283,9 +7283,6 @@ def is_bot_admin():
     async def predicate(ctx: commands.Context) -> bool:
         if await ctx.bot.is_owner(ctx.author):
             return True
-        if ctx.guild and isinstance(ctx.author, discord.Member):
-            if ctx.author.guild_permissions.administrator:
-                return True
         raise commands.CheckFailure("Admin only.")
     return commands.check(predicate)
 
@@ -7310,7 +7307,7 @@ async def admin_group(ctx):
         ),
         color=0xE74C3C,
     )
-    embed.set_footer(text="Bot Owner or Server Administrator only")
+    embed.set_footer(text="Bot Owner only")
     await ctx.send(embed=embed)
 
 
@@ -7321,7 +7318,7 @@ admin_resetraid = _raid_system.admin_resetraid
 @admin_group.error
 async def admin_group_error(ctx, error):
     if isinstance(error, commands.CheckFailure):
-        await ctx.send("This command is only for the **Bot Owner** or server **Administrators**.")
+        await ctx.send("This command is only for the **Bot Owner**.")
         return
     if isinstance(error, commands.MemberNotFound):
         await ctx.send("User not found. Make sure you mention a valid `@user`.")
@@ -7997,10 +7994,7 @@ def _find_help_meta(cmd_name: str) -> tuple[str | None, tuple[str, str, str] | N
 
 
 async def _can_see_admin_help(ctx) -> bool:
-    if await bot.is_owner(ctx.author):
-        return True
-    perms = getattr(ctx.author, "guild_permissions", None)
-    return bool(perms and perms.administrator)
+    return await bot.is_owner(ctx.author)
 
 
 def build_help_overview_embed(show_admin: bool = False) -> discord.Embed:
@@ -8166,7 +8160,7 @@ async def help_cmd(ctx, *, query: str | None = None):
     q = query.strip().lstrip(PREFIX).lower()
     if q in HELP_CATEGORIES:
         if q == "admin" and not show_admin:
-            await ctx.send("That category is admin-only.")
+            await ctx.send("That category is restricted to the Bot Owner.")
             return
         view = HelpView(ctx.author.id, show_admin=show_admin, selected=q)
         view.message = await ctx.send(embed=view._current_embed(), view=view)
@@ -8179,7 +8173,7 @@ async def help_cmd(ctx, *, query: str | None = None):
 
     root_name = cmd.root_parent.name if cmd.root_parent else cmd.name
     if root_name == "admin" and not show_admin:
-        await ctx.send("That command is admin-only.")
+        await ctx.send("That command is restricted to the Bot Owner.")
         return
 
     await ctx.send(embed=build_help_command_embed(cmd))

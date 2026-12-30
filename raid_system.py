@@ -583,11 +583,7 @@ def pick_auto_raid_tier() -> str:
     return random.choices(tiers, weights=weights, k=1)[0]
 
 async def is_raid_admin(client: commands.Bot, user: discord.abc.User) -> bool:
-    if await client.is_owner(user):
-        return True
-    if isinstance(user, discord.Member) and user.guild_permissions.administrator:
-        return True
-    return False
+    return await client.is_owner(user)
 
 
 def build_raid_boss_unit(game: dict, char: dict, tier_key: str, cur_hp: int | None = None) -> tuple[Unit, int]:
@@ -2244,7 +2240,7 @@ class RaidView(discord.ui.View):
 
             if interaction.user.id != leader_id and not await is_raid_admin(interaction.client, interaction.user):
                 conn.commit()
-                await interaction.response.send_message("Only the **Raid Host** or an Admin can start the raid.", ephemeral=True)
+                await interaction.response.send_message("Only the **Raid Host** or the **Bot Owner** can start the raid.", ephemeral=True)
                 return
 
             now = time.time()
@@ -2376,7 +2372,7 @@ async def raid_group(ctx):
 async def raid_spawn(ctx, tier: str = "easy", *, char_query: str | None = None):
     is_adm = await is_raid_admin(ctx.bot, ctx.author)
     if RAID_SPAWN_ADMIN_ONLY and not is_adm:
-        await ctx.send("Only the **Bot Owner** or an **Administrator** can spawn a Raid Boss.")
+        await ctx.send("Only the **Bot Owner** can spawn a Raid Boss.")
         return
 
     tier_key = tier.lower()
@@ -2535,7 +2531,7 @@ async def raid_set(ctx, mode: str = ""):
                     err = "Lobby visibility can only be changed before the raid starts."
                 elif ctx.author.id != leader_id and not is_adm:
                     conn.commit()
-                    err = "Only the **Raid Host** or an Admin can change lobby visibility."
+                    err = "Only the **Raid Host** or the **Bot Owner** can change lobby visibility."
                 elif cur_vis == new_vis:
                     conn.commit()
                     err = f"Raid **`#{raid_id}`** is already **`{new_vis.upper()}`**."
@@ -2591,7 +2587,7 @@ async def raid_start(ctx):
 
         if ctx.author.id != leader_id and not await is_raid_admin(ctx.bot, ctx.author):
             conn.commit()
-            await ctx.send("Only the **Raid Host** or an Admin can start the raid.")
+            await ctx.send("Only the **Raid Host** or the **Bot Owner** can start the raid.")
             return
 
         now = time.time()
@@ -2654,7 +2650,7 @@ async def raid_invite(ctx, member: discord.Member):
             await ctx.send("The raid has already ended.")
             return
         if ctx.author.id != leader_id and not await is_raid_admin(ctx.bot, ctx.author):
-            await ctx.send("Only the **Raid Host** or an Admin can invite players.")
+            await ctx.send("Only the **Raid Host** or the **Bot Owner** can invite players.")
             return
         members = get_raid_member_ids(conn, raid_id)
         if member.id in members:
@@ -2722,7 +2718,7 @@ async def raid_kick(ctx, member: discord.Member):
                     err_msg = "The raid has already ended."
                 elif ctx.author.id != leader_id and not is_adm:
                     conn.commit()
-                    err_msg = "Only the **Raid Host** or an Admin can kick members."
+                    err_msg = "Only the **Raid Host** or the **Bot Owner** can kick members."
                 elif member.id == leader_id:
                     conn.commit()
                     err_msg = f"The host cannot be kicked. Use `{PREFIX}raid leave`."
