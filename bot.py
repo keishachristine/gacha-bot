@@ -6285,7 +6285,7 @@ def build_banner_embed(
     game: dict,
     view_banner_id: str | None = None,
     view_game_id: str | None = None,
-) -> discord.Embed:
+) -> tuple[discord.Embed, discord.File | None]:
     active_game_id, active_id = DEFAULT_BANNER_GAME, ""
 
     with sqlite3.connect(DB_PATH) as conn:
@@ -6299,7 +6299,7 @@ def build_banner_embed(
             title=f"{ICONS['target']} {game_display_name(selected_game_id)}",
             description="No banners are configured for this game yet.",
             color=0x3498DB,
-        )
+        ), None
     bid = view_banner_id if (view_banner_id and view_banner_id in banners) else None
     if bid is None:
         bid = active_id if active_game_id == selected_game_id and active_id in banners else None
@@ -6351,15 +6351,20 @@ def build_banner_embed(
         embed.add_field(name="⭐ Rate-Up 5★ (50/50)", value=_fmt_chars(featured_ids), inline=False)
         embed.add_field(name="🔄 Lost 50/50 (Standard Pool)", value=_fmt_chars(b.get("standard_5", [])), inline=False)
         g_txt = "🟢 **GUARANTEED**" if guaranteed_5 else "🎲 **50/50**"
-        first_char = char_by_id.get(featured_ids[0]) if featured_ids else None
-        if first_char and (first_char.get("icon") or "").startswith("http"):
-            embed.set_thumbnail(url=first_char["icon"])
     elif b.get("type") == "limited":
         embed.add_field(name="⭐ Featured 5★ (No 50/50)", value=_fmt_chars(featured_ids), inline=False)
         g_txt = "➖ No 50/50 pool configured"
     else:
         embed.add_field(name="⭐ Pool 5★ (Standard)", value=_fmt_chars(b.get("standard_5", [])), inline=False)
         g_txt = "➖ No 50/50"
+
+    thumbnail_ids = featured_ids or b.get("standard_5", [])
+    thumbnail_char = char_by_id.get(thumbnail_ids[0]) if thumbnail_ids else None
+    thumbnail_file = _create_character_card_file(thumbnail_char) if thumbnail_char else None
+    if thumbnail_file:
+        embed.set_thumbnail(url=f"attachment://{thumbnail_file.filename}")
+    elif thumbnail_char and (thumbnail_char.get("icon") or "").startswith("http"):
+        embed.set_thumbnail(url=thumbnail_char["icon"])
 
     pool_4 = [char for char in chars if char.get("rarity") == 4]
     pity_4_text = f"`{pity_4}/{hard_4}`" if pool_4 else "Not available (no 4★ characters configured)"
@@ -6369,7 +6374,7 @@ def build_banner_embed(
         inline=False,
     )
     embed.set_footer(text=f"Choose a game, then its banner • View all characters: {PREFIX}dex")
-    return embed
+    return embed, thumbnail_file
 
 class BannerView(OwnerView):
     def __init__(
@@ -6477,13 +6482,15 @@ class BannerView(OwnerView):
         self.stop()
         new_view = BannerView(self.owner_id, selected_game_id, active_id)
         new_view.message = interaction.message
+        embed, file_obj = build_banner_embed(
+            interaction.user,
+            game,
+            view_banner_id=active_id,
+            view_game_id=selected_game_id,
+        )
         await interaction.response.edit_message(
-            embed=build_banner_embed(
-                interaction.user,
-                game,
-                view_banner_id=active_id,
-                view_game_id=selected_game_id,
-            ),
+            embed=embed,
+            attachments=[file_obj] if file_obj else [],
             view=new_view,
         )
 
@@ -6504,13 +6511,15 @@ class BannerView(OwnerView):
         self.stop()
         new_view = BannerView(self.owner_id, self.game_id, active_id=bid)
         new_view.message = interaction.message
+        embed, file_obj = build_banner_embed(
+            interaction.user,
+            game,
+            view_banner_id=bid,
+            view_game_id=self.game_id,
+        )
         await interaction.response.edit_message(
-            embed=build_banner_embed(
-                interaction.user,
-                game,
-                view_banner_id=bid,
-                view_game_id=self.game_id,
-            ),
+            embed=embed,
+            attachments=[file_obj] if file_obj else [],
             view=new_view,
         )
 
@@ -6543,13 +6552,15 @@ class BannerView(OwnerView):
 
             if interaction.message is not None:
                 try:
+                    banner_embed, banner_file = build_banner_embed(
+                        interaction.user,
+                        game,
+                        view_banner_id=self.active_id,
+                        view_game_id=self.game_id,
+                    )
                     await interaction.message.edit(
-                        embed=build_banner_embed(
-                            interaction.user,
-                            game,
-                            view_banner_id=self.active_id,
-                            view_game_id=self.game_id,
-                        ),
+                        embed=banner_embed,
+                        attachments=[banner_file] if banner_file else [],
                         view=self,
                     )
                 except discord.HTTPException:
@@ -6625,15 +6636,21 @@ async def banner(ctx, *, query: str | None = None):
         conn.commit()
 
     view = BannerView(ctx.author.id, selected_game_id, active_id=bid)
+    banner_embed, banner_file = build_banner_embed(
+        ctx.author,
+        game,
+        view_banner_id=bid,
+        view_game_id=selected_game_id,
+    )
+    send_kwargs = {
+        "content": f"{ICONS['target']} **Banner**",
+        "embed": banner_embed,
+        "view": view,
+    }
+    if banner_file:
+        send_kwargs["file"] = banner_file
     view.message = await ctx.send(
-        content=f"{ICONS['target']} **Banner**",
-        embed=build_banner_embed(
-            ctx.author,
-            game,
-            view_banner_id=bid,
-            view_game_id=selected_game_id,
-        ),
-        view=view,
+        **send_kwargs,
     )
 
 # ---------- Pull Commands ----------
