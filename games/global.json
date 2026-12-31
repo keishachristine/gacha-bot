@@ -162,7 +162,6 @@
       "spd": 101,
       "skill": "mirror_grudge",
       "ultimate": "sovereign_collapse",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1001.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1001.png"
     },
     {
@@ -179,7 +178,6 @@
       "spd": 110,
       "skill": "slipstream_cut",
       "ultimate": "crimson_verdict",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1002.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1002.png"
     },
     {
@@ -196,7 +194,6 @@
       "spd": 100,
       "skill": "gale_scabbard",
       "ultimate": "thorned_coronation",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/8002.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/8002.png"
     },
     {
@@ -213,7 +210,6 @@
       "spd": 96,
       "skill": "one_time_offer",
       "ultimate": "crownlight_cleave",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1003.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1003.png"
     },
     {
@@ -230,7 +226,6 @@
       "spd": 102,
       "skill": "siphon_pulse",
       "ultimate": "chrono_debt",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1004.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1004.png"
     },
     {
@@ -247,7 +242,6 @@
       "spd": 99,
       "skill": "vesper_edict",
       "ultimate": "curtain_call",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1101.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1101.png"
     },
     {
@@ -264,7 +258,6 @@
       "spd": 92,
       "skill": "aegis_vow",
       "ultimate": "citadel_impact",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1104.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1104.png"
     },
     {
@@ -281,7 +274,6 @@
       "spd": 98,
       "skill": "field_triage",
       "ultimate": "ashen_pact",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1211.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1211.png"
     },
     {
@@ -298,7 +290,6 @@
       "spd": 109,
       "skill": "slipstream_cut",
       "ultimate": "mirage_armory",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1209.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1209.png"
     },
     {
@@ -315,7 +306,6 @@
       "spd": 97,
       "skill": "blood_toll",
       "ultimate": "hollow_eclipse",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1205.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1205.png"
     },
     {
@@ -332,7 +322,6 @@
       "spd": 100,
       "skill": "arc_surge",
       "ultimate": "rupture_echo",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1005.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1005.png"
     },
     {
@@ -349,7 +338,6 @@
       "spd": 107,
       "skill": "siphon_pulse",
       "ultimate": "sovereign_collapse",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1006.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1006.png"
     },
         {
@@ -366,7 +354,6 @@
       "spd": 102,
       "skill": "blood_toll",
       "ultimate": "crimson_verdict",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1008.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1008.png"
     },
     {
@@ -383,7 +370,6 @@
       "spd": 106,
       "skill": "meteor_storm",
       "ultimate": "spotlight_encore",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1009.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1009.png"
     },
     {
@@ -400,7 +386,6 @@
       "spd": 100,
       "skill": "one_time_offer",
       "ultimate": "sovereign_collapse",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1013.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1013.png"
     },
     {
@@ -417,7 +402,6 @@
       "spd": 104,
       "skill": "silver_cadence",
       "ultimate": "petals_to_stream",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1303.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1303.png"
     },
     {
@@ -434,7 +418,6 @@
       "spd": 103,
       "skill": "intellectual_midwifery",
       "ultimate": "mirage_armory",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1305.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1305.png"
     },
     {
@@ -451,7 +434,6 @@
       "spd": 104,
       "skill": "blood_toll",
       "ultimate": "complete_combustion",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1310.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1310.png"
     },
     {
@@ -468,7 +450,6 @@
       "spd": 99,
       "skill": "one_time_offer",
       "ultimate": "told_ya_magic",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1401.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1401.png"
     },
         {
@@ -485,7 +466,6 @@
       "spd": 115,
       "skill": "slipstream_cut",
       "ultimate": "crimson_verdict",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1102.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1102.png"
     },
     {
@@ -502,7 +482,6 @@
       "spd": 104,
       "skill": "arc_surge",
       "ultimate": "rupture_echo",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1103.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1103.png"
     },
     {
@@ -519,7 +498,6 @@
       "spd": 98,
       "skill": "field_triage",
       "ultimate": "ashen_pact",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1105.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1105.png"
     },
     {
@@ -536,7 +514,6 @@
       "spd": 105,
       "skill": "siphon_pulse",
       "ultimate": "sovereign_collapse",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1106.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1106.png"
     },
     {
@@ -553,7 +530,6 @@
       "spd": 102,
       "skill": "cinder_hex",
       "ultimate": "rupture_echo",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1108.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1108.png"
     },
     {
@@ -570,7 +546,6 @@
       "spd": 94,
       "skill": "cinder_hex",
       "ultimate": "chroma_rampage",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1109.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1109.png"
     },
     {
@@ -587,7 +562,6 @@
       "spd": 100,
       "skill": "field_triage",
       "ultimate": "renewal_wave",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1110.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1110.png"
     },
     {
@@ -604,7 +578,6 @@
       "spd": 103,
       "skill": "cinder_hex",
       "ultimate": "rupture_echo",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1111.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1111.png"
     },
     {
@@ -621,7 +594,6 @@
       "spd": 90,
       "skill": "iron_reprisal",
       "ultimate": "sentinel_protocol",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1107.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1107.png"
     },
     {
@@ -638,7 +610,6 @@
       "spd": 95,
       "skill": "aegis_vow",
       "ultimate": "citadel_impact",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/8004.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/8004.png"
     },
     {
@@ -655,7 +626,6 @@
       "spd": 106,
       "skill": "arc_surge",
       "ultimate": "rupture_echo",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1210.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1210.png"
     },
     {
@@ -672,7 +642,6 @@
       "spd": 110,
       "skill": "siphon_pulse",
       "ultimate": "seventh_canticle",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1215.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1215.png"
     },
     {
@@ -689,7 +658,6 @@
       "spd": 102,
       "skill": "intellectual_midwifery",
       "ultimate": "crimson_verdict",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1224.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1224.png"
     },
     {
@@ -706,7 +674,6 @@
       "spd": 98,
       "skill": "tactical_gambit",
       "ultimate": "told_ya_magic",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1201.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1201.png"
     },
     {
@@ -723,7 +690,6 @@
       "spd": 107,
       "skill": "slipstream_cut",
       "ultimate": "crimson_verdict",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1206.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1206.png"
     },
     {
@@ -740,7 +706,6 @@
       "spd": 112,
       "skill": "vesper_edict",
       "ultimate": "seventh_canticle",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1202.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1202.png"
     },
     {
@@ -757,7 +722,6 @@
       "spd": 103,
       "skill": "one_time_offer",
       "ultimate": "crimson_verdict",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1214.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1214.png"
     },
     {
@@ -774,7 +738,6 @@
       "spd": 111,
       "skill": "intellectual_midwifery",
       "ultimate": "mirage_armory",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1223.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1223.png"
     },
     {
@@ -791,7 +754,6 @@
       "spd": 107,
       "skill": "silver_cadence",
       "ultimate": "curtain_call",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1207.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1207.png"
     },
     {
@@ -808,7 +770,6 @@
       "spd": 102,
       "skill": "one_time_offer",
       "ultimate": "told_ya_magic",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1213.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1213.png"
     },
     {
@@ -825,7 +786,6 @@
       "spd": 112,
       "skill": "intellectual_midwifery",
       "ultimate": "crimson_verdict",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1220.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1220.png"
     },
     {
@@ -842,7 +802,6 @@
       "spd": 100,
       "skill": "aegis_vow",
       "ultimate": "ashen_pact",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1208.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1208.png"
     },
     {
@@ -859,7 +818,6 @@
       "spd": 98,
       "skill": "field_triage",
       "ultimate": "curtain_call",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1217.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1217.png"
     },
     {
@@ -876,7 +834,6 @@
       "spd": 98,
       "skill": "arc_surge",
       "ultimate": "rupture_echo",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1218.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1218.png"
     },
     {
@@ -893,7 +850,6 @@
       "spd": 99,
       "skill": "meteor_storm",
       "ultimate": "crownlight_cleave",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1204.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1204.png"
     },
     {
@@ -910,7 +866,6 @@
       "spd": 96,
       "skill": "blood_toll",
       "ultimate": "complete_combustion",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1212.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1212.png"
     },
     {
@@ -927,7 +882,6 @@
       "spd": 98,
       "skill": "field_triage",
       "ultimate": "renewal_wave",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1222.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1222.png"
     },
     {
@@ -944,7 +898,6 @@
       "spd": 101,
       "skill": "field_triage",
       "ultimate": "sovereign_collapse",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1203.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1203.png"
     },
     {
@@ -961,7 +914,6 @@
       "spd": 102,
       "skill": "intellectual_midwifery",
       "ultimate": "pyre_nocturne",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1225.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1225.png"
     },
     {
@@ -978,7 +930,6 @@
       "spd": 94,
       "skill": "iron_reprisal",
       "ultimate": "sentinel_protocol",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1221.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1221.png"
     },
     {
@@ -995,7 +946,6 @@
       "spd": 98,
       "skill": "field_triage",
       "ultimate": "pyre_nocturne",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1301.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1301.png"
     },
     {
@@ -1012,7 +962,6 @@
       "spd": 96,
       "skill": "meteor_storm",
       "ultimate": "sovereign_collapse",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1312.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1312.png"
     },
     {
@@ -1029,7 +978,6 @@
       "spd": 101,
       "skill": "dusk_severance",
       "ultimate": "monochrome_finale",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1308.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1308.png"
     },
     {
@@ -1046,7 +994,6 @@
       "spd": 105,
       "skill": "intellectual_midwifery",
       "ultimate": "mirage_armory",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1015.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1015.png"
     },
     {
@@ -1063,7 +1010,6 @@
       "spd": 103,
       "skill": "one_time_offer",
       "ultimate": "thorned_coronation",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1302.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1302.png"
     },
     {
@@ -1080,7 +1026,6 @@
       "spd": 106,
       "skill": "aegis_vow",
       "ultimate": "citadel_impact",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1304.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1304.png"
     },
     {
@@ -1097,7 +1042,6 @@
       "spd": 102,
       "skill": "arc_surge",
       "ultimate": "rupture_echo",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1307.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1307.png"
     },
     {
@@ -1114,7 +1058,6 @@
       "spd": 107,
       "skill": "deadeye_parley",
       "ultimate": "crimson_verdict",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1315.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1315.png"
     },
     {
@@ -1131,7 +1074,6 @@
       "spd": 96,
       "skill": "one_time_offer",
       "ultimate": "chroma_rampage",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1317.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1317.png"
     },
     {
@@ -1148,7 +1090,6 @@
       "spd": 102,
       "skill": "silver_cadence",
       "ultimate": "halcyon_crescendo",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1309.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1309.png"
     },
     {
@@ -1165,7 +1106,6 @@
       "spd": 96,
       "skill": "vesper_edict",
       "ultimate": "seventh_canticle",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1313.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1313.png"
     },
     {
@@ -1182,7 +1122,6 @@
       "spd": 101,
       "skill": "gale_scabbard",
       "ultimate": "crownlight_cleave",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1014.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1014.png"
     },
     {
@@ -1199,7 +1138,6 @@
       "spd": 101,
       "skill": "velvet_bluff",
       "ultimate": "curtain_call",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1306.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1306.png"
     },
     {
@@ -1216,7 +1154,6 @@
       "spd": 100,
       "skill": "cinder_hex",
       "ultimate": "pyre_nocturne",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/1321.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/1321.png"
     },
     {
@@ -1233,7 +1170,6 @@
       "spd": 105,
       "skill": "meteor_storm",
       "ultimate": "spotlight_encore",
-      "image": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/image/character_portrait/8006.png",
       "icon": "https://raw.githubusercontent.com/Mar-7th/StarRailRes/master/icon/character/8006.png"
     },
     {
@@ -1250,7 +1186,6 @@
       "spd": 102,
       "skill": "arc_surge",
       "ultimate": "rupture_echo",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/yinlin_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_17_UI.webp"
     },
     {
@@ -1267,7 +1202,6 @@
       "spd": 106,
       "skill": "slipstream_cut",
       "ultimate": "curtain_call",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/aalto_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_12_UI.webp"
     },
     {
@@ -1284,7 +1218,6 @@
       "spd": 97,
       "skill": "field_triage",
       "ultimate": "renewal_wave",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/baizhi_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_6_UI.webp"
     },
     {
@@ -1301,7 +1234,6 @@
       "spd": 104,
       "skill": "deadeye_parley",
       "ultimate": "mirage_armory",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/chixia_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_2_UI.webp"
     },
     {
@@ -1318,7 +1250,6 @@
       "spd": 108,
       "skill": "blood_toll",
       "ultimate": "crimson_verdict",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/danjin_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_10_UI.webp"
     },
     {
@@ -1335,7 +1266,6 @@
       "spd": 99,
       "skill": "tactical_gambit",
       "ultimate": "pyre_nocturne",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/mortefi_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_13_UI.webp"
     },
     {
@@ -1352,7 +1282,6 @@
       "spd": 109,
       "skill": "silver_cadence",
       "ultimate": "crownlight_cleave",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/sanhua_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_7_UI.webp"
     },
     {
@@ -1369,7 +1298,6 @@
       "spd": 94,
       "skill": "aegis_vow",
       "ultimate": "citadel_impact",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/taoqi_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_9_UI.webp"
     },
     {
@@ -1386,7 +1314,6 @@
       "spd": 105,
       "skill": "meteor_storm",
       "ultimate": "spotlight_encore",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/yangyang_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_1_UI.webp"
     },
     {
@@ -1403,7 +1330,6 @@
       "spd": 96,
       "skill": "aegis_vow",
       "ultimate": "citadel_impact",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/yuanwu_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_15_UI.webp"
     },
     {
@@ -1420,7 +1346,6 @@
       "spd": 100,
       "skill": "dusk_severance",
       "ultimate": "monochrome_finale",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/calcharo_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_18_UI.webp"
     },
     {
@@ -1437,7 +1362,6 @@
       "spd": 103,
       "skill": "meteor_storm",
       "ultimate": "chroma_rampage",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/encore_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_8_UI.webp"
     },
     {
@@ -1454,7 +1378,6 @@
       "spd": 98,
       "skill": "aegis_vow",
       "ultimate": "hollow_eclipse",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/jianxin_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_23_UI.webp"
     },
     {
@@ -1471,7 +1394,6 @@
       "spd": 107,
       "skill": "slipstream_cut",
       "ultimate": "crimson_verdict",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/lingyang_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_14_UI.webp"
     },
     {
@@ -1488,7 +1410,6 @@
       "spd": 100,
       "skill": "field_triage",
       "ultimate": "renewal_wave",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/verina_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_3_UI.webp"
     },
     {
@@ -1505,7 +1426,6 @@
       "spd": 106,
       "skill": "gale_scabbard",
       "ultimate": "chroma_rampage",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/camellya_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_29_UI.webp"
     },
     {
@@ -1522,7 +1442,6 @@
       "spd": 104,
       "skill": "dusk_severance",
       "ultimate": "monochrome_finale",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/changli_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_26_UI.webp"
     },
     {
@@ -1539,7 +1458,6 @@
       "spd": 98,
       "skill": "one_time_offer",
       "ultimate": "crownlight_cleave",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/jinhsi_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_24_UI.webp"
     },
     {
@@ -1556,7 +1474,6 @@
       "spd": 100,
       "skill": "gale_scabbard",
       "ultimate": "thorned_coronation",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/jiyan_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_11_UI.webp"
     },
     {
@@ -1573,7 +1490,6 @@
       "spd": 102,
       "skill": "silver_cadence",
       "ultimate": "chrono_debt",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/rover-spectro_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_4_UI.webp"
     },
     {
@@ -1590,7 +1506,6 @@
       "spd": 97,
       "skill": "field_triage",
       "ultimate": "chrono_debt",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/shorekeeper_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_28_UI.webp"
     },
     {
@@ -1607,7 +1522,6 @@
       "spd": 101,
       "skill": "slipstream_cut",
       "ultimate": "chroma_rampage",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/xiangli-yao_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_25_UI.webp"
     },
     {
@@ -1624,7 +1538,6 @@
       "spd": 102,
       "skill": "silver_cadence",
       "ultimate": "spotlight_encore",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/zhezhi_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_27_UI.webp"
     },
     {
@@ -1641,7 +1554,6 @@
       "spd": 110,
       "skill": "slipstream_cut",
       "ultimate": "overclock_override",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/lumi_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_30_UI.webp"
     },
     {
@@ -1658,7 +1570,6 @@
       "spd": 100,
       "skill": "tactical_gambit",
       "ultimate": "renewal_wave",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/youhu_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_31_UI.webp"
     },
     {
@@ -1675,7 +1586,6 @@
       "spd": 101,
       "skill": "gale_scabbard",
       "ultimate": "sovereign_collapse",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/augusta_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_51_UI.webp"
     },
     {
@@ -1692,7 +1602,6 @@
       "spd": 103,
       "skill": "field_triage",
       "ultimate": "overclock_override",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/brant_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_44_UI.webp"
     },
     {
@@ -1709,7 +1618,6 @@
       "spd": 102,
       "skill": "cinder_hex",
       "ultimate": "hollow_eclipse",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/cantarella_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_34_UI.webp"
     },
     {
@@ -1726,7 +1634,6 @@
       "spd": 107,
       "skill": "deadeye_parley",
       "ultimate": "crimson_verdict",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/carlotta_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_32_UI.webp"
     },
     {
@@ -1743,7 +1650,6 @@
       "spd": 103,
       "skill": "blood_toll",
       "ultimate": "complete_combustion",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/cartethyia_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_40_UI.webp"
     },
     {
@@ -1760,7 +1666,6 @@
       "spd": 104,
       "skill": "intellectual_midwifery",
       "ultimate": "monochrome_finale",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/chisa_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_57_UI.webp"
     },
     {
@@ -1777,7 +1682,6 @@
       "spd": 105,
       "skill": "silver_cadence",
       "ultimate": "halcyon_crescendo",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/ciaccona_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_37_UI.webp"
     },
     {
@@ -1794,7 +1698,6 @@
       "spd": 105,
       "skill": "cinder_hex",
       "ultimate": "pyre_nocturne",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/galbrena_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_55_UI.webp"
     },
     {
@@ -1811,7 +1714,6 @@
       "spd": 102,
       "skill": "vesper_edict",
       "ultimate": "seventh_canticle",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/iuno_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_48_UI.webp"
     },
     {
@@ -1828,7 +1730,6 @@
       "spd": 100,
       "skill": "arc_surge",
       "ultimate": "petals_to_stream",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/phoebe_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_45_UI.webp"
     },
     {
@@ -1845,7 +1746,6 @@
       "spd": 104,
       "skill": "one_time_offer",
       "ultimate": "told_ya_magic",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/phrolova_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_41_UI.webp"
     },
     {
@@ -1862,7 +1762,6 @@
       "spd": 106,
       "skill": "gale_scabbard",
       "ultimate": "mirage_armory",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/qiuyuan_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_56_UI.webp"
     },
     {
@@ -1879,7 +1778,6 @@
       "spd": 103,
       "skill": "velvet_bluff",
       "ultimate": "curtain_call",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/roccia_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_33_UI.webp"
     },
     {
@@ -1896,7 +1794,6 @@
       "spd": 103,
       "skill": "field_triage",
       "ultimate": "ashen_pact",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/rover-aero_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_4_UI.webp"
     },
     {
@@ -1913,7 +1810,6 @@
       "spd": 98,
       "skill": "iron_reprisal",
       "ultimate": "sentinel_protocol",
-      "image": "https://cdn.prydwen.gg/images/wuthering-waves/characters/zani_full.webp",
       "icon": "https://api-v2.encore.moe/resource/Data/Game/Aki/UI/UIResources/Common/Image/IconRoleHead256/T_IconRoleHead256_38_UI.webp"
     }
   ]

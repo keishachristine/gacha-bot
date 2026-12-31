@@ -2245,11 +2245,8 @@ def build_floor_preview_embed(
     )
     character = find_char(game, first_enemy_data.get("name", ""))
     icon_url = first_enemy_data.get("icon") or (character.get("icon") if character else "")
-    image_url = first_enemy_data.get("image") or (character.get("image") if character else "")
     if icon_url and icon_url.startswith("http"):
         embed.set_thumbnail(url=icon_url)
-    if image_url and image_url.startswith("http"):
-        embed.set_image(url=image_url)
     return embed
 
 
@@ -2770,7 +2767,7 @@ VS_HEADERS = {
 }
 
 
-def _find_unit_image_url(game: dict | None, unit_name: str) -> str | None:
+def _find_unit_character(game: dict | None, unit_name: str) -> dict | None:
     clean = unit_name.replace("[RAID] ", "").strip().lower()
     games_to_check = [game] if game else []
     if isinstance(globals().get("GAMES"), dict):
@@ -2785,11 +2782,170 @@ def _find_unit_image_url(game: dict | None, unit_name: str) -> str | None:
             cname = str(c.get("name", "")).strip().lower()
             cid = str(c.get("id", "")).strip().lower()
             if cname == clean or (cid and cid == clean):
-                src = c.get("image") or c.get("icon") or None
-                if src:
-                    return str(src).strip()
+                return c
     print(f"[VS] Image not found in JSON for: {unit_name}")
     return None
+
+
+def _find_local_character_portrait(character: dict) -> Path | None:
+    portrait_dir = Path(__file__).parent / "assets" / "portraits"
+    char_id = str(character.get("id", "")).strip()
+    if not char_id:
+        return None
+    for extension in (".png", ".jpg", ".jpeg", ".webp"):
+        portrait = portrait_dir / f"{char_id}{extension}"
+        if portrait.is_file():
+            return portrait
+    return None
+
+
+def _load_element_frames(elements: set[str]) -> dict[str, bytes]:
+    frame_dir = Path(__file__).parent / "assets" / "frames"
+    frames = {}
+    for element in elements:
+        if element not in VS_ELEMENT_COLORS:
+            continue
+        frame_path = frame_dir / f"{element.lower()}.png"
+        if not frame_path.is_file():
+            continue
+        try:
+            frames[element] = frame_path.read_bytes()
+        except OSError as e:
+            print(f"[VS] Failed to read {element} frame {frame_path}: {e}")
+    return frames
+
+
+def _cover_crop_rgba(
+    image,
+    width: int,
+    height: int,
+    resample,
+    cx_ratio: float = 0.5,
+    cy_ratio: float = 0.35,
+    zoom: float = 1.0,
+):
+    image_width, image_height = image.size
+    scale = max(width / max(1, image_width), height / max(1, image_height)) * zoom
+    resized_width = max(width, int(round(image_width * scale)))
+    resized_height = max(height, int(round(image_height * scale)))
+    resized = image.resize((resized_width, resized_height), resample)
+    left = max(0, min(resized_width - width, int(round((resized_width - width) * cx_ratio))))
+    top = max(0, min(resized_height - height, int(round((resized_height - height) * cy_ratio))))
+    return resized.crop((left, top, left + width, top + height))
+
+
+def _make_character_card(
+    raw: bytes | None,
+    name: str,
+    element: str,
+    game_name: str,
+    width: int,
+    height: int,
+    frames: dict[str, bytes],
+    resized_frames=None,
+):
+    resample = getattr(Image, "Resampling", Image).LANCZOS
+    resized_frames = resized_frames if resized_frames is not None else {}
+    color = VS_ELEMENT_COLORS.get(element, (180, 185, 200))
+    card = Image.new("RGBA", (width, height), (18, 19, 28, 255))
+    if raw:
+        with Image.open(BytesIO(raw)) as src:
+            portrait = src.convert("RGBA")
+        card.alpha_composite(
+            _cover_crop_rgba(
+                portrait, width, height, resample, cx_ratio=0.5, cy_ratio=0.25
+            )
+        )
+    else:
+        draw = ImageDraw.Draw(card)
+        letter = (name.replace("[RAID] ", "").strip()[:1] or "?").upper()
+        font = _load_vs_font(max(32, int(height * 0.22)))
+        text_box = draw.textbbox((0, 0), letter, font=font)
+        text_x = (width - (text_box[2] - text_box[0])) // 2 - text_box[0]
+        text_y = int(height * 0.38) - (text_box[3] - text_box[1]) // 2 - text_box[1]
+        draw.text((text_x, text_y), letter, font=font, fill=(*color, 230))
+
+    frame_key = (element, width, height)
+    frame = resized_frames.get(frame_key)
+    frame_data = frames.get(element)
+    if frame_data:
+        if frame is None:
+            with Image.open(BytesIO(frame_data)) as frame_src:
+                frame = frame_src.convert("RGBA").resize((width, height), resample)
+            resized_frames[frame_key] = frame
+        card.alpha_composite(frame)
+
+    clean_name = name.replace("[RAID] ", "").strip()
+    draw = ImageDraw.Draw(card)
+    font_size = max(14, int(height * 0.073))
+    font = _load_vs_font(font_size)
+    text_box = draw.textbbox((0, 0), clean_name, font=font, stroke_width=1)
+    while text_box[2] - text_box[0] > width * 0.78 and font_size > 14:
+        font_size -= 2
+        font = _load_vs_font(font_size)
+        text_box = draw.textbbox((0, 0), clean_name, font=font, stroke_width=1)
+    text_x = (width - (text_box[2] - text_box[0])) // 2 - text_box[0]
+    text_y = int(height * 0.785) - text_box[1]
+    draw.text(
+        (text_x, text_y),
+        clean_name,
+        font=font,
+        fill=(*color, 255),
+        stroke_width=1,
+        stroke_fill=(8, 9, 17, 255),
+    )
+
+    game_font_size = max(10, int(height * 0.035))
+    game_font = _load_vs_font(game_font_size)
+    game_box = draw.textbbox((0, 0), game_name, font=game_font, stroke_width=1)
+    while game_box[2] - game_box[0] > width * 0.84 and game_font_size > 9:
+        game_font_size -= 1
+        game_font = _load_vs_font(game_font_size)
+        game_box = draw.textbbox((0, 0), game_name, font=game_font, stroke_width=1)
+    game_x = (width - (game_box[2] - game_box[0])) // 2 - game_box[0]
+    game_y = int(height * 0.865) - game_box[1]
+    draw.text(
+        (game_x, game_y),
+        game_name,
+        font=game_font,
+        fill=(245, 245, 250, 255),
+        stroke_width=1,
+        stroke_fill=(8, 9, 17, 255),
+    )
+    accent_y = int(height * 0.94)
+    draw.line(
+        (int(width * 0.28), accent_y, int(width * 0.72), accent_y),
+        fill=(*color, 255),
+        width=max(2, int(height * 0.006)),
+    )
+    return card
+
+
+def _create_character_card_file(
+    char: dict,
+    width: int = 540,
+    height: int = 720,
+) -> discord.File | None:
+    portrait = _find_local_character_portrait(char)
+    if not portrait:
+        return None
+    if not HAS_PIL:
+        return discord.File(str(portrait), filename=portrait.name)
+
+    element = normalize_element(char.get("element")) or char.get("element", "Neutral")
+    card = _make_character_card(
+        portrait.read_bytes(),
+        char.get("name", "Unknown"),
+        element,
+        game_display_name(character_game_id(char)),
+        width,
+        height,
+        _load_element_frames({element}),
+    )
+    buffer = BytesIO()
+    card.save(buffer, format="PNG", optimize=True)
+    buffer.seek(0)
+    return discord.File(buffer, filename=f"character_{char['id']}_card.png")
 
 
 def _read_local_image(src: str) -> bytes | None:
@@ -2891,21 +3047,18 @@ async def _fetch_original_image_bytes(session, src: str, unit_name: str = "") ->
     return data
 
 def _render_vs_sync(
-    players_data: list[tuple[str, str, bytes | None]],
-    enemies_data: list[tuple[str, str, bytes | None]],
+    players_data: list[tuple[str, str, bytes | None, str]],
+    enemies_data: list[tuple[str, str, bytes | None, str]],
+    frames: dict[str, bytes] | None = None,
 ) -> BytesIO:
     W, H = 1280, 720
-    is_multi = len(players_data) > 1 or len(enemies_data) > 1
-    SLANT = 44 if is_multi else 72
+    frames = frames or {}
+    SLANT = 0
     MID = W // 2
-    resample = getattr(Image, "Resampling", Image).LANCZOS
 
     p_col = VS_ELEMENT_COLORS.get(players_data[0][1] if players_data else "", (120, 140, 210))
     e_col = VS_ELEMENT_COLORS.get(enemies_data[0][1] if enemies_data else "", (215, 95, 95))
-
-    def _short_label(text: str, limit: int = 14) -> str:
-        text = text.strip()
-        return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+    resized_frames: dict[tuple[str, int, int], Image.Image] = {}
 
     def _make_panel(color: tuple[int, int, int], align_left: bool) -> Image.Image:
         panel = Image.new("RGBA", (W, H), (18, 19, 28, 255))
@@ -2934,23 +3087,6 @@ def _render_vs_sync(
             b = int(26 + color[2] * strength)
             d.line([(0, y), (cw, y)], fill=(r, g, b, 255))
         return bg
-
-    def _cover_crop_rgba(
-        im: Image.Image,
-        cw: int,
-        ch: int,
-        cx_ratio: float = 0.5,
-        cy_ratio: float = 0.35,
-        zoom: float = 1.0,  # increase to 1.15 - 1.3 to zoom closer to the face
-    ) -> Image.Image:
-        iw, ih = im.size
-        scale = max(cw / max(1, iw), ch / max(1, ih)) * zoom
-        nw = max(cw, int(round(iw * scale)))
-        nh = max(ch, int(round(ih * scale)))
-        im_resized = im.resize((nw, nh), resample)
-        left = max(0, min(nw - cw, int(round((nw - cw) * cx_ratio))))
-        top = max(0, min(nh - ch, int(round((nh - ch) * cy_ratio))))
-        return im_resized.crop((left, top, left + cw, top + ch))
 
     def _get_grid_rects(n: int, is_left: bool) -> list[tuple[int, int, int, int]]:
         gap = 3
@@ -2988,146 +3124,45 @@ def _render_vs_sync(
                 (sx + gap, sy + gap, W, H),
             ]
 
-    def _draw_pill(
-        od: ImageDraw.ImageDraw,
-        anchor_x: int,
-        bottom_y: int,
-        text: str,
-        color: tuple[int, int, int],
-        font,
-        pad_x: int = 11,
-        pad_y: int = 7,
-        align_right: bool = False,
-    ) -> None:
-        bb = od.textbbox((0, 0), text, font=font)
-        tw, th = bb[2] - bb[0], bb[3] - bb[1]
-        pw, ph = tw + pad_x * 2, th + pad_y * 2
-        x0 = (anchor_x - pw) if align_right else anchor_x
-        y0 = bottom_y - ph
-        od.rounded_rectangle(
-            (x0, y0, x0 + pw, y0 + ph),
-            radius=9,
-            fill=(10, 11, 18, 215),
-            outline=(*color, 235),
-            width=2,
-        )
-        od.text(
-            (x0 + pad_x - bb[0], y0 + pad_y - bb[1]),
-            text,
-            font=font,
-            fill=(255, 255, 255, 255),
-        )
-
     def _build_side(
-        items: list[tuple[str, str, bytes | None]],
+        items: list[tuple[str, str, bytes | None, str]],
         color: tuple[int, int, int],
         is_left: bool,
-    ) -> tuple[Image.Image, list[tuple]]:
+    ) -> Image.Image:
         shown = items[:4]
         n = len(shown)
-        pills: list[tuple] = []
 
         if n <= 1:
             panel = _make_panel(color, align_left=is_left)
             if n == 1:
-                name, elem, raw = shown[0]
-                cx = int(W * (0.24 if is_left else 0.76))
-                drawn = False
-                if raw:
-                    try:
-                        im = Image.open(BytesIO(raw)).convert("RGBA")
-                        has_transparency = im.getchannel("A").getextrema()[0] < 245
-                        if has_transparency:
-                            bbox = im.getbbox()
-                            if bbox:
-                                im = im.crop(bbox)
-                            scale = min((H * 0.92) / max(1, im.height), (W * 0.44) / max(1, im.width))
-                            nw = max(1, int(im.width * scale))
-                            nh = max(1, int(im.height * scale))
-                            im = im.resize((nw, nh), resample)
-                            px = max(0, min(W - nw, cx - nw // 2))
-                            py = max(0, (H - nh) // 2)
-                            panel.alpha_composite(im, dest=(px, py))
-                        else:
-                            x0 = 0 if is_left else (MID - SLANT)
-                            panel_w = MID + SLANT
-                            fitted = _cover_crop_rgba(im, panel_w, H, cx_ratio=0.5, cy_ratio=0.22)
-                            panel.paste(fitted, (x0, 0))
-                        drawn = True
-                    except Exception as e:
-                        print(f"[VS] Failed to decode image {name}: {e}")
-                if not drawn:
-                    f_init = _load_vs_font(120)
-                    d = ImageDraw.Draw(panel)
-                    letter = (name.replace("[RAID] ", "")[:1] or "?").upper()
-                    bb = d.textbbox((0, 0), letter, font=f_init)
-                    col = VS_ELEMENT_COLORS.get(elem, (180, 185, 200))
-                    rad = 95
-                    cy = H // 2
-                    d.ellipse(
-                        (cx - rad, cy - rad, cx + rad, cy + rad),
-                        fill=(*col, 70),
-                        outline=(*col, 220),
-                        width=5,
+                name, elem, raw, game_name = shown[0]
+                try:
+                    card_w = min(W, round(H * 0.75))
+                    card = _make_character_card(
+                        raw, name, elem, game_name, card_w, H, frames, resized_frames
                     )
-                    d.text(
-                        (cx - (bb[2] - bb[0]) // 2 - bb[0], cy - (bb[3] - bb[1]) // 2 - bb[1]),
-                        letter,
-                        font=f_init,
-                        fill=(255, 255, 255, 240),
+                    px = 0 if is_left else W - card_w
+                    panel.alpha_composite(card, dest=(px, 0))
+                except Exception as e:
+                    print(f"[VS] Failed to decode image {name}: {e}")
+                    fallback = _make_character_card(
+                        None, name, elem, game_name, card_w, H, frames, resized_frames
                     )
-                scrim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-                sd = ImageDraw.Draw(scrim)
-                for y in range(H - 110, H):
-                    alpha = int(175 * ((y - (H - 110)) / 110))
-                    sd.line([(0, y), (W, y)], fill=(10, 11, 18, alpha))
-                panel = Image.alpha_composite(panel, scrim)
-                pills.append((22 if is_left else W - 22, H - 22, name, color, "lg", not is_left))
-            return panel, pills
+                    panel.alpha_composite(fallback, dest=(px, 0))
+            return panel
 
         # Multi-unit mode (2 - 4 characters): clean non-overlapping grid
         panel = Image.new("RGBA", (W, H), (10, 11, 18, 255))
         rects = _get_grid_rects(n, is_left)
-        for (name, elem, raw), (x0, y0, x1, y1) in zip(shown, rects):
+        for (name, elem, raw, game_name), (x0, y0, x1, y1) in zip(shown, rects):
             cw, ch = max(1, x1 - x0), max(1, y1 - y0)
             col = VS_ELEMENT_COLORS.get(elem, (180, 185, 200))
             tile = _make_tile_bg(cw, ch, col)
-            drawn = False
-            if raw:
-                try:
-                    im = Image.open(BytesIO(raw)).convert("RGBA")
-                    has_transparency = im.getchannel("A").getextrema()[0] < 245
-                    if has_transparency:
-                        bbox = im.getbbox()
-                        if bbox:
-                            im = im.crop(bbox)
-                        cropped = _cover_crop_rgba(im, cw, ch, cx_ratio=0.5, cy_ratio=0.35, zoom=1.05)
-                        tile.alpha_composite(cropped, dest=(0, 0))
-                    else:
-                        cropped = _cover_crop_rgba(im, cw, ch, cx_ratio=0.5, cy_ratio=0.25, zoom=1.0)
-                        tile.paste(cropped, (0, 0))
-                    drawn = True
-                except Exception as e:
-                    print(f"[VS] Failed to decode image {name}: {e}")
-            if not drawn:
-                f_init = _load_vs_font(68)
-                d = ImageDraw.Draw(tile)
-                letter = (name.replace("[RAID] ", "")[:1] or "?").upper()
-                bb = d.textbbox((0, 0), letter, font=f_init)
-                rad = min(cw, ch) // 4
-                cx_t, cy_t = cw // 2, ch // 2 - 10
-                d.ellipse(
-                    (cx_t - rad, cy_t - rad, cx_t + rad, cy_t + rad),
-                    fill=(*col, 70),
-                    outline=(*col, 220),
-                    width=4,
-                )
-                d.text(
-                    (cx_t - (bb[2] - bb[0]) // 2 - bb[0], cy_t - (bb[3] - bb[1]) // 2 - bb[1]),
-                    letter,
-                    font=f_init,
-                    fill=(255, 255, 255, 240),
-                )
+            card_h = min(ch, round(cw / 0.75))
+            card_w = min(cw, round(card_h * 0.75))
+            card = _make_character_card(
+                raw, name, elem, game_name, card_w, card_h, frames, resized_frames
+            )
 
             # Subtle bottom gradient on each tile + element-colored border
             tscrim = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
@@ -3135,17 +3170,20 @@ def _render_vs_sync(
             for y in range(max(0, ch - 68), ch):
                 alpha = int(175 * ((y - (ch - 68)) / 68))
                 tsd.line([(0, y), (cw, y)], fill=(10, 11, 18, alpha))
-            tsd.rectangle((0, 0, cw - 1, ch - 1), outline=(*col, 130), width=2)
             tile = Image.alpha_composite(tile, tscrim)
+            tile.alpha_composite(card, dest=((cw - card.width) // 2, (ch - card.height) // 2))
+            ImageDraw.Draw(tile).rectangle(
+                (0, 0, cw - 1, ch - 1),
+                outline=(*col, 130),
+                width=2,
+            )
 
             panel.paste(tile, (x0, y0))
-            clean_name = _short_label(name.replace("[RAID] ", ""), 14)
-            pills.append((x0 + 12 if is_left else x1 - 12, y1 - 12, clean_name, col, "sm", not is_left))
 
-        return panel, pills
+        return panel
 
-    left_panel, left_pills = _build_side(players_data, p_col, is_left=True)
-    right_panel, right_pills = _build_side(enemies_data, e_col, is_left=False)
+    left_panel = _build_side(players_data, p_col, is_left=True)
+    right_panel = _build_side(enemies_data, e_col, is_left=False)
 
     canvas = Image.new("RGBA", (W, H), (14, 15, 22, 255))
     left_mask = Image.new("L", (W, H), 0)
@@ -3162,20 +3200,6 @@ def _render_vs_sync(
 
     overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     od = ImageDraw.Draw(overlay)
-    f_lg = _load_vs_font(32)
-    f_sm = _load_vs_font(20)
-
-    for ax, by, txt, col, size_key, align_r in left_pills + right_pills:
-        if size_key == "lg":
-            _draw_pill(od, ax, by, txt, col, f_lg, pad_x=14, pad_y=8, align_right=align_r)
-        else:
-            _draw_pill(od, ax, by, txt, col, f_sm, pad_x=10, pad_y=5, align_right=align_r)
-
-    od.line([(MID + SLANT, 0), (MID - SLANT, H)], fill=(255, 225, 140, 100), width=14)
-    od.line([(MID + SLANT, 0), (MID - SLANT, H)], fill=(255, 245, 220, 245), width=4)
-
-    diamond = [(MID, H // 2 - 60), (MID + 70, H // 2), (MID, H // 2 + 60), (MID - 70, H // 2)]
-    od.polygon(diamond, fill=(16, 17, 26, 245), outline=(255, 215, 120, 255), width=5)
 
     f_vs = _load_vs_font(48)
     vb = od.textbbox((0, 0), "VS", font=f_vs)
@@ -3199,15 +3223,25 @@ async def generate_battle_vs_file(game, players, enemies):
         return None
     async with aiohttp.ClientSession(timeout=_VS_TIMEOUT) as session:
         async def _fetch_one(u):
-            src = _find_unit_image_url(game, u.name)
-            raw = await _fetch_image_bytes(session, src, u.name) if src else None
-            return (u.name, u.element, raw)
+            character = _find_unit_character(game, u.name)
+            raw = None
+            portrait = _find_local_character_portrait(character) if character else None
+            if portrait:
+                raw = await _fetch_image_bytes(session, str(portrait), u.name)
+            game_name = (
+                game_display_name(character_game_id(character))
+                if character
+                else "Unknown game"
+            )
+            return (u.name, u.element, raw, game_name)
 
         p_data, e_data = await asyncio.gather(
             asyncio.gather(*(_fetch_one(u) for u in players[:4])),
             asyncio.gather(*(_fetch_one(u) for u in enemies[:4])),
         )
-    buf = await asyncio.to_thread(_render_vs_sync, list(p_data), list(e_data))
+    used_elements = {element for _, element, _, _ in (*p_data, *e_data)}
+    frames = _load_element_frames(used_elements)
+    buf = await asyncio.to_thread(_render_vs_sync, list(p_data), list(e_data), frames)
     return discord.File(buf, filename="battle_vs.png")
 
 def _stamp_vs_final_sync(
@@ -3942,14 +3976,9 @@ def build_character_embed(
     if icon.startswith("http"):
         embed.set_thumbnail(url=icon)
 
-    file_obj = None
-    img = char.get("image") or ""
-    if img.startswith("http"):
-        embed.set_image(url=img)
-    elif img and Path(img).exists():
-        filename = Path(img).name
-        file_obj = discord.File(img, filename=filename)
-        embed.set_image(url=f"attachment://{filename}")
+    file_obj = _create_character_card_file(char)
+    if file_obj:
+        embed.set_image(url=f"attachment://{file_obj.filename}")
 
     return embed, file_obj
 
@@ -4136,13 +4165,12 @@ def execute_pull_ten(
 
     file_obj = None
     if best_char:
-        img = best_char.get("image") or ""
-        if img.startswith("http"):
-            embed.set_image(url=img)
-        elif img and Path(img).exists():
-            fn = Path(img).name
-            file_obj = discord.File(img, filename=fn)
-            embed.set_image(url=f"attachment://{fn}")
+        icon = best_char.get("icon") or ""
+        if icon.startswith("http"):
+            embed.set_thumbnail(url=icon)
+        file_obj = _create_character_card_file(best_char)
+        if file_obj:
+            embed.set_image(url=f"attachment://{file_obj.filename}")
 
     return embed, file_obj, None
 
@@ -4966,6 +4994,7 @@ configure_raid_system(
     track_quest=track_quest,
     connect_db=connect_db,
     award_guild_activity=_guild_system.award_guild_activity,
+    make_character_card_file=_create_character_card_file,
 )
 raid_group = _raid_system.raid_group
 raid_spawn = _raid_system.raid_spawn
@@ -5374,7 +5403,7 @@ async def profile(
 
     thumb_url = ""
     if showcase_char:
-        cand = showcase_char.get("icon") or showcase_char.get("image") or ""
+        cand = showcase_char.get("icon") or ""
         if cand.startswith("http"):
             thumb_url = cand
     if thumb_url:
@@ -5472,7 +5501,7 @@ async def setfav(ctx, *, query: str = ""):
         ),
         color=ELEMENT_COLORS.get(char["element"], 0x3498DB),
     )
-    thumb_url = char.get("icon") or char.get("image") or ""
+    thumb_url = char.get("icon") or ""
     if thumb_url.startswith("http"):
         embed.set_thumbnail(url=thumb_url)
     embed.set_footer(text=f"Check it with {PREFIX}profile • Reset with {PREFIX}setfav clear")
@@ -6051,7 +6080,9 @@ def build_dex_list_embed(game: dict, chars: list[dict], page: int) -> discord.Em
     return embed
 
 
-def build_dex_detail_embed(char: dict) -> discord.Embed:
+def build_dex_detail_embed(
+    char: dict,
+) -> tuple[discord.Embed, discord.File | None]:
     el = normalize_element(char.get("element")) or char.get("element", "Neutral")
     path_line = f" • **{char['path']}**" if char.get("path") else ""
     skill_name, skill_desc = _dex_ability_info(char.get("skill"))
@@ -6078,12 +6109,16 @@ def build_dex_detail_embed(char: dict) -> discord.Embed:
         inline=False,
     )
 
-    thumb = char.get("image") or char.get("icon") or ""
-    if thumb.startswith("http"):
-        embed.set_thumbnail(url=thumb)
+    file_obj = _create_character_card_file(char)
+    if file_obj:
+        embed.set_thumbnail(url=f"attachment://{file_obj.filename}")
+    else:
+        icon = char.get("icon") or ""
+        if icon.startswith("http"):
+            embed.set_thumbnail(url=icon)
 
     embed.set_footer(text="Select another character from the dropdown or click Back.")
-    return embed
+    return embed, file_obj
 
 
 class DexView(OwnerView):
@@ -6104,10 +6139,18 @@ class DexView(OwnerView):
         self.selected_id = selected_id
         self._sync_items()
 
-    def _current_embed(self) -> discord.Embed:
+    def _current_embed(self) -> tuple[discord.Embed, discord.File | None]:
         if self.selected_id and self.selected_id in self.char_map:
             return build_dex_detail_embed(self.char_map[self.selected_id])
-        return build_dex_list_embed(self.game, self.chars, self.page)
+        return build_dex_list_embed(self.game, self.chars, self.page), None
+
+    async def _edit_current_embed(self, interaction: discord.Interaction) -> None:
+        embed, file_obj = self._current_embed()
+        await interaction.response.edit_message(
+            embed=embed,
+            attachments=[file_obj] if file_obj else [],
+            view=self,
+        )
 
     def _sync_items(self) -> None:
         self.clear_items()
@@ -6171,22 +6214,22 @@ class DexView(OwnerView):
     async def _on_select(self, interaction: discord.Interaction) -> None:
         self.selected_id = interaction.data["values"][0]
         self._sync_items()
-        await interaction.response.edit_message(embed=self._current_embed(), view=self)
+        await self._edit_current_embed(interaction)
 
     async def _on_back(self, interaction: discord.Interaction) -> None:
         self.selected_id = None
         self._sync_items()
-        await interaction.response.edit_message(embed=self._current_embed(), view=self)
+        await self._edit_current_embed(interaction)
 
     async def _on_prev(self, interaction: discord.Interaction) -> None:
         self.page = max(0, self.page - 1)
         self._sync_items()
-        await interaction.response.edit_message(embed=self._current_embed(), view=self)
+        await self._edit_current_embed(interaction)
 
     async def _on_next(self, interaction: discord.Interaction) -> None:
         self.page = min(self.total_pages - 1, self.page + 1)
         self._sync_items()
-        await interaction.response.edit_message(embed=self._current_embed(), view=self)
+        await self._edit_current_embed(interaction)
 
     async def on_timeout(self) -> None:
         for item in self.children:
@@ -6231,7 +6274,11 @@ async def dex(ctx, *, query: str | None = None):
         start_page = found_idx // DEX_PER_PAGE
 
     view = DexView(ctx.author.id, game, chars, page=start_page, selected_id=selected_id)
-    view.message = await ctx.send(embed=view._current_embed(), view=view)
+    embed, file_obj = view._current_embed()
+    if file_obj:
+        view.message = await ctx.send(embed=embed, file=file_obj, view=view)
+    else:
+        view.message = await ctx.send(embed=embed, view=view)
 
 def build_banner_embed(
     user: discord.abc.User,
@@ -6305,8 +6352,8 @@ def build_banner_embed(
         embed.add_field(name="🔄 Lost 50/50 (Standard Pool)", value=_fmt_chars(b.get("standard_5", [])), inline=False)
         g_txt = "🟢 **GUARANTEED**" if guaranteed_5 else "🎲 **50/50**"
         first_char = char_by_id.get(featured_ids[0]) if featured_ids else None
-        if first_char and (first_char.get("image") or "").startswith("http"):
-            embed.set_thumbnail(url=first_char["image"])
+        if first_char and (first_char.get("icon") or "").startswith("http"):
+            embed.set_thumbnail(url=first_char["icon"])
     elif b.get("type") == "limited":
         embed.add_field(name="⭐ Featured 5★ (No 50/50)", value=_fmt_chars(featured_ids), inline=False)
         g_txt = "➖ No 50/50 pool configured"
@@ -6760,8 +6807,8 @@ async def level_char(ctx, *, args: str):
         ),
         color=0x5DADE2,
     )
-    if (char.get("icon") or char.get("image") or "").startswith("http"):
-        embed.set_thumbnail(url=char.get("icon") or char["image"])
+    if (char.get("icon") or "").startswith("http"):
+        embed.set_thumbnail(url=char["icon"])
     await ctx.send(embed=embed)
 
 
@@ -6869,8 +6916,8 @@ async def ascend_char(ctx, *, args: str):
         ),
         color=0xF1C40F,
     )
-    if (char.get("icon") or char.get("image") or "").startswith("http"):
-        embed.set_thumbnail(url=char.get("icon") or char["image"])
+    if (char.get("icon") or "").startswith("http"):
+        embed.set_thumbnail(url=char["icon"])
     await ctx.send(embed=embed)
 
 # ---------- Roster / Inventory & View ----------

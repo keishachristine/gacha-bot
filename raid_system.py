@@ -7,6 +7,7 @@ import random
 import weakref
 from contextlib import closing
 from datetime import datetime, timezone
+from typing import Any, Callable
 
 import discord
 from discord.ext import commands, tasks
@@ -54,6 +55,7 @@ add_item = None
 track_quest = None
 connect_db = None
 award_guild_activity = None
+create_character_card_file: Callable[[dict], discord.File | None] | None = None
 
 
 RAID_TIERS = {
@@ -1135,7 +1137,10 @@ def compute_raid_view_timeout(raid_id: int) -> float:
     return float(LIVE_VIEW_TIMEOUT)
 
 
-def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | None:
+def build_raid_embed(
+    raid_id: int,
+    note: str | None = None,
+) -> tuple[discord.Embed | None, discord.File | None]:
     with sqlite3.connect(DB_PATH) as conn:
         expire_raid_if_needed(conn, raid_id)
         boss = conn.execute(
@@ -1147,7 +1152,7 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
             (raid_id,),
         ).fetchone()
         if not boss:
-            return None
+            return None, None
         members = conn.execute(
             "SELECT user_id, role FROM raid_members WHERE raid_id=? ORDER BY joined_at ASC",
             (raid_id,),
@@ -1321,9 +1326,22 @@ def build_raid_embed(raid_id: int, note: str | None = None) -> discord.Embed | N
     else:
         embed.set_footer(text=f"Respawn: {PREFIX}raid spawn <tier> • Browse: {PREFIX}raid lobbies")
 
-    if char and (char.get("image") or "").startswith("http"):
-        embed.set_thumbnail(url=char["image"])
-    return embed
+    file_obj = create_character_card_file(char) if char and create_character_card_file else None
+    if file_obj:
+        embed.set_thumbnail(url=f"attachment://{file_obj.filename}")
+    elif char and (char.get("icon") or "").startswith("http"):
+        embed.set_thumbnail(url=char["icon"])
+    return embed, file_obj
+
+
+def _raid_embed_send_kwargs(
+    embed: discord.Embed,
+    file_obj: discord.File | None,
+) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {"embed": embed}
+    if file_obj:
+        kwargs["file"] = file_obj
+    return kwargs
 
 def _fetch_public_lobbies(
     conn: sqlite3.Connection,
@@ -1549,12 +1567,12 @@ class RaidLobbiesView(discord.ui.View):
         updated_embed = self._refresh_state()
         await interaction.response.edit_message(embed=updated_embed, view=self)
 
-        raid_embed = build_raid_embed(raid_id, note=info["plain_note"])
+        raid_embed, raid_file = build_raid_embed(raid_id, note=info["plain_note"])
         if raid_embed:
             raid_view = RaidView(raid_id, status=info["status"])
             sent = await interaction.followup.send(
                 content=f"{ICONS['cleared']} {interaction.user.mention} {msg}",
-                embed=raid_embed,
+                **_raid_embed_send_kwargs(raid_embed, raid_file),
                 view=raid_view,
                 wait=True,
             )
@@ -1627,10 +1645,13 @@ async def raid_expiry_loop():
             if prev_status == "lobby"
             else f"Battle time ran out — Raid #{r_id} expired."
         )
-        embed = build_raid_embed(r_id, note=reason)
+        embed, file_obj = build_raid_embed(r_id, note=reason)
         if embed:
             try:
-                await channel.send(content=f"{ICONS['clock']} **{reason}**", embed=embed)
+                await channel.send(
+                    content=f"{ICONS['clock']} **{reason}**",
+                    **_raid_embed_send_kwargs(embed, file_obj),
+                )
             except (discord.Forbidden, discord.HTTPException):
                 pass
 
@@ -1828,10 +1849,13 @@ async def execute_raid_attack(
 
         cur_board = ACTIVE_RAID_MESSAGES.get(raid_id)
         if cur_board is not None:
-            atk_embed = build_raid_embed(raid_id)
+            atk_embed, atk_file = build_raid_embed(raid_id)
             if atk_embed:
                 try:
-                    await cur_board.edit(embed=atk_embed)
+                    await cur_board.edit(
+                        embed=atk_embed,
+                        attachments=[atk_file] if atk_file else [],
+                    )
                 except (discord.NotFound, discord.HTTPException):
                     pass
 
@@ -2030,7 +2054,7 @@ async def execute_raid_attack(
             dm_note += (
                 f" Couldn't send DM to {failed_mentions}; please enable DMs or contact a Raid admin."
             )
-        end_embed = build_raid_embed(
+        end_embed, end_file = build_raid_embed(
             raid_id,
             note=(
                 f"{user.display_name} landed the Last Hit ({actual_dmg:,} DMG)! "
@@ -2038,24 +2062,29 @@ async def execute_raid_attack(
             ),
         )
         if end_embed:
-            await channel.send(embed=end_embed)
+            await channel.send(**_raid_embed_send_kwargs(end_embed, end_file))
     else:
         cur_status = get_raid_status(raid_id)
         if cur_status == "active":
-            board_embed = build_raid_embed(
+            board_embed, board_file = build_raid_embed(
                 raid_id,
                 note=f"{user.display_name} dealt {actual_dmg:,} DMG{cap_note} • HP Remaining: {new_hp:,}/{max_hp:,}",
             )
             if board_embed:
                 view = RaidView(raid_id, status="active")
-                sent = await channel.send(embed=board_embed, view=view)
+                sent = await channel.send(
+                    **_raid_embed_send_kwargs(board_embed, board_file),
+                    view=view,
+                )
                 view.message = sent
                 await remember_raid_message(raid_id, sent)
         elif cur_status == "expired":
             await disable_old_raid_message(raid_id)
-            end_embed = build_raid_embed(raid_id, note="Time's up — Raid expired!")
+            end_embed, end_file = build_raid_embed(
+                raid_id, note="Time's up — Raid expired!"
+            )
             if end_embed:
-                await channel.send(embed=end_embed)
+                await channel.send(**_raid_embed_send_kwargs(end_embed, end_file))
 
     return True, "OK"
 
@@ -2236,12 +2265,16 @@ class RaidView(discord.ui.View):
             leader_id, tier_key, status = boss
             if status == "expired":
                 conn.commit()
-                embed = build_raid_embed(
+                embed, file_obj = build_raid_embed(
                     self.raid_id,
                     note=f"Raid expired after passing {format_duration(RAID_LOBBY_DURATION_SEC)}.",
                 )
                 self.stop()
-                await interaction.response.edit_message(embed=embed, view=None)
+                await interaction.response.edit_message(
+                    embed=embed,
+                    attachments=[file_obj] if file_obj else [],
+                    view=None,
+                )
                 return
             if status != "lobby":
                 conn.commit()
@@ -2276,11 +2309,17 @@ class RaidView(discord.ui.View):
                 return
             conn.commit()
 
-        embed = build_raid_embed(self.raid_id, note=f"Raid started by {interaction.user.display_name}!")
+        embed, file_obj = build_raid_embed(
+            self.raid_id, note=f"Raid started by {interaction.user.display_name}!"
+        )
         new_view = RaidView(self.raid_id, status="active")
         new_view.message = interaction.message
         self.stop()
-        await interaction.response.edit_message(embed=embed, view=new_view)
+        await interaction.response.edit_message(
+            embed=embed,
+            attachments=[file_obj] if file_obj else [],
+            view=new_view,
+        )
 
     async def _on_attack(self, interaction: discord.Interaction):
         uid = interaction.user.id
@@ -2335,7 +2374,7 @@ class RaidView(discord.ui.View):
                     )
                     return
 
-        embed = build_raid_embed(self.raid_id)
+        embed, file_obj = build_raid_embed(self.raid_id)
         if not embed or not st:
             await interaction.response.send_message("Raid no longer exists.", ephemeral=True)
             return
@@ -2343,9 +2382,17 @@ class RaidView(discord.ui.View):
         if st in ("lobby", "active"):
             new_view = RaidView(self.raid_id, status=st)
             new_view.message = interaction.message
-            await interaction.response.edit_message(embed=embed, view=new_view)
+            await interaction.response.edit_message(
+                embed=embed,
+                attachments=[file_obj] if file_obj else [],
+                view=new_view,
+            )
         else:
-            await interaction.response.edit_message(embed=embed, view=None)
+            await interaction.response.edit_message(
+                embed=embed,
+                attachments=[file_obj] if file_obj else [],
+                view=None,
+            )
 
     async def on_timeout(self) -> None:
         disable_all_buttons(self)
@@ -2367,16 +2414,19 @@ async def raid_group(ctx):
         ).fetchone()
         status = row[0] if row else None
 
-    embed = build_raid_embed(raid_id)
+    embed, file_obj = build_raid_embed(raid_id)
     if not embed or not status:
         await ctx.send(f"No active raid found. Browse `{PREFIX}raid lobbies`.")
         return
     if status in ("lobby", "active"):
         view = RaidView(raid_id, status=status)
-        view.message = await ctx.send(embed=embed, view=view)
+        view.message = await ctx.send(
+            **_raid_embed_send_kwargs(embed, file_obj),
+            view=view,
+        )
         await remember_raid_message(raid_id, view.message)
     else:
-        await ctx.send(embed=embed)
+        await ctx.send(**_raid_embed_send_kwargs(embed, file_obj))
 
 
 async def raid_spawn(ctx, tier: str = "easy", *, char_query: str | None = None):
@@ -2465,7 +2515,7 @@ async def raid_spawn(ctx, tier: str = "easy", *, char_query: str | None = None):
             )
         conn.commit()
 
-    embed = build_raid_embed(
+    embed, file_obj = build_raid_embed(
         raid_id,
         note=(
             f"Spawned by {ctx.author.display_name} "
@@ -2474,7 +2524,13 @@ async def raid_spawn(ctx, tier: str = "easy", *, char_query: str | None = None):
         ),
     )
     view = RaidView(raid_id, status="lobby")
-    view.message = await ctx.send(embed=embed, view=view)
+    if not embed:
+        await ctx.send("Raid not found.")
+        return
+    view.message = await ctx.send(
+        **_raid_embed_send_kwargs(embed, file_obj),
+        view=view,
+    )
     await remember_raid_message(raid_id, view.message)
 
 async def raid_lobbies(ctx, page: int = 1):
@@ -2496,9 +2552,16 @@ async def raid_join(ctx, raid_id: int):
         await ctx.send(msg)
         return
 
-    embed = build_raid_embed(raid_id, note=info["plain_note"])
+    embed, file_obj = build_raid_embed(raid_id, note=info["plain_note"])
+    if not embed:
+        await ctx.send("Raid not found.")
+        return
     view = RaidView(raid_id, status=info["status"])
-    sent = await ctx.send(content=f"{ICONS['cleared']} {ctx.author.mention} {msg}", embed=embed, view=view)
+    sent = await ctx.send(
+        content=f"{ICONS['cleared']} {ctx.author.mention} {msg}",
+        **_raid_embed_send_kwargs(embed, file_obj),
+        view=view,
+    )
     view.message = sent
     await remember_raid_message(raid_id, sent)
 
@@ -2622,9 +2685,17 @@ async def raid_start(ctx):
             return
         conn.commit()
 
-    embed = build_raid_embed(raid_id, note=f"Raid started by {ctx.author.display_name}!")
+    embed, file_obj = build_raid_embed(
+        raid_id, note=f"Raid started by {ctx.author.display_name}!"
+    )
+    if not embed:
+        await ctx.send("Raid not found.")
+        return
     view = RaidView(raid_id, status="active")
-    view.message = await ctx.send(embed=embed, view=view)
+    view.message = await ctx.send(
+        **_raid_embed_send_kwargs(embed, file_obj),
+        view=view,
+    )
     await remember_raid_message(raid_id, view.message)
 
 async def raid_attack_cmd(ctx):
@@ -2896,6 +2967,7 @@ def configure_raid_system(
     track_quest,
     connect_db,
     award_guild_activity,
+    make_character_card_file: Callable[[dict], discord.File | None],
 ) -> None:
     globals()["bot"] = bot
     globals()["DB_PATH"] = db_path
@@ -2931,6 +3003,7 @@ def configure_raid_system(
     globals()["track_quest"] = track_quest
     globals()["connect_db"] = connect_db
     globals()["award_guild_activity"] = award_guild_activity
+    globals()["create_character_card_file"] = make_character_card_file
 
     raid_group_obj = bot.group(name="raid", invoke_without_command=True)(globals()["raid_group"])
     globals()["raid_group"] = raid_group_obj
