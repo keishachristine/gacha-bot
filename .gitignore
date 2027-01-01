@@ -229,3 +229,4 @@ __marimo__/
 *.db-journal
 backup/
 cache/
+assets/portrait_sources/

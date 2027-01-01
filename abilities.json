@@ -1,347 +1,429 @@
 {
-  "abilities": {
-    "blood_toll": {
-      "name": "Blood Toll",
-      "slot": "skill",
-      "type": "damage",
-      "target": "single",
-      "energy_gain": 25,
-      "description": "Pay 10% current HP to deal 105% ATK + True DMG equal to 40% missing HP (1.3x in solo). Gains 35 total Energy instead of 25."
+  "energy_rules": {
+    "basic_energy_gain": {
+      "Tank": 10,
+      "Bruiser": 10,
+      "Striker": 10,
+      "Sweeper": 10,
+      "Healer": 15,
+      "Buffer": {
+        "self": 10,
+        "highest_atk_ally": 5
+      },
+      "Debuffer": 10
     },
-    "slipstream_cut": {
-      "name": "Slipstream Cut",
-      "slot": "skill",
-      "type": "damage",
-      "target": "single",
-      "energy_gain": 30,
-      "description": "Deal 70% ATK + True DMG equal to 8x (Your SPD - Enemy SPD) when faster. Steals 8% SPD for 2 turns (max 3 stacks)."
+    "damage_taken_energy_gain": {
+      "team": 10,
+      "solo": 15
+    }
+  },
+  "skills": {
+    "aegis_decay": {
+      "role": "Tank",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "At the start of battle, all allies gain 20% Damage Reduction. This decreases by 1% at the start of each round (minimum 1% at Round 20). Ends if this character dies. Does not stack."
     },
-    "siphon_pulse": {
-      "name": "Siphon Pulse",
-      "slot": "skill",
-      "type": "damage",
-      "target": "single",
-      "energy_gain": 30,
-      "description": "Deal 65% ATK, drain 20 Energy (+10 self Energy; 10% DMG Reduction if target was at 0), +3% target Max HP True DMG per unique ally element (flat 10% in solo)."
+    "martyr_taunt": {
+      "role": "Tank",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "At the start of battle, taunts all enemies toward this character. AoE and splash attacks still hit the whole team, but this character takes 35% more damage while all other allies take 15% less damage. Ends if this character dies."
     },
-    "cinder_hex": {
-      "name": "Cinder Hex",
-      "slot": "skill",
-      "type": "damage",
-      "target": "single",
-      "energy_gain": 30,
-      "description": "Deal 60% ATK and apply 1 Hex stack (max 5). Each stack deals 3.5% Max HP True DMG/turn (capped at 1.2x caster ATK) and cuts healing & shields received by 15%."
-    },
-    "mirror_grudge": {
-      "name": "Mirror Grudge",
-      "slot": "skill",
-      "type": "damage",
-      "target": "single",
-      "energy_gain": 25,
-      "description": "Deal 55% ATK and enter Grudge until next turn: reflect 30% incoming DMG (45% in solo) as True DMG and borrow 15% of attacker's higher ATK/DEF gap for 2 turns."
-    },
-    "tactical_gambit": {
-      "name": "Tactical Gambit",
-      "slot": "skill",
-      "type": "damage",
-      "target": "single",
-      "energy_gain": 25,
-      "description": "Roll D12: 1-4 = 75% ATK + -15% DEF (2t); 5-9 = 95% ATK + 50% DEF Shield & +10 Energy to lowest ally; 10-12 = 130% ATK (30% DEF ignore), 12% HP heal to lowest ally, +15% team ATK (2t)."
-    },
-    "crimson_verdict": {
-      "name": "Crimson Verdict",
-      "slot": "ultimate",
-      "type": "damage",
-      "target": "single",
-      "energy_cost": 120,
-      "description": "Deal 210% ATK + True DMG equal to 18% target missing HP (+35% DMG if target below 35% HP). On kill: refund 25 Energy and heal 15% Max HP."
-    },
-    "hollow_eclipse": {
-      "name": "Hollow Eclipse",
-      "slot": "ultimate",
-      "type": "aura",
-      "target": "field",
-      "energy_cost": 130,
-      "max_active_per_team": 1,
-      "description": "2-round field (max 1/team): stores 30% of DMG taken + 20% of enemy healing. Detonates as uncapped True DMG to all enemies and heals team for 25% of the blast."
-    },
-    "chrono_debt": {
-      "name": "Chrono Debt",
-      "slot": "ultimate",
-      "type": "aura",
-      "target": "field",
-      "energy_cost": 130,
-      "max_active_per_team": 1,
-      "description": "Snapshots HP%. After 2 rounds, rewinds allies halfway to their highest HP% (min +12% HP heal), blasts enemies for 120% ATK + HP they healed, and gives team +12% SPD permanently (max 2 stacks)."
-    },
-    "ashen_pact": {
-      "name": "Ashen Pact",
-      "slot": "ultimate",
-      "type": "support",
-      "target": "team",
-      "energy_cost": 130,
-      "max_active_per_team": 1,
-      "description": "Heal lowest ally 18% Max HP (25% + +20% ATK in solo) and link team for 2 rounds (max 1/team): fatal hits leave each ally at 1 HP once with permanent +30% ATK & +20% SPD."
-    },
-    "overclock_override": {
-      "name": "Overclock Override",
-      "slot": "ultimate",
-      "type": "stance",
-      "target": "team",
-      "energy_cost": 140,
-      "description": "Alternates per cast (3t). Odd (Overdrive): +45% ATK, +15% SPD, 15% Lifesteal, +15% DMG taken. Even (Bastion): cleanse debuffs, +50% DEF, 8% Max HP regen/turn."
-    },
-    "sovereign_collapse": {
-      "name": "Sovereign Collapse",
-      "slot": "ultimate",
-      "type": "damage",
-      "target": "aoe",
-      "energy_cost": 130,
-      "description": "Deal 150% ATK AoE (220% focused in solo), strip enemy buffs, and lock enemy Energy for 1 turn. If team total stats are lower, gain +10% all stats (max 3 stacks); else +30% bonus True DMG."
-    },
-    "meteor_storm": {
-      "name": "Meteor Storm",
-      "slot": "skill",
-      "type": "damage",
-      "target": "bounce",
-      "energy_gain": 25,
-      "description": "Fire 5 hits (22% ATK each; 1st targets lowest HP%, rest random). Grants +2 Charging stacks (+1 extra if hitting 2+ enemies, max 5; decays 1/turn start), giving team +6% ATK per stack for 2 turns."
-    },
-    "one_time_offer": {
-      "name": "One-Time Offer",
-      "slot": "skill",
-      "type": "damage",
-      "target": "aoe",
-      "energy_gain": 25,
-      "description": "Deal 60% ATK AoE (85% in solo; +15% DMG vs targets at >=50% HP) and add 1 Interpretation stack (max 10). If any living enemy is <=50% HP, trigger a 35% ATK AoE follow-up and gain +5 Energy."
-    },
-    "intellectual_midwifery": {
-      "name": "Intellectual Midwifery",
-      "slot": "skill",
-      "type": "damage",
-      "target": "single",
-      "energy_gain": 25,
-      "description": "Deal 85% ATK and apply -10% DEF (2t). Triggers a 95% ATK follow-up (+10 Energy) with 40% base chance + 20% per debuff on target (max 100%)."
-    },
-    "petals_to_stream": {
-      "name": "Petals to Stream, Repose in Dream",
-      "slot": "ultimate",
-      "type": "aura",
-      "target": "field",
-      "energy_cost": 130,
-      "max_active_per_team": 1,
-      "description": "2-round field (max 1/team): delays enemies (-15 Energy, -12% SPD 2t). While active, ally non-True DMG ignores 25% DEF and deals +15% DMG. On expiry (or recast), deals 60% caster ATK True DMG AoE."
-    },
-    "complete_combustion": {
-      "name": "Complete Combustion",
-      "slot": "ultimate",
-      "type": "stance",
-      "target": "self",
-      "energy_cost": 140,
-      "description": "Cleanse self, heal 20% Max HP, blast enemies (140% ATK + 50% DEF True DMG primary, 70% ATK others). Enters Combustion (3 full turns): +35% SPD, +40% ATK, +45% DEF as flat ATK, 15% Lifesteal, and upgrades Blood Toll."
-    },
-    "told_ya_magic": {
-      "name": "Told Ya! Magic Happens",
-      "slot": "ultimate",
-      "type": "damage",
-      "target": "aoe",
-      "energy_cost": 120,
-      "description": "Add +2 Interpretation stacks to all enemies (max 10), gain +35% ATK (2 full turns), deal 115% ATK AoE (165% in solo) + 10% ATK True DMG per stack. Halves surviving stacks (min 1) and refunds 15 Energy."
-    },
-    "field_triage": {
-      "name": "Field Triage",
-      "slot": "skill",
-      "type": "support",
-      "target": "ally",
-      "energy_gain": 25,
-      "description": "Heal the lowest-HP% ally for 115% caster ATK and cleanse debuffs."
-    },
-    "arc_surge": {
-      "name": "Arc Surge",
-      "slot": "skill",
-      "type": "damage",
-      "target": "aoe",
-      "energy_gain": 25,
-      "description": "Deal 55% ATK AoE (85% ATK if solo target) and apply 1 Hex stack (max 5) to the highest-ATK enemy."
-    },
-    "renewal_wave": {
-      "name": "Renewal Wave",
-      "slot": "ultimate",
-      "type": "support",
-      "target": "all_allies",
-      "energy_cost": 120,
-      "description": "Heal all living allies for 95% caster ATK, cleanse debuffs, and grant 12% DMG Reduction for 2 turns."
-    },
-    "rupture_echo": {
-      "name": "Rupture Echo",
-      "slot": "ultimate",
-      "type": "damage",
-      "target": "aoe",
-      "energy_cost": 110,
-      "description": "Deal 110% ATK AoE, apply +15% DMG taken (2t), and trigger 1 instant Hex tick on afflicted targets without consuming stacks."
-    },
-    "iron_reprisal": {
-      "name": "Iron Reprisal",
-      "slot": "skill",
-      "type": "damage",
-      "target": "aoe",
+    "bastion_pulse": {
+      "role": "Tank",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 1,
       "energy_gain": 20,
-      "description": "Deal 55% ATK AoE (80% ATK in solo) and consume Mark of Counter on enemies for +45% ATK bonus DMG per mark (max 2). Gain Counter Stance until next turn: 15% DMG Reduction; when hit, mark attacker and launch a counter for 70% ATK (+5 Energy)."
+      "descriptions": {
+        "hp": "Every 3 rounds (starting Round 1), grants all allies a Shield equal to 18% of this character's Max HP and gains 20 Energy. Shields have no duration, stay until broken, and stack with existing Shields with no cap.",
+        "def": "Every 3 rounds (starting Round 1), grants all allies a Shield equal to 38% of this character's DEF and gains 20 Energy. Shields have no duration, stay until broken, and stack with existing Shields with no cap.",
+        "atk": "Every 3 rounds (starting Round 1), grants all allies a Shield equal to 45% of this character's ATK and gains 20 Energy. Shields have no duration, stay until broken, and stack with existing Shields with no cap."
+      }
     },
-    "sentinel_protocol": {
-      "name": "Sentinel Protocol",
-      "slot": "ultimate",
-      "type": "stance",
-      "target": "self",
-      "energy_cost": 120,
-      "description": "Gain 25% DMG Reduction, Taunt (higher aggro), and 2 Enhanced Counter charges (2 turns, max 2). While active, whenever the caster or any ally is hit (self-hit in solo), launch an Enhanced Counter: 120% ATK to attacker + 60% ATK to other enemies (+10 Energy) and apply Mark of Counter."
+    "iron_link": {
+      "role": "Tank",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "Whenever another ally takes a direct hit, 25% of that damage is redirected to this character and reduced by 20% before applying (effectively 20% of the original hit). Stays active regardless of current HP until this character dies."
     },
-    "aegis_vow": {
-      "name": "Aegis Vow",
-      "slot": "skill",
-      "type": "damage",
-      "target": "single",
+    "kinetic_vessel": {
+      "role": "Bruiser",
+      "type": "passive",
+      "energy_gain": {
+        "on_release": 5
+      },
+      "descriptions": {
+        "atk": "At the start of battle, begins storing 50% of all HP damage taken (after damage reduction and Shields). Every 3 rounds (Rounds 3, 6, 9, etc.), unleashes the stored damage as True DMG (ignores DEF) against the enemy with the highest HP (capped at 280% of this character's ATK) and gains 5 Energy. If this character dies before unleashing, deals 60% of the stored damage to all other allies.",
+        "hp": "At the start of battle, begins storing 50% of all HP damage taken (after damage reduction and Shields). Every 3 rounds (Rounds 3, 6, 9, etc.), unleashes the stored damage as True DMG (ignores DEF) against the enemy with the highest HP (capped at 130% of this character's Max HP) and gains 5 Energy. If this character dies before unleashing, deals 60% of the stored damage to all other allies."
+      }
+    },
+    "thorn_reprisal": {
+      "role": "Bruiser",
+      "type": "passive",
+      "energy_gain": {
+        "on_counter": 5
+      },
+      "descriptions": {
+        "atk": "Once per round, when hit by an enemy, immediately counters the attacker for 110% of this character's ATK and gains 5 Energy. Does not trigger enemy counters.",
+        "def": "Once per round, when hit by an enemy, immediately counters the attacker for 55% of this character's DEF and gains 5 Energy. Does not trigger enemy counters.",
+        "hp": "Once per round, when hit by an enemy, immediately counters the attacker for 16% of this character's Max HP and gains 5 Energy. Does not trigger enemy counters."
+      }
+    },
+    "bloodforge": {
+      "role": "Bruiser",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "For every 10% of Max HP missing, gains 6% ATK and 4% Damage Reduction. Maxes out at 70% HP missing (+42% ATK and +28% Damage Reduction)."
+    },
+    "sunder_strike": {
+      "role": "Bruiser",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 1,
       "energy_gain": 20,
-      "description": "Deal 45% DEF DMG (75% DEF in solo), gain Taunt (higher aggro) and 25% DMG Reduction until next turn, and grant all living allies a Shield equal to 40% DEF (65% DEF in solo) for 2 turns. Gain +1 Bulwark stack (max 4); while Taunting, gain +1 stack (and +5 Energy) when hit."
+      "descriptions": {
+        "atk": "Every 3 rounds (starting Round 1), hits 1 enemy for 145% of this character's ATK, ignoring 25% of their DEF, and gains 20 Energy. Heals self for 15% of the damage dealt (capped at 12% Max HP). Affected by Anti-Heal and Sudden Death.",
+        "hp": "Every 3 rounds (starting Round 1), hits 1 enemy for 22% of this character's Max HP, ignoring 25% of their DEF, and gains 20 Energy. Heals self for 15% of the damage dealt (capped at 12% Max HP). Affected by Anti-Heal and Sudden Death."
+      }
     },
-    "citadel_impact": {
-      "name": "Citadel Impact",
-      "slot": "ultimate",
-      "type": "damage",
-      "target": "aoe",
+    "crimson_hunger": {
+      "role": "Striker",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "Gains 10% Lifesteal at the start of each round, starting from Round 1 (capped at 50%). Still works during Sudden Death."
+    },
+    "executioners_edge": {
+      "role": "Striker",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "Deals 30% more final damage when attacking an enemy whose current HP% is lower than this character's current HP%."
+    },
+    "marked_prey": {
+      "role": "Striker",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "Attacking the same enemy consecutively applies 1 stack of Lock-On debuff (+8% damage taken per stack, max 5 stacks / +40%). Resets to 0 if this character switches targets, if the target dies, or if the debuff is cleansed."
+    },
+    "mercy_shot": {
+      "role": "Striker",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 2,
+      "energy_gain": {
+        "on_cast": 20,
+        "on_kill_bonus": 15
+      },
+      "description": "Every 3 rounds (starting Round 2), hits 1 enemy for 175% ATK and gains 20 Energy. Deals 230% ATK instead if the target is at 35% HP or below. If this defeats the target, refunds 15 Energy and reduces this skill's cooldown by 1 round."
+    },
+    "tempest_sweep": {
+      "role": "Sweeper",
+      "type": "active",
+      "cooldown": 2,
+      "start_round": 1,
+      "energy_gain": 20,
+      "descriptions": {
+        "atk": "Every 2 rounds (starting Round 1), deals AoE damage equal to 95% of this character's ATK to all enemies and gains 20 Energy. Deals 1.35x damage when only 1 enemy remains (including Raid Bosses).",
+        "hp": "Every 2 rounds (starting Round 1), deals AoE damage equal to 22% of this character's Max HP to all enemies and gains 20 Energy. Deals 1.35x damage when only 1 enemy remains (including Raid Bosses).",
+        "def": "Every 2 rounds (starting Round 1), deals AoE damage equal to 80% of this character's DEF to all enemies and gains 20 Energy. Deals 1.35x damage when only 1 enemy remains (including Raid Bosses)."
+      }
+    },
+    "echo_barrage": {
+      "role": "Sweeper",
+      "type": "passive",
+      "energy_gain": {
+        "on_followup": 5
+      },
+      "descriptions": {
+        "on_hit": "After attacking, performs 1 follow-up attack dealing 40% ATK to the main target (or a random enemy) and gains 5 Energy. Triggers once per action and cannot trigger other follow-ups.",
+        "on_being_hit": "Once per round, when hit by an enemy, performs an AoE follow-up attack dealing 45% ATK to all enemies and gains 5 Energy. Cannot trigger other follow-ups."
+      }
+    },
+    "chain_spark": {
+      "role": "Sweeper",
+      "type": "passive",
+      "energy_gain": {
+        "on_blast": 5
+      },
+      "description": "Whenever an enemy is defeated, deals 55% ATK damage to all remaining enemies and gains 5 Energy. Can trigger up to 2 times per round."
+    },
+    "cleave_erosion": {
+      "role": "Sweeper",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 2,
+      "energy_gain": 20,
+      "description": "Every 3 rounds (starting Round 2), deals 120% ATK to the main target and 70% ATK to adjacent enemies, reduces their DEF by 12% for 2 rounds, and gains 20 Energy."
+    },
+    "verdant_field": {
+      "role": "Healer",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "At the start of battle, deploys a healing field (max 1 active per team). Whenever an ally attacks, restores HP equal to 6% of the damage dealt (capped at 8% of this character's Max HP per action). Ends if this character dies."
+    },
+    "triage_mend": {
+      "role": "Healer",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 1,
+      "energy_gain": 25,
+      "descriptions": {
+        "hp": "Every 3 rounds (starting Round 1), heals the ally with the lowest HP% for 28% of this character's Max HP, cleanses 1 debuff, and gains 25 Energy. Always triggers on schedule even if no ally is low on HP. Cannot cleanse Stun or Anti-Heal auras.",
+        "def": "Every 3 rounds (starting Round 1), heals the ally with the lowest HP% for 55% of this character's DEF, cleanses 1 debuff, and gains 25 Energy. Always triggers on schedule even if no ally is low on HP. Cannot cleanse Stun or Anti-Heal auras.",
+        "atk": "Every 3 rounds (starting Round 1), heals the ally with the lowest HP% for 65% of this character's ATK, cleanses 1 debuff, and gains 25 Energy. Always triggers on schedule even if no ally is low on HP. Cannot cleanse Stun or Anti-Heal auras."
+      }
+    },
+    "last_grace": {
+      "role": "Healer",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "At the start of battle, grants all allies Grace. The first time an ally takes fatal damage, they survive at 1 HP and take no further damage for the rest of that action. Triggers once per ally per battle, including in Raid Boss fights. Ends for unused allies if this character dies."
+    },
+    "overdose_barrier": {
+      "role": "Healer",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 2,
+      "energy_gain": 25,
+      "description": "Every 3 rounds (starting Round 2), heals all allies for 14% of this character's Max HP and gains 25 Energy. Converts 60% of any excess healing into a 2-round Shield, capped at 15% of each target's Max HP."
+    },
+    "command_surge": {
+      "role": "Buffer",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 1,
+      "energy_gain": {
+        "self": 20,
+        "highest_atk_ally": 15
+      },
+      "description": "Every 3 rounds (starting Round 1), grants +50% ATK and +15 Energy to the ally with the highest ATK, and gains 20 Energy. The ATK buff is removed after that ally finishes 1 attack (not wasted if their turn is skipped by Stun)."
+    },
+    "precision_aura": {
+      "role": "Buffer",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "At the start of battle, grants all allies +10% Crit Rate and +22% Crit DMG. Ends if this character dies. Does not stack."
+    },
+    "tailwind_cadence": {
+      "role": "Buffer",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "At the start of battle, increases all allies' SPD by 15%. Ends if this character dies. Does not stack."
+    },
+    "elemental_resonance": {
+      "role": "Buffer",
+      "type": "passive",
+      "energy_gain": {
+        "on_weak_hit": 5
+      },
+      "description": "At the start of battle, grants all allies +15% damage and +5 extra Energy when attacking an enemy weak to their element. Ends if this character dies. Does not stack."
+    },
+    "wither_seal": {
+      "role": "Debuffer",
+      "type": "passive",
+      "energy_gain": 0,
+      "description": "At the start of battle, reduces all enemies' incoming healing and Shields by 25%. Cannot be cleansed. Ends if this character dies. Does not stack."
+    },
+    "blight_stack": {
+      "role": "Debuffer",
+      "type": "active",
+      "cooldown": 2,
+      "start_round": 1,
+      "energy_gain": 20,
+      "description": "Every 2 rounds (starting Round 1), applies 1 DoT stack to 1 enemy and gains 20 Energy. Each stack deals 0.5% of the target's Max HP every round. No stack limit and no damage cap against Raid Bosses."
+    },
+    "paralysis_hex": {
+      "role": "Debuffer",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 1,
+      "energy_gain": {
+        "on_success": 20,
+        "on_fail": 10
+      },
+      "description": "Every 3 rounds (starting Round 1), has a 50% chance to Stun 1 enemy (including Raid Bosses) for 1 turn, blocking their Basic Attack, Skill, and Ultimate. If it succeeds, gains 20 Energy and the target gains 1 turn of Stun immunity afterward. If it fails, gains 10 Energy and this character is Stunned for 1 turn instead."
+    },
+    "rupture_detonate": {
+      "role": "Debuffer",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 2,
+      "energy_gain": 20,
+      "description": "Every 3 rounds (starting Round 2), hits 1 enemy for 85% ATK, immediately triggers all DoT stacks on that target for 75% of their damage without removing the stacks, and gains 20 Energy."
+    },
+    "armor_shatter": {
+      "role": "Debuffer",
+      "type": "active",
+      "cooldown": 3,
+      "start_round": 1,
+      "energy_gain": 20,
+      "description": "Every 3 rounds (starting Round 1), removes 1 active buff (excluding Passive Auras) from 1 enemy, reduces their DEF by 20% for 2 rounds, and gains 20 Energy."
+    }
+  },
+  "ultimates": {
+    "fortress_overdrive": {
+      "role": "Tank",
+      "type": "ultimate",
       "energy_cost": 120,
-      "description": "Deal 85% ATK + 80% DEF AoE (120% ATK + 120% DEF in solo). Consume all Bulwark stacks (max 4) for +25% DEF bonus DMG per stack and refresh a team Shield equal to 30% DEF + 10% DEF per stack (50% + 15% in solo) for 2 turns."
+      "descriptions": {
+        "hp": "Grants all living allies a Shield equal to 32% of this character's Max HP. Shields have no duration, stay until broken, and stack with existing Shields with no cap. Also grants all living allies 15% Damage Reduction for 2 rounds.",
+        "def": "Grants all living allies a Shield equal to 68% of this character's DEF. Shields have no duration, stay until broken, and stack with existing Shields with no cap. Also grants all living allies 15% Damage Reduction for 2 rounds.",
+        "atk": "Grants all living allies a Shield equal to 80% of this character's ATK. Shields have no duration, stay until broken, and stack with existing Shields with no cap. Also grants all living allies 15% Damage Reduction for 2 rounds."
+      }
     },
-    "thorned_coronation": {
-      "name": "Thorned Coronation",
-      "slot": "ultimate",
-      "type": "damage",
-      "target": "aoe",
-      "energy_cost": 120,
-      "description": "Alternates per cast. Odd: deal 115% ATK AoE (165% in solo) and gain +15% CRIT Rate (2t). Even: deal 150% ATK AoE (210% in solo) + 4 bounce hits (25% ATK each, 20% DEF ignore). On kill: refund 20 Energy."
-    },
-    "deadeye_parley": {
-      "name": "Deadeye Parley",
-      "slot": "skill",
-      "type": "damage",
-      "target": "single",
-      "energy_gain": 30,
-      "description": "Enter Duel with target (2t): gain 15% DMG Reduction vs other enemies and +1 Bounty stack (max 3; +1 extra on kill). Deal 80% ATK + 25% ATK True DMG per stack (1.25x in solo)."
-    },
-    "chroma_rampage": {
-      "name": "Chroma Rampage",
-      "slot": "ultimate",
-      "type": "stance",
-      "target": "self",
-      "energy_cost": 130,
-      "description": "Enter Overpaint (3 full turns): gain +25% SPD, +30% ATK, and 15% DEF ignore. Immediately launch a 110% ATK AoE slash (155% in solo) + 40% ATK True DMG to the highest-HP enemy."
-    },
-    "pyre_nocturne": {
-      "name": "Pyre Nocturne",
-      "slot": "ultimate",
-      "type": "aura",
-      "target": "field",
-      "energy_cost": 130,
-      "max_active_per_team": 1,
-      "description": "Apply -20% DEF (2t) to all enemies and open a 2-round field (max 1/team): ally hits against debuffed enemies trigger bonus Fire True DMG equal to 35% caster ATK (55% in solo) and heal the lowest-HP% ally for 4% caster ATK."
-    },
-    "spotlight_encore": {
-      "name": "Spotlight Encore",
-      "slot": "ultimate",
-      "type": "aura",
-      "target": "field",
-      "energy_cost": 120,
-      "max_active_per_team": 1,
-      "description": "2-round field (max 1/team): grant all allies Headliner (+10% SPD, +15% DMG). Whenever an ally attacks, deal bonus True DMG equal to 30% caster ATK (45% vs enemies <=50% HP; 55% in solo)."
-    },
-    "mirage_armory": {
-      "name": "Mirage Armory",
-      "slot": "ultimate",
-      "type": "damage",
-      "target": "single",
-      "energy_cost": 120,
-      "description": "Deal 190% ATK to target (+25% CRIT DMG on this hit) and gain 2 Charge stacks (max 4, 3t). Whenever an ally attacks (or on caster's turn in solo), consume 1 Charge to launch a 75% ATK follow-up (15% DEF ignore, +8 Energy)."
-    },
-    "dusk_severance": {
-      "name": "Dusk Severance",
-      "slot": "skill",
-      "type": "damage",
-      "target": "aoe",
-      "energy_gain": 30,
-      "description": "Deal 85% ATK to primary target and 45% ATK to other enemies (110% in solo), applying 1 Rift stack to each target hit (max 9). Gain +10 bonus Energy if primary target already had a debuff or stack."
-    },
-    "monochrome_finale": {
-      "name": "Monochrome Finale",
-      "slot": "ultimate",
-      "type": "damage",
-      "target": "aoe",
-      "energy_cost": 90,
-      "description": "Deal 140% ATK AoE (200% in solo) ignoring 25% DEF, consume all Rift stacks for +18% ATK True DMG per stack on each target, and apply +20% DMG taken (2t) on surviving enemies."
-    },
-    "silver_cadence": {
-      "name": "Silver Cadence",
-      "slot": "skill",
-      "type": "support",
-      "target": "team",
-      "energy_gain": 30,
-      "description": "Grant all living allies +25% DMG dealt and +12% ATK for 3 turns (in solo: +30% DMG and +20% ATK)."
-    },
-    "halcyon_crescendo": {
-      "name": "Halcyon Crescendo",
-      "slot": "ultimate",
-      "type": "aura",
-      "target": "field",
-      "energy_cost": 140,
-      "max_active_per_team": 1,
-      "description": "Enter Grand Chorus for 2 rounds (max 1/team): boost allies' ATK by 22% of caster ATK + 15% SPD, and deal 55% caster ATK bonus DMG (15% DEF ignore) whenever an ally attacks. Regenerates +8 Energy per ally attack (in solo: stay actionable and trigger bonus hit on own attacks)."
-    },
-    "vesper_edict": {
-      "name": "Vesper Edict",
-      "slot": "skill",
-      "type": "support",
-      "target": "ally",
-      "energy_gain": 30,
-      "description": "Target the highest-ATK living ally (self in solo): cleanse 1 debuff, grant +30% DMG dealt and +20% SPD (2t), and restore +10 Energy."
-    },
-    "seventh_canticle": {
-      "name": "Seventh Canticle",
-      "slot": "ultimate",
-      "type": "support",
-      "target": "ally",
-      "energy_cost": 130,
-      "description": "Target the highest-ATK living ally (self in solo): restore 25% of their max Energy (min +25 EN, capped at max) and grant Aureole for 3 turns (+15% CRIT Rate, +35% CRIT DMG; +20% ATK in solo)."
-    },
-    "velvet_bluff": {
-      "name": "Velvet Bluff",
-      "slot": "skill",
-      "type": "support",
-      "target": "ally",
-      "energy_gain": 30,
-      "description": "Target the highest-ATK living ally (self in solo): grant +40% CRIT DMG (2t) and +15% SPD (1t). Caster gains +1 Jest stack (max 3)."
-    },
-    "curtain_call": {
-      "name": "Curtain Call",
-      "slot": "ultimate",
-      "type": "support",
-      "target": "team",
+    "colossus_slam": {
+      "role": "Tank",
+      "type": "ultimate",
       "energy_cost": 110,
-      "description": "Restore +15 Energy to all other allies (self +15% ATK & +15 EN in solo) and grant team +20% DMG dealt & +10% CRIT Rate for 2t. If caster has 3 Jest stacks, consume them to boost DMG bonus to +35%."
+      "descriptions": {
+        "hp": "Deals AoE damage to all enemies equal to 32% of this character's Max HP plus 50% of this character's current Shield value (does not consume the Shield). Also grants Taunt for 2 rounds so enemies prioritize this character on single-target attacks.",
+        "def": "Deals AoE damage to all enemies equal to 140% of this character's DEF plus 50% of this character's current Shield value (does not consume the Shield). Also grants Taunt for 2 rounds so enemies prioritize this character on single-target attacks.",
+        "atk": "Deals AoE damage to all enemies equal to 165% of this character's ATK plus 50% of this character's current Shield value (does not consume the Shield). Also grants Taunt for 2 rounds so enemies prioritize this character on single-target attacks."
+      }
     },
-    "gale_scabbard": {
-      "name": "Gale Scabbard",
-      "slot": "skill",
-      "type": "damage",
-      "target": "aoe",
-      "energy_gain": 35,
-      "description": "Deal 75% ATK to primary target and 45% ATK to other enemies (105% in solo). Gain +1 Crest stack (max 3, +8% ATK per stack). At 3 stacks, consume all to gain +25 Energy and +15% DMG on next Ultimate."
+    "sacrifice_bulwark": {
+      "role": "Tank",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "description": "Heals self for 20% Max HP (affected by Anti-Heal and Sudden Death) and gains 25% Damage Reduction for 2 rounds. For 2 rounds, 50% of all direct hit damage dealt to other allies is redirected to this character (replaces Iron Link's redirect while active instead of stacking)."
     },
-    "crownlight_cleave": {
-      "name": "Crownlight Cleave",
-      "slot": "ultimate",
-      "type": "damage",
-      "target": "aoe",
+    "cataclysm_release": {
+      "role": "Bruiser",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "descriptions": {
+        "atk": "Costs 15% of current HP first (cannot drop below 1 HP). Deals 180% ATK to 1 enemy and 90% ATK to all other enemies. Deals 15% more damage for every 10% of Max HP missing after the HP cost (max +105% at 70% HP missing).",
+        "hp": "Costs 15% of current HP first (cannot drop below 1 HP). Deals 28% of this character's Max HP to 1 enemy and 14% Max HP to all other enemies. Deals 15% more damage for every 10% of Max HP missing after the HP cost (max +105% at 70% HP missing)."
+      }
+    },
+    "unyielding_stance": {
+      "role": "Bruiser",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "descriptions": {
+        "atk": "For 2 turns, gains +35% ATK, 25% Damage Reduction, and 20% Lifesteal (affected by Anti-Heal and Sudden Death). While active, every time this character is hit by an enemy (no once-per-round limit), counters the attacker for 90% ATK and gains 5 Energy. Does not trigger enemy counters.",
+        "def": "For 2 turns, gains +35% ATK, 25% Damage Reduction, and 20% Lifesteal (affected by Anti-Heal and Sudden Death). While active, every time this character is hit by an enemy (no once-per-round limit), counters the attacker for 45% DEF and gains 5 Energy. Does not trigger enemy counters.",
+        "hp": "For 2 turns, gains +35% ATK, 25% Damage Reduction, and 20% Lifesteal (affected by Anti-Heal and Sudden Death). While active, every time this character is hit by an enemy (no once-per-round limit), counters the attacker for 14% Max HP and gains 5 Energy. Does not trigger enemy counters."
+      }
+    },
+    "earthbreaker_impact": {
+      "role": "Bruiser",
+      "type": "ultimate",
+      "energy_cost": 110,
+      "descriptions": {
+        "atk": "Removes all Shields from 1 enemy, then deals 210% ATK damage ignoring 30% DEF. Heals self for 20% of the damage dealt (affected by Anti-Heal and Sudden Death).",
+        "hp": "Removes all Shields from 1 enemy, then deals 32% of this character's Max HP damage ignoring 30% DEF. Heals self for 20% of the damage dealt (affected by Anti-Heal and Sudden Death).",
+        "def": "Removes all Shields from 1 enemy, then deals 180% of this character's DEF damage ignoring 30% DEF. Heals self for 20% of the damage dealt (affected by Anti-Heal and Sudden Death)."
+      }
+    },
+    "final_execution": {
+      "role": "Striker",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "description": "Hits 1 enemy for 260% ATK. Deals 35% more final damage if the target is at 40% HP or below. If this attack defeats the target, refunds 40 Energy and heals self for 15% Max HP (affected by Anti-Heal and Sudden Death)."
+    },
+    "phantom_flurry": {
+      "role": "Striker",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "description": "Deals 4 consecutive hits to 1 enemy for 60% ATK each (240% ATK total), ignoring 20% DEF. Each hit gains +15% Crit Rate and counts as a separate attack for Lock-On stacks."
+    },
+    "apex_overclock": {
+      "role": "Striker",
+      "type": "ultimate",
+      "energy_cost": 130,
+      "description": "Grants self +35% ATK, +20% Crit Rate, +35% Crit DMG, and +20% SPD for 2 turns, then immediately hits 1 enemy for 160% ATK. While this buff is active, this character takes 15% more damage."
+    },
+    "supernova_collapse": {
+      "role": "Sweeper",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "descriptions": {
+        "atk": "Deals AoE damage equal to 165% of this character's ATK to all enemies. Deals 1.4x damage when only 1 enemy remains (including Raid Bosses).",
+        "hp": "Deals AoE damage equal to 36% of this character's Max HP to all enemies. Deals 1.4x damage when only 1 enemy remains (including Raid Bosses).",
+        "def": "Deals AoE damage equal to 140% of this character's DEF to all enemies. Deals 1.4x damage when only 1 enemy remains (including Raid Bosses)."
+      }
+    },
+    "domino_barrage": {
+      "role": "Sweeper",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "description": "Deals 110% ATK AoE damage to all enemies, then deals 4 random hits to living enemies for 45% ATK each (each random hit ignores 20% DEF). If at least 1 enemy is defeated during this Ultimate, refunds 20 Energy."
+    },
+    "shatter_wave": {
+      "role": "Sweeper",
+      "type": "ultimate",
+      "energy_cost": 110,
+      "descriptions": {
+        "atk": "Deals 130% ATK AoE damage to all enemies, ignoring 20% DEF, and reduces their DEF by 20% for 2 rounds. Deals 50% more damage against enemies that currently have a Shield.",
+        "hp": "Deals 28% of this character's Max HP AoE damage to all enemies, ignoring 20% DEF, and reduces their DEF by 20% for 2 rounds. Deals 50% more damage against enemies that currently have a Shield.",
+        "def": "Deals 110% of this character's DEF AoE damage to all enemies, ignoring 20% DEF, and reduces their DEF by 20% for 2 rounds. Deals 50% more damage against enemies that currently have a Shield."
+      }
+    },
+    "sanctuary_pulse": {
+      "role": "Healer",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "descriptions": {
+        "hp": "Heals all living allies for 24% of this character's Max HP, cleanses 1 debuff from each ally (cannot cleanse Stun or Anti-Heal auras), and grants 10% Damage Reduction for 2 rounds. Affected by Anti-Heal and Sudden Death.",
+        "def": "Heals all living allies for 48% of this character's DEF, cleanses 1 debuff from each ally (cannot cleanse Stun or Anti-Heal auras), and grants 10% Damage Reduction for 2 rounds. Affected by Anti-Heal and Sudden Death.",
+        "atk": "Heals all living allies for 60% of this character's ATK, cleanses 1 debuff from each ally (cannot cleanse Stun or Anti-Heal auras), and grants 10% Damage Reduction for 2 rounds. Affected by Anti-Heal and Sudden Death."
+      }
+    },
+    "miracle_revival": {
+      "role": "Healer",
+      "type": "ultimate",
       "energy_cost": 140,
-      "description": "Deal 175% ATK AoE (250% in solo) plus 4 random bounce hits (25% ATK each, 20% DEF ignore). Grant self +20% ATK & 15% DMG Reduction (2t) and refund 20 Energy."
+      "description": "If any ally is defeated, revives the defeated ally with the highest ATK at 35% Max HP (unaffected by Anti-Heal, disabled during Sudden Death). If all allies are alive, heals all allies for 18% of this character's Max HP and grants them a 2-round Shield equal to 12% of this character's Max HP instead."
+    },
+    "vital_renewal": {
+      "role": "Healer",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "description": "Cleanses 1 debuff from all living allies (cannot cleanse Stun or Anti-Heal auras) and applies Regeneration for 3 rounds, restoring 8% of this character's Max HP at the start of each ally's turn. Reapplying refreshes the duration instead of stacking. Affected by Anti-Heal and Sudden Death."
+    },
+    "grand_fanfare": {
+      "role": "Buffer",
+      "type": "ultimate",
+      "energy_cost": 130,
+      "description": "Grants all living allies +25% Crit Rate, +50% Crit DMG, and +20% ATK for 2 rounds."
+    },
+    "energy_catalyst": {
+      "role": "Buffer",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "description": "Restores 25 Energy to all other living allies (or to self if solo) and increases all living allies' SPD by 15% for 2 rounds. Blocked on targets affected by Energy Lock."
+    },
+    "tacticians_order": {
+      "role": "Buffer",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "description": "Targets the living ally with the highest ATK (self if solo). Cleanses 1 debuff (can remove Stun, cannot remove Anti-Heal auras), restores 30 Energy, and grants +40% ATK, +20% Crit Rate, and +25% SPD for 2 turns."
+    },
+    "plague_eruption": {
+      "role": "Debuffer",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "description": "Deals 110% ATK AoE damage to all enemies, applies 2 DoT stacks to each enemy (0.5% of target's Max HP per stack each round; no stack limit and no Raid Boss damage cap), and immediately triggers all active DoT stacks on each enemy for 100% of their damage without removing the stacks."
+    },
+    "null_verdict": {
+      "role": "Debuffer",
+      "type": "ultimate",
+      "energy_cost": 120,
+      "description": "Deals 130% ATK AoE damage to all enemies, removes up to 2 active buffs (excluding Passive Auras) from each enemy, drains 25 Energy, and inflicts Energy Lock (blocks Energy gain) and -35% incoming healing and Shields for 2 rounds. Stacks with Wither Seal."
+    },
+    "absolute_freeze": {
+      "role": "Debuffer",
+      "type": "ultimate",
+      "energy_cost": 130,
+      "description": "Deals 100% ATK AoE damage to all enemies. Each enemy (including Raid Bosses) has a 50% chance to be Stunned for 1 turn (blocking Basic Attack, Skill, and Ultimate) and gains 1 turn of Stun immunity afterward. If no enemies are Stunned, this character is Stunned for 1 turn instead."
+    },
+    "vulnerability_curse": {
+      "role": "Debuffer",
+      "type": "ultimate",
+      "energy_cost": 110,
+      "description": "Deals 125% ATK AoE damage to all enemies, reduces their DEF by 25%, and increases all damage they take by 20% for 2 rounds."
     }
   }
 }

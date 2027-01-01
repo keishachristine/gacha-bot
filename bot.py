@@ -19,20 +19,11 @@ _VS_SMALL_DIR = Path("cache/vs_small")
 _VS_TIMEOUT = aiohttp.ClientTimeout(total=20, connect=8)
 
 try:
-    from PIL import Image, ImageDraw, ImageFont
+    from PIL import Image, ImageDraw
     HAS_PIL = True
 except ImportError:
     HAS_PIL = False
 
-VS_ELEMENT_COLORS = {
-    "Neutral": (185, 190, 200),
-    "Fire": (235, 95, 65),
-    "Ice": (95, 200, 240),
-    "Lightning": (175, 105, 235),
-    "Wind": (85, 210, 160),
-    "Dark": (115, 105, 240),
-    "Light": (240, 200, 80),
-}
 _VS_IMG_CACHE: dict[str, bytes] = {}
 _VS_MIN_SIDE = 760  # the VS picture is 1280x720, so bigger art only wastes RAM
 _VS_SHRINK_LOCK = asyncio.Lock()  # shrink one image at a time (each is ~16 MB when opened)
@@ -52,6 +43,13 @@ from battle import (
     UnitSnapshot,
     normalize_element,
     run_battle,
+)
+from portrait_cards import (
+    ELEMENT_COLORS as VS_ELEMENT_COLORS,
+    load_character_card,
+    load_element_frames as _load_element_frames,
+    load_font as _load_vs_font,
+    render_character_card,
 )
 from tower_system import (
     TOWER_COUNT,
@@ -344,11 +342,58 @@ def btn_emoji(key: str):
 
 
 # ---------- Data Loaders ----------
+def _normalize_abilities_data(data: dict) -> dict:
+    legacy_abilities = data.get("abilities")
+    if isinstance(legacy_abilities, dict):
+        return legacy_abilities
+
+    abilities = {}
+    for slot, section in (("skill", data.get("skills")), ("ultimate", data.get("ultimates"))):
+        if not isinstance(section, dict):
+            continue
+        for ability_id, metadata in section.items():
+            if not isinstance(metadata, dict):
+                continue
+            ability = dict(metadata)
+            ability["slot"] = slot
+            ability.setdefault("name", str(ability_id).replace("_", " ").title())
+            abilities[str(ability_id)] = ability
+    return abilities
+
+
 def load_abilities() -> dict:
     if not ABILITIES_PATH.exists():
         return {}
     with open(ABILITIES_PATH, "r", encoding="utf-8") as f:
-        return json.load(f).get("abilities", {})
+        return _normalize_abilities_data(json.load(f))
+
+
+def _format_ability_description(ability: dict, variant: str | None = None) -> str:
+    description = ability.get("description")
+    if isinstance(description, str):
+        return description
+    variants = ability.get("descriptions")
+    if isinstance(variants, dict):
+        if variant is not None:
+            variant_key = variant.strip().lower()
+            if variant_key in {"atk", "def", "hp"}:
+                label = f"{variant_key.upper()} scaling"
+            else:
+                label = f"{variant_key.replace('_', ' ').title()} mode"
+            variant_description = variants.get(variant_key)
+            if isinstance(variant_description, str):
+                return f"**{label}:** {variant_description}"
+            return f"No {label} description configured."
+        return "\n".join(
+            (
+                f"**{stat.upper()} scaling:** {text}"
+                if stat in {"atk", "def", "hp"}
+                else f"**{stat.replace('_', ' ').title()} mode:** {text}"
+            )
+            for stat, text in variants.items()
+            if isinstance(text, str)
+        )
+    return "No description yet."
 
 
 def load_floors() -> list[dict]:
@@ -1379,18 +1424,26 @@ def format_ability(ability_id: str | None, title_only: bool = False) -> str:
     if not ab:
         return f"Missing ability ID: `{ability_id}`"
 
+    name = ab.get("name", ability_id)
     if title_only:
-        return f"**{ab['name']}**"
+        return f"**{name}**"
 
-    meta = [ab.get("slot", "any").upper(), ab.get("target", "?")]
-    if ab.get("energy_gain"):
-        meta.append(f"{ICONS['energy']} +{ab['energy_gain']} EN")
-    if ab.get("energy_cost"):
+    meta = [ab.get("slot", "any").upper()]
+    if ab.get("type"):
+        meta.append(str(ab["type"]).upper())
+    if ab.get("cooldown") is not None:
+        meta.append(f"CD {ab['cooldown']}")
+    if ab.get("energy_cost") is not None:
         meta.append(f"{ICONS['energy']} {ab['energy_cost']} EN")
+    elif ab.get("energy_gain"):
+        meta.append(f"{ICONS['energy']} +{ab['energy_gain']} EN")
     if ab.get("max_active_per_team"):
         meta.append(f"Max {ab['max_active_per_team']}/team")
 
-    return f"**{ab['name']}** (`{ability_id}`) — *{' • '.join(meta)}*\n{ab.get('description', '')}"
+    return (
+        f"**{name}** (`{ability_id}`) — *{' • '.join(meta)}*\n"
+        f"{_format_ability_description(ab)}"
+    )
 
 
 def resolve_game(game_id: str | None) -> dict | None:
@@ -1455,6 +1508,10 @@ def char_to_unit(
         base_def=st["def"],
         base_spd=st["spd"],
         skill_id=char.get("skill"),
+        scale_stat=char.get("scale_stat"),
+        skill_scale_stat=char.get("skill_scale_stat"),
+        ult_scale_stat=char.get("ult_scale_stat"),
+        echo_mode=char.get("echo_mode", "on_hit"),
         ult_id=ult_id,
         max_energy=max_en,
         weaknesses=list(ELEMENT_WEAK_VS.get(el, [])),
@@ -2152,6 +2209,7 @@ class FloorPreviewView(OwnerView):
         await interaction.response.edit_message(
             content=f"⚔️ **Starting Floor {self.floor_num} battle...**",
             embed=None,
+            attachments=[],
             view=None,
         )
         await start_floor_battle(
@@ -2194,6 +2252,7 @@ class FloorPreviewView(OwnerView):
                     self.world_id,
                     page=self.return_page,
                 ),
+                attachments=[],
                 view=map_view,
             )
             return
@@ -2202,6 +2261,7 @@ class FloorPreviewView(OwnerView):
         await interaction.response.edit_message(
             content="Floor battle cancelled.",
             embed=None,
+            attachments=[],
             view=None,
         )
 
@@ -2211,7 +2271,7 @@ def build_floor_preview_embed(
     enemy_units: list[Unit],
     game: dict,
     world_id: str,
-) -> discord.Embed:
+) -> tuple[discord.Embed, discord.File | None]:
     lines = [f"*{floor['name']}*"]
     first_enemy_data = floor["enemies"][0]
     first_enemy = enemy_units[0]
@@ -2244,10 +2304,14 @@ def build_floor_preview_embed(
         color=ELEMENT_COLORS.get(first_enemy.element, 0x5DADE2),
     )
     character = find_char(game, first_enemy_data.get("name", ""))
-    icon_url = first_enemy_data.get("icon") or (character.get("icon") if character else "")
-    if icon_url and icon_url.startswith("http"):
-        embed.set_thumbnail(url=icon_url)
-    return embed
+    card_file = _create_character_card_file(character) if character else None
+    if card_file:
+        embed.set_image(url=f"attachment://{card_file.filename}")
+    else:
+        icon_url = first_enemy_data.get("icon") or (character.get("icon") if character else "")
+        if icon_url and icon_url.startswith("http"):
+            embed.set_thumbnail(url=icon_url)
+    return embed, card_file
 
 
 async def start_floor_battle(
@@ -2315,8 +2379,7 @@ async def start_floor_battle(
     selected_chars = [char_map[cid] for _, cid in rows if cid in char_map]
     if not selected_chars:
         await channel.send(
-            f"Your team is empty! Run `{PREFIX}team set 1 <name>`, "
-            f"or preview battles right now with `{PREFIX}testbattle solo` / `{PREFIX}testbattle team`."
+            f"Your team is empty! Run `{PREFIX}team set 1 <name>` to set your team."
         )
         return
 
@@ -2336,14 +2399,23 @@ async def start_floor_battle(
             return_map_id=return_map_id,
             return_page=return_page,
         )
-        preview_embed = build_floor_preview_embed(floor, enemies, game, world_id)
+        preview_embed, preview_file = build_floor_preview_embed(
+            floor, enemies, game, world_id
+        )
         if interaction is not None:
             view.message = interaction.message
-            await interaction.edit_original_response(embed=preview_embed, view=view)
+            await interaction.edit_original_response(
+                embed=preview_embed,
+                attachments=[preview_file] if preview_file else [],
+                view=view,
+            )
             if source_view is not None:
                 source_view.stop()
         else:
-            view.message = await channel.send(embed=preview_embed, view=view)
+            send_kwargs = {"embed": preview_embed, "view": view}
+            if preview_file:
+                send_kwargs["file"] = preview_file
+            view.message = await channel.send(**send_kwargs)
         return
 
     copies, lvl, asc = inv_map.get(first["id"], (1, 1, 0))
@@ -2442,104 +2514,6 @@ async def start_floor_battle(
     )
 
 
-async def start_test_battle(
-    channel: discord.abc.Messageable,
-    user: discord.abc.User,
-    mode: str = "team",
-) -> None:
-    mode = mode.lower()
-    if mode not in ("solo", "team"):
-        await channel.send(f"Usage: `{PREFIX}testbattle solo` or `{PREFIX}testbattle team`")
-        return
-
-    if mode == "solo":
-        if not FLOORS:
-            await channel.send("No floors defined in `floors.json`. Add `floors.json` and restart the bot.")
-            return
-        players = [
-            Unit("p1", "Test Bruiser", "player", "Ice", 1300, 580, 480, 108, skill_id="blood_toll", ult_id="crimson_verdict")
-        ]
-        floor = next((f for f in FLOORS if f.get("mode") == "solo"), FLOORS[0])
-        enemies = [char_to_unit(e, f"e{i}", "enemy") for i, e in enumerate(floor["enemies"], 1)]
-    else:
-        if not TOWERS and not FLOORS:
-            await channel.send("No towers or floors defined in `towers.json` / `floors.json`.")
-            return
-        players = [
-            Unit("p1", "Test Executioner", "player", "Ice", 1180, 620, 430, 109, skill_id="blood_toll", ult_id="crimson_verdict"),
-            Unit("p2", "Test Assassin", "player", "Lightning", 1080, 560, 420, 118, skill_id="slipstream_cut", ult_id="chrono_debt"),
-            Unit("p3", "Test Bruiser", "player", "Dark", 1380, 510, 520, 98, skill_id="mirror_grudge", ult_id="hollow_eclipse"),
-            Unit("p4", "Test Wildcard", "player", "Fire", 1220, 500, 490, 103, skill_id="tactical_gambit", ult_id="ashen_pact"),
-        ]
-        game = resolve_game(DEFAULT_GAME)
-        with sqlite3.connect(DB_PATH) as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            _, _, rot_towers = ensure_tower_rotation(conn, game, TOWERS)
-            conn.commit()
-        if rot_towers:
-            t12 = rot_towers[-1]
-            enemies = [
-                build_tower_enemy_unit(Unit, e, f"e{i}", t12["tower"], "medium", ABILITIES)
-                for i, e in enumerate(t12["enemies"], 1)
-            ]
-        else:
-            stage = FLOORS[-1]
-            enemies = [char_to_unit(e, f"e{i}", "enemy") for i, e in enumerate(stage["enemies"], 1)]
-
-    result = run_battle(players, enemies, mode=mode)
-    post_view = TestBattleEndView(owner_id=user.id, mode=mode)
-    await play_battle_live(
-        channel,
-        user.id,
-        "Sandbox Test Battle",
-        result,
-        post_view=post_view,
-    )
-
-class TestBattleEndView(OwnerView):
-    def __init__(self, owner_id: int, mode: str):
-        super().__init__(owner_id, timeout=VIEW_TIMEOUT)
-        self.mode = mode
-        self.other_mode = "team" if mode == "solo" else "solo"
-        self.busy = False
-
-        again_btn = discord.ui.Button(
-            label=f"Run Again ({mode.upper()})",
-            style=discord.ButtonStyle.primary,
-            emoji=btn_emoji("replay"),
-        )
-        again_btn.callback = self._on_again
-        self.add_item(again_btn)
-
-        switch_btn = discord.ui.Button(
-            label=f"Switch to {self.other_mode.upper()}",
-            style=discord.ButtonStyle.secondary,
-            emoji=btn_emoji("switch"),
-        )
-        switch_btn.callback = self._on_switch
-        self.add_item(switch_btn)
-
-    async def _on_again(self, interaction: discord.Interaction):
-        if self.busy:
-            await interaction.response.defer()
-            return
-        self.busy = True
-        disable_all_buttons(self)
-        self.stop()
-        await interaction.response.edit_message(view=self)
-        await start_test_battle(interaction.channel, interaction.user, self.mode)
-
-    async def _on_switch(self, interaction: discord.Interaction):
-        if self.busy:
-            await interaction.response.defer()
-            return
-        self.busy = True
-        disable_all_buttons(self)
-        self.stop()
-        await interaction.response.edit_message(view=self)
-        await start_test_battle(interaction.channel, interaction.user, self.other_mode)
-
-
 # ---------- Live Turn-by-Turn Battle Renderer ----------
 def make_bar(current: int, maximum: int, length: int = 8) -> str:
     if maximum <= 0:
@@ -2610,7 +2584,7 @@ def _get_abilities_dict() -> dict[str, dict]:
         if p.exists():
             try:
                 loaded = json.loads(p.read_text(encoding="utf-8"))
-                data = loaded.get("abilities", loaded) if isinstance(loaded, dict) else {}
+                data = _normalize_abilities_data(loaded) if isinstance(loaded, dict) else {}
                 _ABILITY_CACHE = data if isinstance(data, dict) else {}
                 return _ABILITY_CACHE
             except Exception:
@@ -2744,20 +2718,6 @@ def build_turn_embed(
     embed.set_footer(text=footer)
     return embed
 
-def _load_vs_font(size: int):
-    for path in (
-        "C:/Windows/Fonts/arialbd.ttf",
-        "C:/Windows/Fonts/segoeuib.ttf",
-        "arialbd.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-    ):
-        try:
-            return ImageFont.truetype(path, size)
-        except OSError:
-            continue
-    return ImageFont.load_default()
-
-
 VS_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -2787,138 +2747,16 @@ def _find_unit_character(game: dict | None, unit_name: str) -> dict | None:
     return None
 
 
-def _find_local_character_portrait(character: dict) -> Path | None:
+def _find_local_character_card(character: dict) -> Path | None:
     portrait_dir = Path(__file__).parent / "assets" / "portraits"
     char_id = str(character.get("id", "")).strip()
     if not char_id:
         return None
-    for extension in (".png", ".jpg", ".jpeg", ".webp"):
+    for extension in (".jpg", ".webp", ".png", ".jpeg"):
         portrait = portrait_dir / f"{char_id}{extension}"
         if portrait.is_file():
             return portrait
     return None
-
-
-def _load_element_frames(elements: set[str]) -> dict[str, bytes]:
-    frame_dir = Path(__file__).parent / "assets" / "frames"
-    frames = {}
-    for element in elements:
-        if element not in VS_ELEMENT_COLORS:
-            continue
-        frame_path = frame_dir / f"{element.lower()}.png"
-        if not frame_path.is_file():
-            continue
-        try:
-            frames[element] = frame_path.read_bytes()
-        except OSError as e:
-            print(f"[VS] Failed to read {element} frame {frame_path}: {e}")
-    return frames
-
-
-def _cover_crop_rgba(
-    image,
-    width: int,
-    height: int,
-    resample,
-    cx_ratio: float = 0.5,
-    cy_ratio: float = 0.35,
-    zoom: float = 1.0,
-):
-    image_width, image_height = image.size
-    scale = max(width / max(1, image_width), height / max(1, image_height)) * zoom
-    resized_width = max(width, int(round(image_width * scale)))
-    resized_height = max(height, int(round(image_height * scale)))
-    resized = image.resize((resized_width, resized_height), resample)
-    left = max(0, min(resized_width - width, int(round((resized_width - width) * cx_ratio))))
-    top = max(0, min(resized_height - height, int(round((resized_height - height) * cy_ratio))))
-    return resized.crop((left, top, left + width, top + height))
-
-
-def _make_character_card(
-    raw: bytes | None,
-    name: str,
-    element: str,
-    game_name: str,
-    width: int,
-    height: int,
-    frames: dict[str, bytes],
-    resized_frames=None,
-):
-    resample = getattr(Image, "Resampling", Image).LANCZOS
-    resized_frames = resized_frames if resized_frames is not None else {}
-    color = VS_ELEMENT_COLORS.get(element, (180, 185, 200))
-    card = Image.new("RGBA", (width, height), (18, 19, 28, 255))
-    if raw:
-        with Image.open(BytesIO(raw)) as src:
-            portrait = src.convert("RGBA")
-        card.alpha_composite(
-            _cover_crop_rgba(
-                portrait, width, height, resample, cx_ratio=0.5, cy_ratio=0.25
-            )
-        )
-    else:
-        draw = ImageDraw.Draw(card)
-        letter = (name.replace("[RAID] ", "").strip()[:1] or "?").upper()
-        font = _load_vs_font(max(32, int(height * 0.22)))
-        text_box = draw.textbbox((0, 0), letter, font=font)
-        text_x = (width - (text_box[2] - text_box[0])) // 2 - text_box[0]
-        text_y = int(height * 0.38) - (text_box[3] - text_box[1]) // 2 - text_box[1]
-        draw.text((text_x, text_y), letter, font=font, fill=(*color, 230))
-
-    frame_key = (element, width, height)
-    frame = resized_frames.get(frame_key)
-    frame_data = frames.get(element)
-    if frame_data:
-        if frame is None:
-            with Image.open(BytesIO(frame_data)) as frame_src:
-                frame = frame_src.convert("RGBA").resize((width, height), resample)
-            resized_frames[frame_key] = frame
-        card.alpha_composite(frame)
-
-    clean_name = name.replace("[RAID] ", "").strip()
-    draw = ImageDraw.Draw(card)
-    font_size = max(14, int(height * 0.073))
-    font = _load_vs_font(font_size)
-    text_box = draw.textbbox((0, 0), clean_name, font=font, stroke_width=1)
-    while text_box[2] - text_box[0] > width * 0.78 and font_size > 14:
-        font_size -= 2
-        font = _load_vs_font(font_size)
-        text_box = draw.textbbox((0, 0), clean_name, font=font, stroke_width=1)
-    text_x = (width - (text_box[2] - text_box[0])) // 2 - text_box[0]
-    text_y = int(height * 0.785) - text_box[1]
-    draw.text(
-        (text_x, text_y),
-        clean_name,
-        font=font,
-        fill=(*color, 255),
-        stroke_width=1,
-        stroke_fill=(8, 9, 17, 255),
-    )
-
-    game_font_size = max(10, int(height * 0.035))
-    game_font = _load_vs_font(game_font_size)
-    game_box = draw.textbbox((0, 0), game_name, font=game_font, stroke_width=1)
-    while game_box[2] - game_box[0] > width * 0.84 and game_font_size > 9:
-        game_font_size -= 1
-        game_font = _load_vs_font(game_font_size)
-        game_box = draw.textbbox((0, 0), game_name, font=game_font, stroke_width=1)
-    game_x = (width - (game_box[2] - game_box[0])) // 2 - game_box[0]
-    game_y = int(height * 0.865) - game_box[1]
-    draw.text(
-        (game_x, game_y),
-        game_name,
-        font=game_font,
-        fill=(245, 245, 250, 255),
-        stroke_width=1,
-        stroke_fill=(8, 9, 17, 255),
-    )
-    accent_y = int(height * 0.94)
-    draw.line(
-        (int(width * 0.28), accent_y, int(width * 0.72), accent_y),
-        fill=(*color, 255),
-        width=max(2, int(height * 0.006)),
-    )
-    return card
 
 
 def _create_character_card_file(
@@ -2926,26 +2764,21 @@ def _create_character_card_file(
     width: int = 540,
     height: int = 720,
 ) -> discord.File | None:
-    portrait = _find_local_character_portrait(char)
-    if not portrait:
+    card_path = _find_local_character_card(char)
+    if not card_path:
         return None
-    if not HAS_PIL:
-        return discord.File(str(portrait), filename=portrait.name)
+    filename = f"character_{char['id']}_card.jpg"
+    if not HAS_PIL or (width, height) == (540, 720):
+        return discord.File(str(card_path), filename=filename)
 
-    element = normalize_element(char.get("element")) or char.get("element", "Neutral")
-    card = _make_character_card(
-        portrait.read_bytes(),
-        char.get("name", "Unknown"),
-        element,
-        game_display_name(character_game_id(char)),
-        width,
-        height,
-        _load_element_frames({element}),
-    )
+    with Image.open(card_path) as source:
+        card = source.convert("RGB").resize(
+            (width, height), getattr(Image, "Resampling", Image).LANCZOS
+        )
     buffer = BytesIO()
-    card.save(buffer, format="PNG", optimize=True)
+    card.save(buffer, format="JPEG", quality=86, optimize=True)
     buffer.seek(0)
-    return discord.File(buffer, filename=f"character_{char['id']}_card.png")
+    return discord.File(buffer, filename=filename)
 
 
 def _read_local_image(src: str) -> bytes | None:
@@ -2997,6 +2830,9 @@ async def _fetch_image_bytes(session, src: str, unit_name: str = "") -> bytes | 
     data = await _fetch_original_image_bytes(session, src, unit_name)
     if not data:
         return None
+    if not is_url:
+        _VS_IMG_CACHE[src] = data
+        return data
     async with _VS_SHRINK_LOCK:
         small = await asyncio.to_thread(_shrink_vs_image, data)
     _VS_IMG_CACHE[src] = small
@@ -3138,14 +2974,14 @@ def _render_vs_sync(
                 name, elem, raw, game_name = shown[0]
                 try:
                     card_w = min(W, round(H * 0.75))
-                    card = _make_character_card(
+                    card = load_character_card(
                         raw, name, elem, game_name, card_w, H, frames, resized_frames
                     )
                     px = 0 if is_left else W - card_w
                     panel.alpha_composite(card, dest=(px, 0))
                 except Exception as e:
                     print(f"[VS] Failed to decode image {name}: {e}")
-                    fallback = _make_character_card(
+                    fallback = render_character_card(
                         None, name, elem, game_name, card_w, H, frames, resized_frames
                     )
                     panel.alpha_composite(fallback, dest=(px, 0))
@@ -3160,7 +2996,7 @@ def _render_vs_sync(
             tile = _make_tile_bg(cw, ch, col)
             card_h = min(ch, round(cw / 0.75))
             card_w = min(cw, round(card_h * 0.75))
-            card = _make_character_card(
+            card = load_character_card(
                 raw, name, elem, game_name, card_w, card_h, frames, resized_frames
             )
 
@@ -3225,9 +3061,9 @@ async def generate_battle_vs_file(game, players, enemies):
         async def _fetch_one(u):
             character = _find_unit_character(game, u.name)
             raw = None
-            portrait = _find_local_character_portrait(character) if character else None
-            if portrait:
-                raw = await _fetch_image_bytes(session, str(portrait), u.name)
+            card = _find_local_character_card(character) if character else None
+            if card:
+                raw = await _fetch_image_bytes(session, str(card), u.name)
             game_name = (
                 game_display_name(character_game_id(character))
                 if character
@@ -3239,8 +3075,10 @@ async def generate_battle_vs_file(game, players, enemies):
             asyncio.gather(*(_fetch_one(u) for u in players[:4])),
             asyncio.gather(*(_fetch_one(u) for u in enemies[:4])),
         )
-    used_elements = {element for _, element, _, _ in (*p_data, *e_data)}
-    frames = _load_element_frames(used_elements)
+    fallback_elements = {
+        element for _, element, raw, _ in (*p_data, *e_data) if raw is None
+    }
+    frames = _load_element_frames(fallback_elements)
     buf = await asyncio.to_thread(_render_vs_sync, list(p_data), list(e_data), frames)
     return discord.File(buf, filename="battle_vs.png")
 
@@ -5739,81 +5577,129 @@ def find_ability(query: str) -> str | None:
     return None
 
 
-ABILITIES_PER_PAGE = 10  # ubah ke 8 kalau mau lebih pendek di layar HP
+ABILITIES_PER_PAGE = 10
 
-def _get_abilities_by_slot(tab: str) -> list[tuple[str, dict]]:
+
+def _get_ability_roles() -> list[str]:
+    return sorted(
+        {
+            str(ability["role"])
+            for ability in ABILITIES.values()
+            if ability.get("role")
+        }
+    )
+
+
+def _get_abilities_by_slot(
+    tab: str,
+    role: str | None = None,
+) -> list[tuple[str, dict]]:
     slot_name = "ultimate" if tab == "ultimate" else "skill"
-    return [(aid, ab) for aid, ab in ABILITIES.items() if ab.get("slot") == slot_name]
+    return [
+        (ability_id, ability)
+        for ability_id, ability in ABILITIES.items()
+        if ability.get("slot") == slot_name
+        and (role is None or ability.get("role") == role)
+    ]
 
 
-def build_ability_list_embed(tab: str = "skill", page: int = 1) -> discord.Embed:
+def _ability_energy_summary(ability: dict, slot: str) -> str:
+    if slot == "ultimate":
+        return f"{ability.get('energy_cost', '?')} EN cost"
+    energy_gain = ability.get("energy_gain")
+    if isinstance(energy_gain, dict):
+        return ", ".join(
+            f"{key.replace('_', ' ')}: +{value} EN"
+            for key, value in energy_gain.items()
+        )
+    if energy_gain is not None:
+        return f"+{energy_gain} EN"
+    return "energy not specified"
+
+
+def build_ability_roles_embed() -> discord.Embed:
+    lines = []
+    for role in _get_ability_roles():
+        skill_count = len(_get_abilities_by_slot("skill", role))
+        ult_count = len(_get_abilities_by_slot("ultimate", role))
+        lines.append(
+            f"**{role}** — {skill_count} skills/passives • {ult_count} ultimates"
+        )
+    embed = discord.Embed(
+        title=f"{ICONS['skill']} Ability Roles",
+        description="\n".join(lines) or "No roles are configured.",
+        color=0x3498DB,
+    )
+    embed.set_footer(text="Choose a role below to browse its Skills and Ultimates.")
+    return embed
+
+
+def build_ability_list_embed(role: str, tab: str, page: int = 1) -> discord.Embed:
     is_ult = tab == "ultimate"
-    items = _get_abilities_by_slot(tab)
+    items = _get_abilities_by_slot(tab, role)
     total_pages = max(1, (len(items) + ABILITIES_PER_PAGE - 1) // ABILITIES_PER_PAGE)
     page = max(1, min(page, total_pages))
     chunk = items[(page - 1) * ABILITIES_PER_PAGE : page * ABILITIES_PER_PAGE]
 
     icon = ICONS["ult"] if is_ult else ICONS["skill"]
-    label = "Ultimates" if is_ult else "Skills"
+    label = "Ultimates" if is_ult else "Skills & Passives"
     color = 0xE74C3C if is_ult else 0x3498DB
-
     lines = []
-    for aid, ab in chunk:
-        en_txt = (
-            f"{ab.get('energy_cost', 100)} EN"
-            if is_ult
-            else f"+{ab.get('energy_gain', 35)} EN"
+    for ability_id, ability in chunk:
+        details = [str(ability.get("type", "ability")).title()]
+        if ability.get("cooldown") is not None:
+            details.append(f"CD {ability['cooldown']}")
+        details.append(_ability_energy_summary(ability, "ultimate" if is_ult else "skill"))
+        lines.append(
+            f"**{ability.get('name', ability_id)}** — {' • '.join(details)}"
         )
-        lines.append(f"**{ab.get('name', aid)}** — {ICONS['energy']} {en_txt}")
 
     embed = discord.Embed(
-        title=f"{icon} Shared Ability Pool — {label} ({len(items)})",
-        description="\n".join(lines) if lines else "None",
+        title=f"{icon} {role} — {label} ({len(items)})",
+        description="\n".join(lines) or "No abilities in this category.",
         color=color,
     )
     embed.set_footer(
-        text=(
-            f"Page {page}/{total_pages} • Total: {len(ABILITIES)} abilities • "
-            f"Select below or type {PREFIX}abilities <name/id>"
-        )
+        text=f"Page {page}/{total_pages} • Select an ability below for its description."
     )
     return embed
 
 
 def build_ability_detail_embed(ability_id: str) -> discord.Embed:
-    ab = ABILITIES.get(ability_id, {})
-    slot = ab.get("slot", "any")
-    icon = ICONS["ult"] if slot == "ultimate" else ICONS["skill"]
-    color = 0xE74C3C if slot == "ultimate" else 0x3498DB
+    ability = ABILITIES.get(ability_id, {})
+    slot = ability.get("slot", "skill")
+    is_ult = slot == "ultimate"
+    icon = ICONS["ult"] if is_ult else ICONS["skill"]
+    metadata = [str(ability.get("role", "Unassigned")), slot.title()]
+    if ability.get("type"):
+        metadata.append(str(ability["type"]).title())
+    if ability.get("cooldown") is not None:
+        metadata.append(f"Cooldown: {ability['cooldown']} rounds")
+    if ability.get("start_round") is not None:
+        metadata.append(f"Starts Round {ability['start_round']}")
+    metadata.append(_ability_energy_summary(ability, slot))
 
-    meta = [slot.upper(), ab.get("target", "?")]
-    if ab.get("energy_gain"):
-        meta.append(f"{ICONS['energy']} +{ab['energy_gain']} EN")
-    if ab.get("energy_cost"):
-        meta.append(f"{ICONS['energy']} {ab['energy_cost']} EN")
-    if ab.get("max_active_per_team"):
-        meta.append(f"Max {ab['max_active_per_team']}/team")
-
-    desc_text = ab.get("description") or "No description yet."
     embed = discord.Embed(
-        title=f"{icon} {ab.get('name', ability_id)}",
-        description=f"`{ability_id}` — *{' • '.join(meta)}*\n\n{desc_text}",
-        color=color,
+        title=f"{icon} {ability.get('name', ability_id)}",
+        description=(
+            f"`{ability_id}` — *{' • '.join(metadata)}*\n\n"
+            f"{_format_ability_description(ability)}"
+        ),
+        color=0xE74C3C if is_ult else 0x3498DB,
     )
 
     users = []
-    for g in GAMES.values():
-        for c in g.get("characters", []):
-            if c.get("skill") == ability_id or c.get("ultimate") == ability_id:
-                users.append(f"{el_icon(c['element'])} **{c['name']}**")
+    for game in GAMES.values():
+        for character in game.get("characters", []):
+            if character.get("skill") == ability_id or character.get("ultimate") == ability_id:
+                users.append(f"{el_icon(character['element'])} **{character['name']}**")
     if users:
         embed.add_field(
             name=f"{ICONS['team']} Used By ({len(users)})",
             value=", ".join(users)[:1024],
             inline=False,
         )
-
-    embed.set_footer(text="Select another ability from the dropdown below or click Back to List.")
+    embed.set_footer(text="Choose another ability or switch category/role below.")
     return embed
 
 
@@ -5821,12 +5707,14 @@ class AbilitiesView(discord.ui.View):
     def __init__(
         self,
         owner_id: int,
+        role: str | None = None,
         tab: str = "skill",
         page: int = 1,
         selected_id: str | None = None,
     ):
         super().__init__(timeout=VIEW_TIMEOUT)
         self.owner_id = owner_id
+        self.role = role if role in _get_ability_roles() else None
         self.tab = "ultimate" if tab == "ultimate" else "skill"
         self.page = max(1, page)
         self.total_pages = 1
@@ -5835,113 +5723,157 @@ class AbilitiesView(discord.ui.View):
         self._sync_items()
 
     def current_embed(self) -> discord.Embed:
+        if self.role is None:
+            return build_ability_roles_embed()
         if self.selected_id and self.selected_id in ABILITIES:
             return build_ability_detail_embed(self.selected_id)
-        return build_ability_list_embed(self.tab, self.page)
+        return build_ability_list_embed(self.role, self.tab, self.page)
 
     def _sync_items(self) -> None:
         self.clear_items()
-        skill_items = _get_abilities_by_slot("skill")
-        ult_items = _get_abilities_by_slot("ultimate")
-        items = ult_items if self.tab == "ultimate" else skill_items
+        roles = _get_ability_roles()
+        if not roles:
+            return
 
-        self.total_pages = max(1, (len(items) + ABILITIES_PER_PAGE - 1) // ABILITIES_PER_PAGE)
-        self.page = max(1, min(self.page, self.total_pages))
-        chunk = items[(self.page - 1) * ABILITIES_PER_PAGE : self.page * ABILITIES_PER_PAGE]
-
-        is_ult = self.tab == "ultimate"
-        emoji_key = "ult" if is_ult else "skill"
-
-        # Row 0: Dropdown sesuai tab & halaman aktif (selalu <= ABILITIES_PER_PAGE)
-        if chunk:
-            options = []
-            for aid, ab in chunk:
-                en_txt = (
-                    f"{ab.get('energy_cost', 100)} EN"
-                    if is_ult
-                    else f"+{ab.get('energy_gain', 35)} EN"
+        if self.role is None:
+            options = [
+                discord.SelectOption(
+                    label=role,
+                    value=role,
+                    description=(
+                        f"{len(_get_abilities_by_slot('skill', role))} skills/passives • "
+                        f"{len(_get_abilities_by_slot('ultimate', role))} ultimates"
+                    )[:100],
                 )
-                target = ab.get("target", "?")
-                options.append(
-                    discord.SelectOption(
-                        label=ab.get("name", aid)[:100],
-                        value=aid,
-                        description=f"{aid} • {en_txt} • {target}"[:100],
-                        emoji=btn_emoji(emoji_key),
-                        default=(aid == self.selected_id),
-                    )
-                )
-            select = discord.ui.Select(
-                placeholder=(
-                    "Select an Ultimate to view its description..."
-                    if is_ult
-                    else "Select a Skill to view its description..."
-                ),
+                for role in roles
+            ]
+            role_select = discord.ui.Select(
+                placeholder="Select a role",
                 min_values=1,
                 max_values=1,
                 options=options,
                 row=0,
             )
-            select.callback = self._on_select
-            self.add_item(select)
+            role_select.callback = self._on_role_select
+            self.add_item(role_select)
+            return
 
-        # Row 1: Tab Skills / Ultimates
-        skills_btn = discord.ui.Button(
-            label=f"Skills ({len(skill_items)})",
-            style=discord.ButtonStyle.primary if not is_ult else discord.ButtonStyle.secondary,
-            emoji=btn_emoji("skill"),
-            disabled=(not skill_items),
-            row=1,
+        role_options = [
+            discord.SelectOption(
+                label=role,
+                value=role,
+                default=(role == self.role),
+            )
+            for role in roles
+        ]
+        role_select = discord.ui.Select(
+            placeholder=f"Role: {self.role}",
+            min_values=1,
+            max_values=1,
+            options=role_options,
+            row=0,
         )
-        skills_btn.callback = self._make_tab_cb("skill")
-        self.add_item(skills_btn)
+        role_select.callback = self._on_role_select
+        self.add_item(role_select)
 
-        ults_btn = discord.ui.Button(
-            label=f"Ultimates ({len(ult_items)})",
-            style=discord.ButtonStyle.primary if is_ult else discord.ButtonStyle.secondary,
-            emoji=btn_emoji("ult"),
-            disabled=(not ult_items),
-            row=1,
+        is_ult = self.tab == "ultimate"
+        items = _get_abilities_by_slot(self.tab, self.role)
+        self.total_pages = max(
+            1, (len(items) + ABILITIES_PER_PAGE - 1) // ABILITIES_PER_PAGE
         )
-        ults_btn.callback = self._make_tab_cb("ultimate")
-        self.add_item(ults_btn)
+        self.page = max(1, min(self.page, self.total_pages))
+        chunk = items[(self.page - 1) * ABILITIES_PER_PAGE : self.page * ABILITIES_PER_PAGE]
+        if chunk:
+            options = []
+            for ability_id, ability in chunk:
+                detail = _ability_energy_summary(
+                    ability, "ultimate" if is_ult else "skill"
+                )
+                if ability.get("cooldown") is not None:
+                    detail = f"CD {ability['cooldown']} • {detail}"
+                options.append(
+                    discord.SelectOption(
+                        label=ability.get("name", ability_id)[:100],
+                        value=ability_id,
+                        description=f"{ability_id} • {detail}"[:100],
+                        emoji=btn_emoji("ult" if is_ult else "skill"),
+                        default=(ability_id == self.selected_id),
+                    )
+                )
+            ability_select = discord.ui.Select(
+                placeholder=(
+                    "Select an Ultimate"
+                    if is_ult
+                    else "Select a Skill or Passive"
+                ),
+                min_values=1,
+                max_values=1,
+                options=options,
+                row=1,
+            )
+            ability_select.callback = self._on_select
+            self.add_item(ability_select)
 
-        # Row 2: Pagination + Back to List
-        prev_btn = discord.ui.Button(
+        for row, tab, label, icon_key in (
+            (2, "skill", "Skills & Passives", "skill"),
+            (2, "ultimate", "Ultimates", "ult"),
+        ):
+            tab_items = _get_abilities_by_slot(tab, self.role)
+            tab_button = discord.ui.Button(
+                label=f"{label} ({len(tab_items)})",
+                style=(
+                    discord.ButtonStyle.primary
+                    if self.tab == tab
+                    else discord.ButtonStyle.secondary
+                ),
+                emoji=btn_emoji(icon_key),
+                disabled=(not tab_items),
+                row=row,
+            )
+            tab_button.callback = self._make_tab_cb(tab)
+            self.add_item(tab_button)
+
+        prev_button = discord.ui.Button(
             label="◀",
             style=discord.ButtonStyle.secondary,
             disabled=(self.page <= 1),
-            row=2,
+            row=3,
         )
-        prev_btn.callback = self._on_prev
-        self.add_item(prev_btn)
-
-        page_btn = discord.ui.Button(
-            label=f"{self.page}/{self.total_pages}",
-            style=discord.ButtonStyle.secondary,
-            disabled=True,
-            row=2,
+        prev_button.callback = self._on_prev
+        self.add_item(prev_button)
+        self.add_item(
+            discord.ui.Button(
+                label=f"{self.page}/{self.total_pages}",
+                style=discord.ButtonStyle.secondary,
+                disabled=True,
+                row=3,
+            )
         )
-        self.add_item(page_btn)
-
-        next_btn = discord.ui.Button(
+        next_button = discord.ui.Button(
             label="▶",
             style=discord.ButtonStyle.secondary,
             disabled=(self.page >= self.total_pages),
-            row=2,
+            row=3,
         )
-        next_btn.callback = self._on_next
-        self.add_item(next_btn)
-
-        back_btn = discord.ui.Button(
-            label="Back to List",
+        next_button.callback = self._on_next
+        self.add_item(next_button)
+        back_button = discord.ui.Button(
+            label="Roles",
             style=discord.ButtonStyle.secondary,
             emoji="↩️",
-            disabled=(self.selected_id is None),
-            row=2,
+            row=3,
         )
-        back_btn.callback = self._on_back
-        self.add_item(back_btn)
+        back_button.callback = self._on_back_roles
+        self.add_item(back_button)
+
+        detail_button = discord.ui.Button(
+            label="Back to Abilities",
+            style=discord.ButtonStyle.secondary,
+            disabled=(self.selected_id is None),
+            row=3,
+        )
+        detail_button.callback = self._on_back_to_abilities
+        self.add_item(detail_button)
 
     async def _check_owner(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.owner_id:
@@ -5952,8 +5884,22 @@ class AbilitiesView(discord.ui.View):
             return False
         return True
 
+    async def _on_role_select(self, interaction: discord.Interaction) -> None:
+        if not await self._check_owner(interaction):
+            return
+        role = interaction.data["values"][0]
+        if role not in _get_ability_roles():
+            await interaction.response.send_message("Role not found.", ephemeral=True)
+            return
+        self.role = role
+        self.tab = "skill"
+        self.page = 1
+        self.selected_id = None
+        self._sync_items()
+        await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
     def _make_tab_cb(self, target_tab: str):
-        async def _cb(interaction: discord.Interaction) -> None:
+        async def _callback(interaction: discord.Interaction) -> None:
             if not await self._check_owner(interaction):
                 return
             self.tab = target_tab
@@ -5962,17 +5908,17 @@ class AbilitiesView(discord.ui.View):
             self._sync_items()
             await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
-        return _cb
+        return _callback
 
     async def _on_select(self, interaction: discord.Interaction) -> None:
-        aid = interaction.data["values"][0]
+        ability_id = interaction.data["values"][0]
         if interaction.user.id != self.owner_id:
             await interaction.response.send_message(
-                embed=build_ability_detail_embed(aid),
+                embed=build_ability_detail_embed(ability_id),
                 ephemeral=True,
             )
             return
-        self.selected_id = aid
+        self.selected_id = ability_id
         self._sync_items()
         await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
@@ -5992,9 +5938,18 @@ class AbilitiesView(discord.ui.View):
         self._sync_items()
         await interaction.response.edit_message(embed=self.current_embed(), view=self)
 
-    async def _on_back(self, interaction: discord.Interaction) -> None:
+    async def _on_back_to_abilities(self, interaction: discord.Interaction) -> None:
         if not await self._check_owner(interaction):
             return
+        self.selected_id = None
+        self._sync_items()
+        await interaction.response.edit_message(embed=self.current_embed(), view=self)
+
+    async def _on_back_roles(self, interaction: discord.Interaction) -> None:
+        if not await self._check_owner(interaction):
+            return
+        self.role = None
+        self.page = 1
         self.selected_id = None
         self._sync_items()
         await interaction.response.edit_message(embed=self.current_embed(), view=self)
@@ -6012,27 +5967,44 @@ async def list_abilities(ctx, *, query: str | None = None):
         return
 
     if query:
-        aid = find_ability(query)
-        if not aid:
-            await ctx.send(f"Ability `{query}` not found. Check the list with `{PREFIX}abilities`.")
+        ability_id = find_ability(query)
+        if not ability_id:
+            await ctx.send(
+                f"Ability `{query}` not found. Check the list with `{PREFIX}abilities`."
+            )
             return
-        slot = ABILITIES[aid].get("slot", "skill")
-        tab = "ultimate" if slot == "ultimate" else "skill"
-        items = _get_abilities_by_slot(tab)
-        idx = next((i for i, (k, _) in enumerate(items) if k == aid), 0)
-        start_page = (idx // ABILITIES_PER_PAGE) + 1
-        view = AbilitiesView(ctx.author.id, tab=tab, page=start_page, selected_id=aid)
-        view.message = await ctx.send(embed=build_ability_detail_embed(aid), view=view)
+        ability = ABILITIES[ability_id]
+        role = ability.get("role")
+        tab = "ultimate" if ability.get("slot") == "ultimate" else "skill"
+        items = _get_abilities_by_slot(tab, role)
+        index = next(
+            (i for i, (candidate_id, _) in enumerate(items) if candidate_id == ability_id),
+            0,
+        )
+        page = index // ABILITIES_PER_PAGE + 1
+        view = AbilitiesView(
+            ctx.author.id,
+            role=role,
+            tab=tab,
+            page=page,
+            selected_id=ability_id,
+        )
+        view.message = await ctx.send(
+            embed=build_ability_detail_embed(ability_id),
+            view=view,
+        )
         return
 
-    default_tab = "skill" if _get_abilities_by_slot("skill") else "ultimate"
-    view = AbilitiesView(ctx.author.id, tab=default_tab)
+    view = AbilitiesView(ctx.author.id)
     view.message = await ctx.send(embed=view.current_embed(), view=view)
 
 DEX_PER_PAGE = 8
 
 
-def _dex_ability_info(ability_id: str | None) -> tuple[str, str]:
+def _dex_ability_info(
+    ability_id: str | None,
+    variant: str | None = None,
+) -> tuple[str, str]:
     if not ability_id:
         return "None", "-"
     ab_dict = globals().get("ABILITIES")
@@ -6042,7 +6014,10 @@ def _dex_ability_info(ability_id: str | None) -> tuple[str, str]:
     ab = ab_dict.get(ability_id) if isinstance(ab_dict, dict) else None
     if not isinstance(ab, dict):
         return str(ability_id), "Description not available yet."
-    return ab.get("name", str(ability_id)), ab.get("description", "Description not available yet.")
+    return (
+        ab.get("name", str(ability_id)),
+        _format_ability_description(ab, variant),
+    )
 
 
 def _dex_stats_line(char: dict) -> str:
@@ -6085,8 +6060,16 @@ def build_dex_detail_embed(
 ) -> tuple[discord.Embed, discord.File | None]:
     el = normalize_element(char.get("element")) or char.get("element", "Neutral")
     path_line = f" • **{char['path']}**" if char.get("path") else ""
-    skill_name, skill_desc = _dex_ability_info(char.get("skill"))
-    ult_name, ult_desc = _dex_ability_info(char.get("ultimate"))
+    skill_name, skill_desc = _dex_ability_info(
+        char.get("skill"),
+        char.get("echo_mode")
+        or char.get("skill_scale_stat")
+        or char.get("scale_stat"),
+    )
+    ult_name, ult_desc = _dex_ability_info(
+        char.get("ultimate"),
+        char.get("ult_scale_stat") or char.get("scale_stat"),
+    )
     weak_txt = format_element_list(ELEMENT_WEAK_VS.get(el, []))
 
     embed = discord.Embed(
@@ -7532,10 +7515,7 @@ async def elements_cmd(ctx, *, query: str | None = None):
         f"Try `{PREFIX}elements` or `{PREFIX}elements fire`."
     )
 
-@bot.command(name="testbattle", aliases=["sim"])
-async def test_battle(ctx, mode: str = "team"):
-    """In-memory dummies to preview the 12 abilities immediately."""
-    await start_test_battle(ctx.channel, ctx.author, mode)
+
 
 
 # ---------- Admin Commands ----------
@@ -7559,8 +7539,9 @@ async def admin_group(ctx):
             f"`{PREFIX}admin setlevel @user <name> <1-{MAX_LEVEL}>` — Set a character's level\n"
             f"`{PREFIX}admin setpity @user <pity_5> [0|1]` — Set pity & guaranteed status\n"
             f"`{PREFIX}admin resetdaily @user` — Reset daily & replay cooldowns\n"
+            f"`{PREFIX}admin resetfloor` — Reset floor progress for all players\n"
             f"`{PREFIX}admin resetquest @user [daily|weekly]` — Reset specific quest cooldowns\n"
-            f"`{PREFIX}admin announce <code> <jades> <shards> <hours|0> <claims|0> <message>` — DM a redeem campaign\n"
+            f"`{PREFIX}admin announce <code> <jades> <shards> <hours|0> <claims|0> <message>` [attach one image] — DM a redeem campaign\n"
             f"`{PREFIX}admin resetraid @user` — Reset raid cooldowns & refill entries (5/5)\n"
             f"`{PREFIX}admin resettower` — Force-roll Tower rotation to a new season\n"
             f"`{PREFIX}admin wipe @user` — Delete all player data"
@@ -7629,6 +7610,36 @@ async def admin_announce(
     if not clean_message or len(clean_message) > 3000:
         await ctx.send("Announcement message must contain 1–3000 characters.")
         return
+    image_data = None
+    image_filename = None
+    if len(ctx.message.attachments) > 1:
+        await ctx.send("Attach at most one image to the announcement.")
+        return
+    if ctx.message.attachments:
+        image = ctx.message.attachments[0]
+        image_extension = Path(image.filename).suffix.lower()
+        supported_image_types = {
+            ".gif": "image/gif",
+            ".jpeg": "image/jpeg",
+            ".jpg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
+        }
+        image_content_type = (image.content_type or "").lower()
+        if (
+            image_extension not in supported_image_types
+            or (
+                image_content_type
+                and image_content_type != supported_image_types[image_extension]
+            )
+        ):
+            await ctx.send("The optional attachment must be a PNG, JPEG, GIF, or WebP image.")
+            return
+        if image.size > 25 * 1024 * 1024:
+            await ctx.send("Announcement images must be 25 MB or smaller.")
+            return
+        image_data = await image.read()
+        image_filename = f"announcement_image{image_extension}"
     game = resolve_game(DEFAULT_GAME)
     if not game:
         await ctx.send(f"Default game `{DEFAULT_GAME}` is unavailable.")
@@ -7681,6 +7692,8 @@ async def admin_announce(
         description=clean_message,
         color=0x5DADE2,
     )
+    if image_filename:
+        announcement.set_image(url=f"attachment://{image_filename}")
     reward_lines = []
     if jades:
         reward_lines.append(f"{ICONS['jade']} **{jades:,} Jades**")
@@ -7704,15 +7717,30 @@ async def admin_announce(
     sent_count = 0
     failed_count = 0
     for user_id in recipients:
+        image_file = (
+            discord.File(io.BytesIO(image_data), filename=image_filename)
+            if image_data is not None and image_filename is not None
+            else None
+        )
         try:
             recipient = ctx.bot.get_user(user_id) or await ctx.bot.fetch_user(user_id)
-            await recipient.send(
-                embed=announcement,
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
+            if image_file is not None:
+                await recipient.send(
+                    embed=announcement,
+                    file=image_file,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+            else:
+                await recipient.send(
+                    embed=announcement,
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
             sent_count += 1
         except discord.HTTPException:
             failed_count += 1
+        finally:
+            if image_file is not None:
+                image_file.close()
 
     await ctx.send(
         f"📬 Campaign `{normalized_code}` DM broadcast finished: "
@@ -7878,6 +7906,22 @@ async def admin_resetdaily(ctx, member: discord.Member):
         conn.commit()
 
     await ctx.send(f"{ICONS['cleared']} Reset `,daily` cooldown and daily replay limits for {member.mention}.")
+
+
+@admin_group.command(name="resetfloor", aliases=["resetfloors", "resetallfloors"])
+@is_bot_admin()
+async def admin_resetfloor(ctx: commands.Context):
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        progress_deleted = conn.execute("DELETE FROM progress").rowcount
+        clears_deleted = conn.execute("DELETE FROM cleared_floors").rowcount
+        conn.commit()
+
+    await ctx.send(
+        f"{ICONS['cleared']} Reset floor progress for all players "
+        f"({progress_deleted:,} progress records and {clears_deleted:,} floor clears removed)."
+    )
+
 
 @admin_group.command(name="resetquest")
 @is_bot_admin()
@@ -8115,7 +8159,7 @@ class QuestView(OwnerView):
 
         await interaction.followup.send(
             f"{ICONS.get('gift', '🎁')} {detail}\n"
-            f"Mendapat **{ICONS.get('jade', '💎')} +{res['jades_gained']} Jade** dan "
+            f"Got **{ICONS.get('jade', '💎')} +{res['jades_gained']} Jade** dan "
             f"**{ICONS.get('shard', '🔹')} +{res['shards_gained']} {SHARD_ITEM}**!",
             ephemeral=True,
         )
@@ -8165,7 +8209,7 @@ HELP_CATEGORIES = {
             ("roster", "[-e element] [-vestige rank] [page]", "Filter your owned collection by element or Vestige rank"),
             ("dex", "[name]", "Browse all characters, stats, skills, & ults"),
             ("card", "<name>", "View a character's detail card"),
-            ("abilities", "", "List all available skills & ultimates"),
+            ("abilities", "", "Browse skills and ultimates by role"),
             ("level", "<name> [amount|max]", "Level up a character using shards"),
             ("ascend", "<name>", "Unlock the next level cap (20→30→…→80)"),
             ("team", "", "Manage your team (up to 4 slots)"),
@@ -8182,7 +8226,6 @@ HELP_CATEGORIES = {
             ("tower", "<1-12> [easy|medium|hard|impossible]", "Start a team Tower battle"),
             ("map", "", "View stage map / progression"),
             ("raid", "<subcommand>", "Server co-op Raid Boss mode"),
-            ("testbattle", "[solo|team]", "Dummy battle simulation for testing skills"),
             ("elements", "[element]", "View element characters & effectiveness guide"),
         ],
     },
