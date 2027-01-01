@@ -2277,8 +2277,16 @@ def build_floor_preview_embed(
     first_enemy = enemy_units[0]
     map_data = get_map_by_id(get_floor_map_id(floor, world_id), world_id)
     for enemy_data, enemy_unit in zip(floor["enemies"], enemy_units):
-        skill_name, skill_desc = _dex_ability_info(enemy_data.get("skill"))
-        ultimate_name, ultimate_desc = _dex_ability_info(enemy_data.get("ultimate"))
+        skill_name, skill_desc = _dex_ability_info(
+            enemy_data.get("skill"),
+            enemy_data.get("echo_mode")
+            or enemy_data.get("skill_scale_stat")
+            or enemy_data.get("scale_stat"),
+        )
+        ultimate_name, ultimate_desc = _dex_ability_info(
+            enemy_data.get("ultimate"),
+            enemy_data.get("ult_scale_stat") or enemy_data.get("scale_stat"),
+        )
         lines.extend(
             [
                 "",

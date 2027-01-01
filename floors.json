@@ -13,8 +13,8 @@
           "atk": 460,
           "def": 380,
           "spd": 104,
-          "skill": "slipstream_cut",
-          "ultimate": "crimson_verdict"
+          "skill": "executioners_edge",
+          "ultimate": "final_execution"
         }
       ]
     },
@@ -31,8 +31,9 @@
           "atk": 480,
           "def": 470,
           "spd": 97,
-          "skill": "mirror_grudge",
-          "ultimate": "ashen_pact"
+          "skill": "bastion_pulse",
+          "ultimate": "absolute_freeze",
+          "skill_scale_stat": "def"
         }
       ]
     },
@@ -49,8 +50,9 @@
           "atk": 520,
           "def": 340,
           "spd": 100,
-          "skill": "blood_toll",
-          "ultimate": "crimson_verdict"
+          "skill": "bloodforge",
+          "ultimate": "cataclysm_release",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -67,8 +69,8 @@
           "atk": 525,
           "def": 440,
           "spd": 106,
-          "skill": "meteor_storm",
-          "ultimate": "overclock_override"
+          "skill": "tailwind_cadence",
+          "ultimate": "energy_catalyst"
         }
       ]
     },
@@ -85,8 +87,9 @@
           "atk": 565,
           "def": 420,
           "spd": 100,
-          "skill": "one_time_offer",
-          "ultimate": "sovereign_collapse"
+          "skill": "echo_barrage",
+          "ultimate": "domino_barrage",
+          "echo_mode": "on_being_hit"
         }
       ]
     },
@@ -103,8 +106,10 @@
           "atk": 600,
           "def": 460,
           "spd": 100,
-          "skill": "blood_toll",
-          "ultimate": "overclock_override"
+          "skill": "sunder_strike",
+          "ultimate": "earthbreaker_impact",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -121,8 +126,9 @@
           "atk": 660,
           "def": 450,
           "spd": 96,
-          "skill": "cinder_hex",
-          "ultimate": "sovereign_collapse"
+          "skill": "chain_spark",
+          "ultimate": "supernova_collapse",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -139,8 +145,8 @@
           "atk": 635,
           "def": 490,
           "spd": 102,
-          "skill": "siphon_pulse",
-          "ultimate": "chrono_debt"
+          "skill": "paralysis_hex",
+          "ultimate": "null_verdict"
         }
       ]
     },
@@ -157,8 +163,8 @@
           "atk": 700,
           "def": 475,
           "spd": 103,
-          "skill": "intellectual_midwifery",
-          "ultimate": "crimson_verdict"
+          "skill": "marked_prey",
+          "ultimate": "phantom_flurry"
         }
       ]
     },
@@ -175,8 +181,8 @@
           "atk": 670,
           "def": 510,
           "spd": 104,
-          "skill": "siphon_pulse",
-          "ultimate": "petals_to_stream"
+          "skill": "elemental_resonance",
+          "ultimate": "vulnerability_curse"
         }
       ]
     },
@@ -193,8 +199,9 @@
           "atk": 735,
           "def": 525,
           "spd": 101,
-          "skill": "one_time_offer",
-          "ultimate": "told_ya_magic"
+          "skill": "cleave_erosion",
+          "ultimate": "supernova_collapse",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -211,8 +218,10 @@
           "atk": 745,
           "def": 490,
           "spd": 96,
-          "skill": "cinder_hex",
-          "ultimate": "overclock_override"
+          "skill": "kinetic_vessel",
+          "ultimate": "shatter_wave",
+          "skill_scale_stat": "hp",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -229,8 +238,8 @@
           "atk": 775,
           "def": 520,
           "spd": 103,
-          "skill": "cinder_hex",
-          "ultimate": "rupture_echo"
+          "skill": "blight_stack",
+          "ultimate": "plague_eruption"
         }
       ]
     },
@@ -247,8 +256,10 @@
           "atk": 720,
           "def": 560,
           "spd": 99,
-          "skill": "field_triage",
-          "ultimate": "ashen_pact"
+          "skill": "triage_mend",
+          "ultimate": "sanctuary_pulse",
+          "skill_scale_stat": "hp",
+          "ult_scale_stat": "hp"
         }
       ]
     },
@@ -265,8 +276,8 @@
           "atk": 805,
           "def": 555,
           "spd": 106,
-          "skill": "siphon_pulse",
-          "ultimate": "sovereign_collapse"
+          "skill": "armor_shatter",
+          "ultimate": "vulnerability_curse"
         }
       ]
     },
@@ -283,8 +294,8 @@
           "atk": 875,
           "def": 530,
           "spd": 105,
-          "skill": "arc_surge",
-          "ultimate": "rupture_echo"
+          "skill": "blight_stack",
+          "ultimate": "domino_barrage"
         }
       ]
     },
@@ -301,8 +312,9 @@
           "atk": 895,
           "def": 585,
           "spd": 104,
-          "skill": "cinder_hex",
-          "ultimate": "sovereign_collapse"
+          "skill": "armor_shatter",
+          "ultimate": "earthbreaker_impact",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -319,8 +331,8 @@
           "atk": 815,
           "def": 625,
           "spd": 101,
-          "skill": "field_triage",
-          "ultimate": "renewal_wave"
+          "skill": "overdose_barrier",
+          "ultimate": "sacrifice_bulwark"
         }
       ]
     },
@@ -337,8 +349,8 @@
           "atk": 960,
           "def": 590,
           "spd": 115,
-          "skill": "slipstream_cut",
-          "ultimate": "crimson_verdict"
+          "skill": "mercy_shot",
+          "ultimate": "final_execution"
         }
       ]
     },
@@ -355,8 +367,9 @@
           "atk": 930,
           "def": 690,
           "spd": 98,
-          "skill": "aegis_vow",
-          "ultimate": "citadel_impact"
+          "skill": "martyr_taunt",
+          "ultimate": "colossus_slam",
+          "ult_scale_stat": "def"
         }
       ]
     },
@@ -373,8 +386,9 @@
           "atk": 1045,
           "def": 635,
           "spd": 93,
-          "skill": "iron_reprisal",
-          "ultimate": "sentinel_protocol"
+          "skill": "martyr_taunt",
+          "ultimate": "unyielding_stance",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -391,8 +405,10 @@
           "atk": 970,
           "def": 785,
           "spd": 95,
-          "skill": "mirror_grudge",
-          "ultimate": "hollow_eclipse"
+          "skill": "bastion_pulse",
+          "ultimate": "fortress_overdrive",
+          "skill_scale_stat": "def",
+          "ult_scale_stat": "def"
         }
       ]
     },
@@ -409,8 +425,8 @@
           "atk": 1060,
           "def": 710,
           "spd": 104,
-          "skill": "tactical_gambit",
-          "ultimate": "chrono_debt"
+          "skill": "command_surge",
+          "ultimate": "tacticians_order"
         }
       ]
     },
@@ -427,8 +443,8 @@
           "atk": 1085,
           "def": 690,
           "spd": 107,
-          "skill": "arc_surge",
-          "ultimate": "rupture_echo"
+          "skill": "cleave_erosion",
+          "ultimate": "plague_eruption"
         }
       ]
     },
@@ -445,8 +461,8 @@
           "atk": 1125,
           "def": 705,
           "spd": 109,
-          "skill": "slipstream_cut",
-          "ultimate": "crimson_verdict"
+          "skill": "mercy_shot",
+          "ultimate": "apex_overclock"
         }
       ]
     },
@@ -463,8 +479,9 @@
           "atk": 1165,
           "def": 725,
           "spd": 100,
-          "skill": "tactical_gambit",
-          "ultimate": "told_ya_magic"
+          "skill": "echo_barrage",
+          "ultimate": "domino_barrage",
+          "echo_mode": "on_hit"
         }
       ]
     },
@@ -481,8 +498,8 @@
           "atk": 1190,
           "def": 740,
           "spd": 104,
-          "skill": "intellectual_midwifery",
-          "ultimate": "crimson_verdict"
+          "skill": "precision_aura",
+          "ultimate": "phantom_flurry"
         }
       ]
     },
@@ -499,8 +516,8 @@
           "atk": 1175,
           "def": 745,
           "spd": 114,
-          "skill": "tactical_gambit",
-          "ultimate": "overclock_override"
+          "skill": "command_surge",
+          "ultimate": "tacticians_order"
         }
       ]
     },
@@ -517,8 +534,8 @@
           "atk": 1225,
           "def": 755,
           "spd": 109,
-          "skill": "meteor_storm",
-          "ultimate": "overclock_override"
+          "skill": "precision_aura",
+          "ultimate": "grand_fanfare"
         }
       ]
     },
@@ -535,8 +552,8 @@
           "atk": 1245,
           "def": 765,
           "spd": 112,
-          "skill": "siphon_pulse",
-          "ultimate": "overclock_override"
+          "skill": "armor_shatter",
+          "ultimate": "energy_catalyst"
         }
       ]
     },
@@ -553,8 +570,10 @@
           "atk": 1285,
           "def": 780,
           "spd": 105,
-          "skill": "one_time_offer",
-          "ultimate": "crimson_verdict"
+          "skill": "sunder_strike",
+          "ultimate": "earthbreaker_impact",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -571,8 +590,8 @@
           "atk": 1320,
           "def": 760,
           "spd": 113,
-          "skill": "intellectual_midwifery",
-          "ultimate": "crimson_verdict"
+          "skill": "marked_prey",
+          "ultimate": "final_execution"
         }
       ]
     },
@@ -589,8 +608,9 @@
           "atk": 1245,
           "def": 825,
           "spd": 101,
-          "skill": "tactical_gambit",
-          "ultimate": "ashen_pact"
+          "skill": "last_grace",
+          "ultimate": "fortress_overdrive",
+          "ult_scale_stat": "hp"
         }
       ]
     },
@@ -607,8 +627,8 @@
           "atk": 1390,
           "def": 810,
           "spd": 111,
-          "skill": "slipstream_cut",
-          "ultimate": "overclock_override"
+          "skill": "executioners_edge",
+          "ultimate": "phantom_flurry"
         }
       ]
     },
@@ -625,8 +645,9 @@
           "atk": 1300,
           "def": 865,
           "spd": 101,
-          "skill": "field_triage",
-          "ultimate": "renewal_wave"
+          "skill": "triage_mend",
+          "ultimate": "energy_catalyst",
+          "skill_scale_stat": "hp"
         }
       ]
     },
@@ -643,8 +664,8 @@
           "atk": 1395,
           "def": 850,
           "spd": 104,
-          "skill": "field_triage",
-          "ultimate": "sovereign_collapse"
+          "skill": "verdant_field",
+          "ultimate": "null_verdict"
         }
       ]
     },
@@ -661,8 +682,9 @@
           "atk": 1385,
           "def": 885,
           "spd": 101,
-          "skill": "field_triage",
-          "ultimate": "renewal_wave"
+          "skill": "overdose_barrier",
+          "ultimate": "shatter_wave",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -679,8 +701,8 @@
           "atk": 1440,
           "def": 900,
           "spd": 102,
-          "skill": "arc_surge",
-          "ultimate": "rupture_echo"
+          "skill": "wither_seal",
+          "ultimate": "vulnerability_curse"
         }
       ]
     },
@@ -697,8 +719,10 @@
           "atk": 1520,
           "def": 935,
           "spd": 97,
-          "skill": "iron_reprisal",
-          "ultimate": "sentinel_protocol"
+          "skill": "thorn_reprisal",
+          "ultimate": "unyielding_stance",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -715,8 +739,8 @@
           "atk": 1495,
           "def": 955,
           "spd": 105,
-          "skill": "intellectual_midwifery",
-          "ultimate": "petals_to_stream"
+          "skill": "elemental_resonance",
+          "ultimate": "vulnerability_curse"
         }
       ]
     },
@@ -733,8 +757,8 @@
           "atk": 1410,
           "def": 1085,
           "spd": 103,
-          "skill": "aegis_vow",
-          "ultimate": "ashen_pact"
+          "skill": "iron_link",
+          "ultimate": "vital_renewal"
         }
       ]
     },
@@ -751,8 +775,10 @@
           "atk": 1610,
           "def": 945,
           "spd": 105,
-          "skill": "one_time_offer",
-          "ultimate": "told_ya_magic"
+          "skill": "tempest_sweep",
+          "ultimate": "supernova_collapse",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -769,8 +795,8 @@
           "atk": 1645,
           "def": 965,
           "spd": 115,
-          "skill": "intellectual_midwifery",
-          "ultimate": "crimson_verdict"
+          "skill": "marked_prey",
+          "ultimate": "phantom_flurry"
         }
       ]
     },
@@ -787,8 +813,9 @@
           "atk": 1675,
           "def": 990,
           "spd": 101,
-          "skill": "blood_toll",
-          "ultimate": "complete_combustion"
+          "skill": "crimson_hunger",
+          "ultimate": "cataclysm_release",
+          "ult_scale_stat": "hp"
         }
       ]
     },
@@ -805,8 +832,9 @@
           "atk": 1710,
           "def": 1030,
           "spd": 104,
-          "skill": "meteor_storm",
-          "ultimate": "told_ya_magic"
+          "skill": "tempest_sweep",
+          "ultimate": "domino_barrage",
+          "skill_scale_stat": "atk"
         }
       ]
     },
@@ -823,8 +851,8 @@
           "atk": 1660,
           "def": 1015,
           "spd": 100,
-          "skill": "field_triage",
-          "ultimate": "pyre_nocturne"
+          "skill": "verdant_field",
+          "ultimate": "vulnerability_curse"
         }
       ]
     },
@@ -841,8 +869,9 @@
           "atk": 1745,
           "def": 1005,
           "spd": 98,
-          "skill": "meteor_storm",
-          "ultimate": "sovereign_collapse"
+          "skill": "echo_barrage",
+          "ultimate": "absolute_freeze",
+          "echo_mode": "on_hit"
         }
       ]
     },
@@ -859,8 +888,8 @@
           "atk": 1825,
           "def": 1045,
           "spd": 104,
-          "skill": "dusk_severance",
-          "ultimate": "monochrome_finale"
+          "skill": "cleave_erosion",
+          "ultimate": "final_execution"
         }
       ]
     },
@@ -877,8 +906,8 @@
           "atk": 1835,
           "def": 1075,
           "spd": 108,
-          "skill": "intellectual_midwifery",
-          "ultimate": "mirage_armory"
+          "skill": "executioners_edge",
+          "ultimate": "phantom_flurry"
         }
       ]
     },
@@ -895,8 +924,9 @@
           "atk": 1910,
           "def": 1030,
           "spd": 106,
-          "skill": "one_time_offer",
-          "ultimate": "thorned_coronation"
+          "skill": "chain_spark",
+          "ultimate": "supernova_collapse",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -913,8 +943,10 @@
           "atk": 1765,
           "def": 1215,
           "spd": 109,
-          "skill": "aegis_vow",
-          "ultimate": "citadel_impact"
+          "skill": "bastion_pulse",
+          "ultimate": "colossus_slam",
+          "skill_scale_stat": "def",
+          "ult_scale_stat": "def"
         }
       ]
     },
@@ -931,8 +963,8 @@
           "atk": 1935,
           "def": 1110,
           "spd": 105,
-          "skill": "arc_surge",
-          "ultimate": "rupture_echo"
+          "skill": "blight_stack",
+          "ultimate": "plague_eruption"
         }
       ]
     },
@@ -949,8 +981,8 @@
           "atk": 1970,
           "def": 1105,
           "spd": 111,
-          "skill": "deadeye_parley",
-          "ultimate": "crimson_verdict"
+          "skill": "mercy_shot",
+          "ultimate": "final_execution"
         }
       ]
     },
@@ -967,8 +999,10 @@
           "atk": 2045,
           "def": 1130,
           "spd": 100,
-          "skill": "one_time_offer",
-          "ultimate": "chroma_rampage"
+          "skill": "tempest_sweep",
+          "ultimate": "shatter_wave",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -985,8 +1019,8 @@
           "atk": 1995,
           "def": 1165,
           "spd": 106,
-          "skill": "silver_cadence",
-          "ultimate": "halcyon_crescendo"
+          "skill": "tailwind_cadence",
+          "ultimate": "grand_fanfare"
         }
       ]
     },
@@ -1003,8 +1037,8 @@
           "atk": 2030,
           "def": 1200,
           "spd": 100,
-          "skill": "vesper_edict",
-          "ultimate": "seventh_canticle"
+          "skill": "command_surge",
+          "ultimate": "tacticians_order"
         }
       ]
     },
@@ -1021,8 +1055,9 @@
           "atk": 2075,
           "def": 1265,
           "spd": 105,
-          "skill": "gale_scabbard",
-          "ultimate": "crownlight_cleave"
+          "skill": "aegis_decay",
+          "ultimate": "supernova_collapse",
+          "ult_scale_stat": "def"
         }
       ]
     },
@@ -1039,8 +1074,8 @@
           "atk": 1990,
           "def": 1215,
           "spd": 106,
-          "skill": "velvet_bluff",
-          "ultimate": "curtain_call"
+          "skill": "precision_aura",
+          "ultimate": "energy_catalyst"
         }
       ]
     },
@@ -1057,8 +1092,8 @@
           "atk": 2125,
           "def": 1245,
           "spd": 105,
-          "skill": "cinder_hex",
-          "ultimate": "pyre_nocturne"
+          "skill": "wither_seal",
+          "ultimate": "sacrifice_bulwark"
         }
       ]
     },
@@ -1075,8 +1110,8 @@
           "atk": 2060,
           "def": 1340,
           "spd": 110,
-          "skill": "meteor_storm",
-          "ultimate": "spotlight_encore"
+          "skill": "elemental_resonance",
+          "ultimate": "grand_fanfare"
         }
       ]
     },
@@ -1094,8 +1129,8 @@
           "atk": 481,
           "def": 349,
           "spd": 106,
-          "skill": "slipstream_cut",
-          "ultimate": "curtain_call"
+          "skill": "tailwind_cadence",
+          "ultimate": "apex_overclock"
         }
       ]
     },
@@ -1113,8 +1148,9 @@
           "atk": 408,
           "def": 401,
           "spd": 97,
-          "skill": "field_triage",
-          "ultimate": "renewal_wave"
+          "skill": "triage_mend",
+          "ultimate": "vital_renewal",
+          "skill_scale_stat": "hp"
         }
       ]
     },
@@ -1132,8 +1168,8 @@
           "atk": 598,
           "def": 289,
           "spd": 104,
-          "skill": "deadeye_parley",
-          "ultimate": "crownlight_cleave"
+          "skill": "mercy_shot",
+          "ultimate": "phantom_flurry"
         }
       ]
     },
@@ -1151,8 +1187,9 @@
           "atk": 549,
           "def": 431,
           "spd": 108,
-          "skill": "blood_toll",
-          "ultimate": "crimson_verdict"
+          "skill": "bloodforge",
+          "ultimate": "cataclysm_release",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1170,8 +1207,9 @@
           "atk": 561,
           "def": 407,
           "spd": 99,
-          "skill": "tactical_gambit",
-          "ultimate": "pyre_nocturne"
+          "skill": "echo_barrage",
+          "ultimate": "grand_fanfare",
+          "echo_mode": "on_hit"
         }
       ]
     },
@@ -1189,8 +1227,8 @@
           "atk": 656,
           "def": 391,
           "spd": 109,
-          "skill": "silver_cadence",
-          "ultimate": "crownlight_cleave"
+          "skill": "executioners_edge",
+          "ultimate": "absolute_freeze"
         }
       ]
     },
@@ -1208,8 +1246,9 @@
           "atk": 591,
           "def": 518,
           "spd": 94,
-          "skill": "iron_reprisal",
-          "ultimate": "hollow_eclipse"
+          "skill": "aegis_decay",
+          "ultimate": "sanctuary_pulse",
+          "ult_scale_stat": "def"
         }
       ]
     },
@@ -1227,8 +1266,8 @@
           "atk": 631,
           "def": 459,
           "spd": 105,
-          "skill": "meteor_storm",
-          "ultimate": "spotlight_encore"
+          "skill": "cleave_erosion",
+          "ultimate": "energy_catalyst"
         }
       ]
     },
@@ -1246,8 +1285,10 @@
           "atk": 626,
           "def": 546,
           "spd": 96,
-          "skill": "arc_surge",
-          "ultimate": "sovereign_collapse"
+          "skill": "bastion_pulse",
+          "ultimate": "shatter_wave",
+          "skill_scale_stat": "def",
+          "ult_scale_stat": "def"
         }
       ]
     },
@@ -1265,8 +1306,8 @@
           "atk": 733,
           "def": 506,
           "spd": 100,
-          "skill": "blood_toll",
-          "ultimate": "crimson_verdict"
+          "skill": "crimson_hunger",
+          "ultimate": "apex_overclock"
         }
       ]
     },
@@ -1284,8 +1325,9 @@
           "atk": 780,
           "def": 547,
           "spd": 103,
-          "skill": "one_time_offer",
-          "ultimate": "crownlight_cleave"
+          "skill": "chain_spark",
+          "ultimate": "supernova_collapse",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1303,8 +1345,8 @@
           "atk": 633,
           "def": 461,
           "spd": 98,
-          "skill": "aegis_vow",
-          "ultimate": "hollow_eclipse"
+          "skill": "iron_link",
+          "ultimate": "miracle_revival"
         }
       ]
     },
@@ -1322,8 +1364,8 @@
           "atk": 848,
           "def": 526,
           "spd": 107,
-          "skill": "slipstream_cut",
-          "ultimate": "crimson_verdict"
+          "skill": "crimson_hunger",
+          "ultimate": "phantom_flurry"
         }
       ]
     },
@@ -1341,8 +1383,9 @@
           "atk": 612,
           "def": 515,
           "spd": 100,
-          "skill": "field_triage",
-          "ultimate": "renewal_wave"
+          "skill": "verdant_field",
+          "ultimate": "sanctuary_pulse",
+          "ult_scale_stat": "hp"
         }
       ]
     },
@@ -1360,8 +1403,10 @@
           "atk": 905,
           "def": 539,
           "spd": 106,
-          "skill": "blood_toll",
-          "ultimate": "crimson_verdict"
+          "skill": "tempest_sweep",
+          "ultimate": "cataclysm_release",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1379,8 +1424,9 @@
           "atk": 1006,
           "def": 487,
           "spd": 104,
-          "skill": "tactical_gambit",
-          "ultimate": "crownlight_cleave"
+          "skill": "cleave_erosion",
+          "ultimate": "supernova_collapse",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1398,8 +1444,9 @@
           "atk": 923,
           "def": 615,
           "spd": 98,
-          "skill": "one_time_offer",
-          "ultimate": "crownlight_cleave"
+          "skill": "elemental_resonance",
+          "ultimate": "supernova_collapse",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1417,8 +1464,10 @@
           "atk": 892,
           "def": 620,
           "spd": 100,
-          "skill": "gale_scabbard",
-          "ultimate": "sovereign_collapse"
+          "skill": "thorn_reprisal",
+          "ultimate": "shatter_wave",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1436,8 +1485,9 @@
           "atk": 900,
           "def": 676,
           "spd": 102,
-          "skill": "silver_cadence",
-          "ultimate": "chrono_debt"
+          "skill": "paralysis_hex",
+          "ultimate": "earthbreaker_impact",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1455,8 +1505,8 @@
           "atk": 790,
           "def": 634,
           "spd": 97,
-          "skill": "field_triage",
-          "ultimate": "chrono_debt"
+          "skill": "last_grace",
+          "ultimate": "miracle_revival"
         }
       ]
     },
@@ -1474,8 +1524,9 @@
           "atk": 1109,
           "def": 649,
           "spd": 101,
-          "skill": "arc_surge",
-          "ultimate": "sovereign_collapse"
+          "skill": "echo_barrage",
+          "ultimate": "apex_overclock",
+          "echo_mode": "on_hit"
         }
       ]
     },
@@ -1493,8 +1544,8 @@
           "atk": 969,
           "def": 842,
           "spd": 102,
-          "skill": "arc_surge",
-          "ultimate": "rupture_echo"
+          "skill": "rupture_detonate",
+          "ultimate": "domino_barrage"
         }
       ]
     },
@@ -1512,8 +1563,8 @@
           "atk": 993,
           "def": 712,
           "spd": 102,
-          "skill": "silver_cadence",
-          "ultimate": "spotlight_encore"
+          "skill": "command_surge",
+          "ultimate": "energy_catalyst"
         }
       ]
     },
@@ -1531,8 +1582,8 @@
           "atk": 1225,
           "def": 755,
           "spd": 110,
-          "skill": "slipstream_cut",
-          "ultimate": "overclock_override"
+          "skill": "tailwind_cadence",
+          "ultimate": "tacticians_order"
         }
       ]
     },
@@ -1550,8 +1601,8 @@
           "atk": 1255,
           "def": 770,
           "spd": 100,
-          "skill": "tactical_gambit",
-          "ultimate": "renewal_wave"
+          "skill": "overdose_barrier",
+          "ultimate": "null_verdict"
         }
       ]
     },
@@ -1569,8 +1620,10 @@
           "atk": 1285,
           "def": 785,
           "spd": 101,
-          "skill": "gale_scabbard",
-          "ultimate": "sovereign_collapse"
+          "skill": "kinetic_vessel",
+          "ultimate": "colossus_slam",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1588,8 +1641,9 @@
           "atk": 1315,
           "def": 805,
           "spd": 103,
-          "skill": "field_triage",
-          "ultimate": "overclock_override"
+          "skill": "triage_mend",
+          "ultimate": "sacrifice_bulwark",
+          "skill_scale_stat": "hp"
         }
       ]
     },
@@ -1607,8 +1661,8 @@
           "atk": 1345,
           "def": 820,
           "spd": 102,
-          "skill": "cinder_hex",
-          "ultimate": "hollow_eclipse"
+          "skill": "blight_stack",
+          "ultimate": "vital_renewal"
         }
       ]
     },
@@ -1626,8 +1680,8 @@
           "atk": 1375,
           "def": 840,
           "spd": 107,
-          "skill": "deadeye_parley",
-          "ultimate": "crimson_verdict"
+          "skill": "marked_prey",
+          "ultimate": "final_execution"
         }
       ]
     },
@@ -1645,8 +1699,10 @@
           "atk": 1405,
           "def": 855,
           "spd": 103,
-          "skill": "blood_toll",
-          "ultimate": "complete_combustion"
+          "skill": "sunder_strike",
+          "ultimate": "unyielding_stance",
+          "skill_scale_stat": "hp",
+          "ult_scale_stat": "hp"
         }
       ]
     },
@@ -1664,8 +1720,8 @@
           "atk": 1435,
           "def": 875,
           "spd": 104,
-          "skill": "intellectual_midwifery",
-          "ultimate": "monochrome_finale"
+          "skill": "wither_seal",
+          "ultimate": "final_execution"
         }
       ]
     },
@@ -1683,8 +1739,8 @@
           "atk": 1465,
           "def": 890,
           "spd": 105,
-          "skill": "silver_cadence",
-          "ultimate": "halcyon_crescendo"
+          "skill": "precision_aura",
+          "ultimate": "plague_eruption"
         }
       ]
     },
@@ -1702,8 +1758,10 @@
           "atk": 1495,
           "def": 910,
           "spd": 105,
-          "skill": "cinder_hex",
-          "ultimate": "pyre_nocturne"
+          "skill": "kinetic_vessel",
+          "ultimate": "cataclysm_release",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1721,8 +1779,8 @@
           "atk": 1525,
           "def": 925,
           "spd": 102,
-          "skill": "vesper_edict",
-          "ultimate": "seventh_canticle"
+          "skill": "elemental_resonance",
+          "ultimate": "vital_renewal"
         }
       ]
     },
@@ -1740,8 +1798,9 @@
           "atk": 1555,
           "def": 945,
           "spd": 100,
-          "skill": "arc_surge",
-          "ultimate": "petals_to_stream"
+          "skill": "blight_stack",
+          "ultimate": "shatter_wave",
+          "ult_scale_stat": "atk"
         }
       ]
     },
@@ -1759,8 +1818,8 @@
           "atk": 1585,
           "def": 960,
           "spd": 104,
-          "skill": "one_time_offer",
-          "ultimate": "told_ya_magic"
+          "skill": "rupture_detonate",
+          "ultimate": "plague_eruption"
         }
       ]
     },
@@ -1778,8 +1837,9 @@
           "atk": 1615,
           "def": 980,
           "spd": 106,
-          "skill": "gale_scabbard",
-          "ultimate": "mirage_armory"
+          "skill": "echo_barrage",
+          "ultimate": "grand_fanfare",
+          "echo_mode": "on_being_hit"
         }
       ]
     },
@@ -1797,8 +1857,9 @@
           "atk": 1645,
           "def": 995,
           "spd": 103,
-          "skill": "velvet_bluff",
-          "ultimate": "curtain_call"
+          "skill": "aegis_decay",
+          "ultimate": "colossus_slam",
+          "ult_scale_stat": "def"
         }
       ]
     },
@@ -1816,8 +1877,8 @@
           "atk": 1675,
           "def": 1015,
           "spd": 103,
-          "skill": "field_triage",
-          "ultimate": "ashen_pact"
+          "skill": "verdant_field",
+          "ultimate": "miracle_revival"
         }
       ]
     },
@@ -1835,8 +1896,10 @@
           "atk": 1710,
           "def": 1030,
           "spd": 98,
-          "skill": "iron_reprisal",
-          "ultimate": "sentinel_protocol"
+          "skill": "thorn_reprisal",
+          "ultimate": "earthbreaker_impact",
+          "skill_scale_stat": "def",
+          "ult_scale_stat": "def"
         }
       ]
     }
