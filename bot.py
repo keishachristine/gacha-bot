@@ -3158,6 +3158,54 @@ def _stamp_vs_final_sync(
     canvas.convert("RGB").save(out, format="PNG", optimize=True)
     return out.getvalue()
 
+def _select_live_frames(
+    frames: list[TurnSnapshot],
+    limit: int,
+) -> tuple[list[TurnSnapshot], bool]:
+    if len(frames) <= limit:
+        return frames, False
+    if limit <= 1:
+        return [frames[-1]], True
+    if limit == 2:
+        return [frames[0], frames[-1]], True
+
+    round_groups: dict[int, list[int]] = {}
+    for index, frame in enumerate(frames[1:-1], start=1):
+        round_groups.setdefault(frame.round_num, []).append(index)
+
+    selected = {0, len(frames) - 1}
+    remaining = limit - len(selected)
+    groups = list(round_groups.values())
+    if len(groups) > remaining:
+        group_indices = [
+            round(round_index * (len(groups) - 1) / max(1, remaining - 1))
+            for round_index in range(remaining)
+        ]
+        groups = [groups[index] for index in dict.fromkeys(group_indices)]
+
+    for group in groups:
+        if remaining <= 0:
+            break
+        selected.add(group[0])
+        remaining -= 1
+
+    depth = 1
+    while remaining > 0:
+        added = False
+        for group in round_groups.values():
+            if depth < len(group):
+                selected.add(group[depth])
+                remaining -= 1
+                added = True
+                if remaining == 0:
+                    break
+        if not added:
+            break
+        depth += 1
+
+    return [frames[index] for index in sorted(selected)], True
+
+
 async def play_battle_live(
     channel: discord.abc.Messageable,
     owner_id: int,
@@ -3166,12 +3214,7 @@ async def play_battle_live(
     reward_text: str | None = None,
     post_view: OwnerView | None = None,
 ) -> None:
-    frames = list(result.snapshots)
-    trimmed = False
-    if len(frames) > MAX_LIVE_FRAMES:
-        keep_head = MAX_LIVE_FRAMES - 10
-        frames = frames[:keep_head] + frames[-10:]
-        trimmed = True
+    frames, trimmed = _select_live_frames(list(result.snapshots), MAX_LIVE_FRAMES)
 
     total_steps = len(frames) - 1
 
@@ -7266,6 +7309,252 @@ async def team_clear(ctx, slot: int | None = None):
             await ctx.send("Slot must be between `1` and `4`.")
 
 
+def _recommend_team(
+    characters: list[dict],
+    enemies: list[dict],
+    inventory: dict[str, tuple[int, int, int]],
+    difficulty: str,
+) -> list[tuple[dict, int, int, str]]:
+    role_weights = {
+        "Healer": 3.5,
+        "Tank": 2.5,
+        "Buffer": 2.2,
+        "Debuffer": 2.0,
+        "Striker": 1.4,
+        "Bruiser": 1.2,
+        "Sweeper": 1.1,
+    }
+    if difficulty == "impossible":
+        role_weights["Healer"] += 1.0
+        role_weights["Tank"] += 1.0
+
+    candidates = []
+    for char in characters:
+        char_id = str(char.get("id", ""))
+        if char_id not in inventory:
+            continue
+        copies, level, ascension = inventory[char_id]
+        stats = compute_stats(char, copies=copies, level=level, ascension=ascension)
+        roles = {
+            role.strip()
+            for role in str(char.get("role", "")).split("/")
+            if role.strip()
+        }
+        advantage_targets = {
+            index
+            for index, enemy in enumerate(enemies)
+            if (normalize_element(enemy.get("element")) or enemy.get("element"))
+            in ELEMENT_STRONG_VS.get(
+                normalize_element(char.get("element")) or char.get("element"), []
+            )
+        }
+        candidates.append(
+            (char, level, ascension, stats, roles, advantage_targets)
+        )
+
+    recommendations = []
+    chosen_ids: set[str] = set()
+    covered_roles: set[str] = set()
+    covered_targets: set[int] = set()
+    for _ in range(min(4, len(candidates))):
+        best: tuple[dict, int, int, dict, set[str], set[int]] | None = None
+        best_score: tuple[float, int, int, str] | None = None
+        for candidate in candidates:
+            char, level, ascension, stats, roles, advantage_targets = candidate
+            if char["id"] in chosen_ids:
+                continue
+            score = sum(
+                3.0 if target_index not in covered_targets else 0.5
+                for target_index in advantage_targets
+            )
+            score += sum(
+                role_weights.get(role, 0.0)
+                * (1.0 if role not in covered_roles else 0.2)
+                for role in roles
+            )
+            score += min(1.0, stats["atk"] / 2000 + stats["hp"] / 10000)
+            tie_break = (score, int(char.get("rarity", 0)), stats["atk"], char["name"])
+            if best_score is None or tie_break > best_score:
+                best = candidate
+                best_score = tie_break
+
+        if best is None:
+            break
+        char, level, ascension, _, roles, advantage_targets = best
+        chosen_ids.add(char["id"])
+        covered_roles.update(roles)
+        covered_targets.update(advantage_targets)
+        strong_against = [
+            enemies[index]["name"]
+            for index in sorted(advantage_targets)
+        ]
+        reason = []
+        if strong_against:
+            reason.append("Strong vs. " + ", ".join(strong_against))
+        if roles:
+            reason.append("Role: " + "/".join(sorted(roles)))
+        recommendations.append(
+            (char, level, ascension, " • ".join(reason) or "Adds team coverage")
+        )
+    return recommendations
+
+
+@team.command(name="recommendation", aliases=["recommend", "rec"])
+async def team_recommendation(
+    ctx: commands.Context,
+    target: str | None = None,
+    *,
+    query: str = "",
+):
+    game = resolve_game(DEFAULT_GAME)
+    if not game:
+        await ctx.send("The shared collection is unavailable.")
+        return
+    target_key = (target or "").strip().lower()
+    arguments = query.split()
+    enemies: list[dict] = []
+    title = ""
+    difficulty = "easy"
+
+    if target_key == "raid":
+        raid_id = None
+        if len(arguments) > 1:
+            await ctx.send(f"Use `{PREFIX}team recommendation raid [raid id]`.")
+            return
+        if arguments:
+            try:
+                raid_id = int(arguments[0].lstrip("#"))
+            except ValueError:
+                await ctx.send(f"Use `{PREFIX}team recommendation raid [raid id]`.")
+                return
+
+        with sqlite3.connect(DB_PATH) as conn:
+            if raid_id is None:
+                raid_id = get_user_active_raid_id(conn, ctx.author.id)
+            if raid_id is None:
+                await ctx.send(
+                    f"Join an active raid first, or specify its ID: "
+                    f"`{PREFIX}team recommendation raid <id>`."
+                )
+                return
+            raid = conn.execute(
+                """
+                SELECT game, boss_char_id, tier, status, visibility
+                FROM raid_bosses
+                WHERE raid_id=?
+                """,
+                (raid_id,),
+            ).fetchone()
+            if not raid:
+                await ctx.send(f"Raid `#{raid_id}` was not found.")
+                return
+            game_id, boss_char_id, tier, status, visibility = raid
+            member = conn.execute(
+                "SELECT 1 FROM raid_members WHERE raid_id=? AND user_id=?",
+                (raid_id, ctx.author.id),
+            ).fetchone()
+        if visibility == "private" and not member:
+            await ctx.send(f"That raid is private. Join Raid `#{raid_id}` to view recommendations.")
+            return
+        if status not in {"active", "lobby"}:
+            await ctx.send(f"Raid `#{raid_id}` is no longer available for team recommendations.")
+            return
+        game = resolve_game(game_id)
+        boss = next(
+            (char for char in game.get("characters", []) if char["id"] == boss_char_id),
+            None,
+        ) if game else None
+        if not game or not boss:
+            await ctx.send("The raid boss character data is unavailable.")
+            return
+        enemies = [boss]
+        difficulty = normalize_difficulty(tier) or "easy"
+        title = (
+            f"Raid #{raid_id} — {boss['name']} "
+            f"({RAID_TIERS[difficulty]['label']})"
+        )
+    elif target_key == "tower":
+        if not arguments or len(arguments) > 2 or not arguments[0].isdigit():
+            await ctx.send(
+                f"Use `{PREFIX}team recommendation tower <1-{TOWER_COUNT}> [difficulty]`."
+            )
+            return
+        tower_num = int(arguments[0])
+        if not 1 <= tower_num <= TOWER_COUNT:
+            await ctx.send(f"Tower must be between `1` and `{TOWER_COUNT}`.")
+            return
+        if len(arguments) > 1:
+            difficulty = normalize_difficulty(arguments[1]) or ""
+            if not difficulty:
+                await ctx.send("Difficulty must be `easy`, `medium`, `hard`, or `impossible`.")
+                return
+        with sqlite3.connect(DB_PATH) as conn:
+            cycle_id, _, towers = ensure_tower_rotation(conn, game, TOWERS)
+            conn.commit()
+        tower = next((entry for entry in towers if entry["tower"] == tower_num), None)
+        if not tower:
+            await ctx.send(f"Tower `{tower_num}` was not found in the current rotation.")
+            return
+        enemies = tower["enemies"]
+        title = (
+            f"Tower {tower_num}: {tower['name']} "
+            f"({TOWER_DIFFICULTIES[difficulty]['label']} • Cycle {cycle_id})"
+        )
+    else:
+        await ctx.send(
+            f"Choose a target: `{PREFIX}team recommendation raid [id]` or "
+            f"`{PREFIX}team recommendation tower <1-{TOWER_COUNT}> [difficulty]`."
+        )
+        return
+
+    character_map = {char["id"]: char for char in game.get("characters", [])}
+    with sqlite3.connect(DB_PATH) as conn:
+        inventory = {
+            char_id: (copies, max(1, min(MAX_LEVEL, level)), ascension)
+            for char_id, copies, level, ascension in conn.execute(
+                """
+                SELECT char_id, copies, COALESCE(level, 1), COALESCE(ascension, 0)
+                FROM inventory
+                WHERE user_id=? AND game=?
+                """,
+                (ctx.author.id, game["id"]),
+            ).fetchall()
+        }
+    owned_characters = [
+        character_map[char_id]
+        for char_id in inventory
+        if char_id in character_map
+    ]
+    if not owned_characters:
+        await ctx.send("You don't own any characters in this collection yet.")
+        return
+
+    recommendations = _recommend_team(
+        owned_characters, enemies, inventory, difficulty
+    )
+    if not recommendations:
+        await ctx.send("No owned characters could be matched to this target.")
+        return
+
+    embed = discord.Embed(
+        title=f"{ICONS['team']} Team Recommendation — {title}",
+        description="Recommended from characters you own, considering elemental advantage and role coverage.",
+        color=0x3498DB,
+    )
+    for slot, (char, level, ascension, reason) in enumerate(recommendations, 1):
+        eidolon = min(max(0, inventory[char["id"]][0] - 1), MAX_EIDOLON)
+        embed.add_field(
+            name=f"Slot {slot}: {el_icon(char['element'])} {char['name']}",
+            value=f"Lv.{level} • V{eidolon} • A{ascension}\n{reason}",
+            inline=False,
+        )
+    embed.set_footer(
+        text=f"Assign with {PREFIX}team set <slot> <name> • "
+        f"Element advantage: 1.5x damage; otherwise 0.5x"
+    )
+    await ctx.send(embed=embed)
+
+
 # ---------- Auto-Battle Floors ----------
 @bot.command(name="map", aliases=["maps", "world", "worlds"])
 async def show_map(ctx, *, query: str | None = None):
@@ -7390,7 +7679,12 @@ def build_elements_overview_embed(game: dict) -> discord.Embed:
         description="\n\n".join(blocks),
         color=0x5DADE2,
     )
-    embed.set_footer(text=f"Select an element below or try: {PREFIX}elements <element>")
+    embed.set_footer(
+        text=(
+            f"Strong matchups: 1.5x DMG (+10% CRIT) • Other matchups: 0.5x DMG • "
+            f"Select an element or use {PREFIX}elements <element>"
+        )
+    )
     return embed
 
 
@@ -7403,7 +7697,8 @@ def build_element_detail_embed(game: dict, element: str) -> discord.Embed:
         title=f"{el_icon(element)} {element} — Element Matchups",
         description=(
             f"Summary for {el_icon(element)} **{element}** characters "
-            f"and elemental effectiveness."
+            "and elemental effectiveness.\n"
+            "Strong matchups deal 1.5x damage (+10% CRIT); all other matchups deal 0.5x damage."
         ),
         color=ELEMENT_COLORS.get(element, 0x5DADE2),
     )
@@ -8220,7 +8515,8 @@ HELP_CATEGORIES = {
             ("abilities", "", "Browse skills and ultimates by role"),
             ("level", "<name> [amount|max]", "Level up a character using shards"),
             ("ascend", "<name>", "Unlock the next level cap (20→30→…→80)"),
-            ("team", "", "Manage your team (up to 4 slots)"),
+            ("team", "", "Manage your team and get raid/tower recommendations"),
+            ("team recommendation", "raid [id] | tower <1-12> [difficulty]", "Recommend a team from characters you own"),
         ],
     },
     "battle": {

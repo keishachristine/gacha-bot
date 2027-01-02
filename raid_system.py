@@ -1257,11 +1257,11 @@ def build_raid_embed(
         title=f"{ICONS['enemy']} Raid #{raid_id}: {boss_name} [{t['label']} • {state_txt}]",
         description=(
             f"Host: {host_txt} • {vis_txt} • Party: **`{len(members)}/{t['max_party']}`** • "
-            f"Cap/Hit: **`{dmg_cap:,}`** DMG (`{int(t['dmg_cap_pct']*100)}%`)\n"
+            f"Phase 1 — Cap/attack: **`{dmg_cap:,}`** DMG (`{int(t['dmg_cap_pct']*100)}%`)\n"
             f"Element: {el_icon(element)} **{element}** • Skill: **{get_ability_name(char.get('skill') if char else None)}** "
             f"| Ult: **{get_ability_name(char.get('ultimate') if char else None)}**"
             f"{weak_line}\n"
-            f"HP: `{bar}` **`{cur_hp:,}` / `{max_hp:,}`** (`{pct:.1f}%`)"
+            f"Phase 2 — Boss HP: `{bar}` **`{cur_hp:,}` / `{max_hp:,}`** (`{pct:.1f}%`)"
             f"{stats_line}{timer_line}"
         ),
         color=t["color"] if status in ("lobby", "active") else 0x95A5A6,
@@ -1886,6 +1886,11 @@ async def execute_raid_attack(
         preview_actual_dmg = max(0, min(cur_hp, capped_dmg))
         preview_new_hp = max(0, cur_hp - preview_actual_dmg)
         preview_defeated = preview_actual_dmg > 0 and preview_new_hp == 0
+        phase_text = (
+            f"Phase 1 — Attack cap used: `{preview_actual_dmg:,}/{dmg_cap:,}`\n"
+            f"Phase 2 — Boss HP: `{preview_new_hp:,}/{max_hp:,}` "
+            f"(cap `{dmg_cap:,}` per attack; excess damage is discarded)"
+        )
 
         if preview_defeated:
             r4_pct = int(round(t.get("random_4_chance", 0.0) * 100))
@@ -1893,6 +1898,7 @@ async def execute_raid_attack(
             boss_pct = f"{raid_boss_drop_chance(t, char) * 100:g}%"
             reward_text = (
                 f"{ICONS['trophy']} **LAST HIT:** {user.display_name} ({preview_actual_dmg:,} DMG{cap_note})\n"
+                f"{phase_text}\n"
                 f"Each participant (`DMG > 0`): +{t['jades']:,} Jade, +{t['shards']} Shard (100%)\n"
                 f"Bonus rolls: `{r4_pct}%` Random 4★ • `{boss_pct}` {boss_rarity}★ {char['name']}\n"
                 f"*(Actual rolled drops are shown on the Raid Clear board)*"
@@ -1900,13 +1906,13 @@ async def execute_raid_attack(
         elif preview_actual_dmg == 0:
             reward_text = (
                 f"{ICONS['dmg']} **{user.display_name}** dealt no DMG (Boss HP unchanged) • "
-                f"Boss HP: {preview_new_hp:,} / {max_hp:,}\n"
+                f"{phase_text}\n"
                 "⏳ Attack cooldown starts when this attack finishes."
             )
         else:
             reward_text = (
                 f"{ICONS['dmg']} **{user.display_name}** dealt **{preview_actual_dmg:,}** DMG{cap_note} "
-                f"(Boss HP: {preview_new_hp:,} / {max_hp:,})\n"
+                f"\n{phase_text}\n"
                 "⏳ Attack cooldown starts when this attack finishes."
             )
         if len(get_raid_attackers(raid_id)) > 1:

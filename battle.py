@@ -26,7 +26,8 @@ DMG_VARIANCE = 0.07                   # ±7% damage variance tiap hit langsung
 DEFAULT_CRIT_RATE = 0.20              # 20% crit rate default
 DEFAULT_CRIT_DMG = 1.50               # 150% crit damage default
 WEAKNESS_CRIT_BONUS = 0.10            # +10% crit rate saat mengenai weakness
-WEAKNESS_DMG_MULT = 1.25              # +25% dmg saat mengenai weakness
+WEAKNESS_DMG_MULT = 1.50              # 1.5x damage saat mengenai weakness
+NON_WEAKNESS_DMG_MULT = 0.50          # 0.5x damage saat tidak mengenai weakness
 MAX_EVASION = 0.30                    # cap dodge maksimal 30%
 ULT_GRAZE_MULT = 0.50                 # ultimate yang ke-dodge tetap masuk 50% (GRAZED)
 
@@ -1190,13 +1191,6 @@ def _apply_damage(
             if martyr is not None:
                 dmg *= 1.35 if martyr.uid == target.uid else 0.85
 
-        # Weakness & Elemental Resonance
-        if attacker is not None and attacker.team != target.team and _has_elem_advantage(attacker, target):
-            dmg *= WEAKNESS_DMG_MULT
-            weak_hit = True
-            if state.alive_with_skill(attacker.team, "elemental_resonance") is not None:
-                dmg *= 1.15
-
         # Executioner's Edge (+30% final dmg bila target HP% < attacker HP%)
         if (
             attacker is not None
@@ -1233,6 +1227,12 @@ def _apply_damage(
                     attacker.total_crits += 1
     else:
         dmg *= final_dmg_mult
+
+    if attacker is not None and attacker.team != target.team:
+        weak_hit = _has_elem_advantage(attacker, target)
+        dmg *= WEAKNESS_DMG_MULT if weak_hit else NON_WEAKNESS_DMG_MULT
+        if weak_hit and state.alive_with_skill(attacker.team, "elemental_resonance") is not None:
+            dmg *= 1.15
 
     if state.round_num > SUDDEN_DEATH_ROUND:
         dmg *= 1.0 + 0.15 * (state.round_num - SUDDEN_DEATH_ROUND)
