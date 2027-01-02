@@ -1116,6 +1116,266 @@
       ]
     },
     {
+      "floor": 61,
+      "map": "amphoreus",
+      "name": "The Golden Thread's Trial",
+      "enemies": [
+        {
+          "name": "Aglaea",
+          "element": "Lightning",
+          "weaknesses": ["Fire", "Ice"],
+          "hp": 16800,
+          "atk": 2160,
+          "def": 1370,
+          "spd": 107,
+          "skill": "marked_prey",
+          "ultimate": "apex_overclock"
+        }
+      ]
+    },
+    {
+      "floor": 62,
+      "map": "amphoreus",
+      "name": "Scholar of the Lost City",
+      "enemies": [
+        {
+          "name": "Anaxa",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 17200,
+          "atk": 2240,
+          "def": 1400,
+          "spd": 102,
+          "skill": "armor_shatter",
+          "ultimate": "domino_barrage"
+        }
+      ]
+    },
+    {
+      "floor": 63,
+      "map": "amphoreus",
+      "name": "The Quietus Oath",
+      "enemies": [
+        {
+          "name": "Castorice",
+          "element": "Dark",
+          "weaknesses": ["Light"],
+          "hp": 17600,
+          "atk": 2240,
+          "def": 1430,
+          "spd": 100,
+          "skill": "last_grace",
+          "ultimate": "cataclysm_release",
+          "ult_scale_stat": "hp"
+        }
+      ]
+    },
+    {
+      "floor": 64,
+      "map": "amphoreus",
+      "name": "The Imperial Standard",
+      "enemies": [
+        {
+          "name": "Cerydra",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 18000,
+          "atk": 2310,
+          "def": 1460,
+          "spd": 104,
+          "skill": "command_surge",
+          "ultimate": "grand_fanfare"
+        }
+      ]
+    },
+    {
+      "floor": 65,
+      "map": "amphoreus",
+      "name": "Cipher in the Shadows",
+      "enemies": [
+        {
+          "name": "Cipher",
+          "element": "Dark",
+          "weaknesses": ["Light"],
+          "hp": 18400,
+          "atk": 2380,
+          "def": 1490,
+          "spd": 112,
+          "skill": "armor_shatter",
+          "ultimate": "final_execution"
+        }
+      ]
+    },
+    {
+      "floor": 66,
+      "map": "amphoreus",
+      "name": "Memory Everlasting",
+      "enemies": [
+        {
+          "name": "Cyrene",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Neutral"],
+          "hp": 18800,
+          "atk": 2320,
+          "def": 1520,
+          "spd": 105,
+          "skill": "elemental_resonance",
+          "ultimate": "energy_catalyst"
+        }
+      ]
+    },
+    {
+      "floor": 67,
+      "map": "amphoreus",
+      "name": "Terra's Unbroken Bastion",
+      "enemies": [
+        {
+          "name": "Dan Heng (Permansor Terrae)",
+          "element": "Neutral",
+          "weaknesses": ["Lightning", "Wind"],
+          "hp": 19200,
+          "atk": 2350,
+          "def": 1550,
+          "spd": 102,
+          "skill": "bastion_pulse",
+          "ultimate": "colossus_slam",
+          "skill_scale_stat": "atk",
+          "ult_scale_stat": "atk"
+        }
+      ]
+    },
+    {
+      "floor": 68,
+      "map": "amphoreus",
+      "name": "A Breeze Through the Clouds",
+      "enemies": [
+        {
+          "name": "Hyacine",
+          "element": "Wind",
+          "weaknesses": ["Ice", "Lightning"],
+          "hp": 19600,
+          "atk": 2300,
+          "def": 1580,
+          "spd": 115,
+          "skill": "overdose_barrier",
+          "ultimate": "vital_renewal"
+        }
+      ]
+    },
+    {
+      "floor": 69,
+      "map": "amphoreus",
+      "name": "The Tide of Black Waves",
+      "enemies": [
+        {
+          "name": "Hysilens",
+          "element": "Neutral",
+          "weaknesses": ["Lightning", "Wind"],
+          "hp": 20000,
+          "atk": 2440,
+          "def": 1610,
+          "spd": 108,
+          "skill": "blight_stack",
+          "ultimate": "plague_eruption"
+        }
+      ]
+    },
+    {
+      "floor": 70,
+      "map": "amphoreus",
+      "name": "Evernight's Veil",
+      "enemies": [
+        {
+          "name": "Evernight",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Neutral"],
+          "hp": 20400,
+          "atk": 2470,
+          "def": 1640,
+          "spd": 105,
+          "skill": "tempest_sweep",
+          "ultimate": "vulnerability_curse",
+          "skill_scale_stat": "hp"
+        }
+      ]
+    },
+    {
+      "floor": 71,
+      "map": "amphoreus",
+      "name": "The Undying Flame",
+      "enemies": [
+        {
+          "name": "Mydei",
+          "element": "Light",
+          "weaknesses": ["Dark"],
+          "hp": 20800,
+          "atk": 2390,
+          "def": 1670,
+          "spd": 103,
+          "skill": "kinetic_vessel",
+          "ultimate": "unyielding_stance",
+          "skill_scale_stat": "hp",
+          "ult_scale_stat": "hp"
+        }
+      ]
+    },
+    {
+      "floor": 72,
+      "map": "amphoreus",
+      "name": "The Flame Reforged",
+      "enemies": [
+        {
+          "name": "Phainon",
+          "element": "Neutral",
+          "weaknesses": ["Lightning", "Wind"],
+          "hp": 21200,
+          "atk": 2520,
+          "def": 1700,
+          "spd": 102,
+          "skill": "thorn_reprisal",
+          "ultimate": "apex_overclock",
+          "skill_scale_stat": "atk"
+        }
+      ]
+    },
+    {
+      "floor": 73,
+      "map": "amphoreus",
+      "name": "The Trail of Remembrance",
+      "enemies": [
+        {
+          "name": "Trailblazer (Remembrance)",
+          "element": "Ice",
+          "weaknesses": ["Fire", "Neutral"],
+          "hp": 21600,
+          "atk": 2480,
+          "def": 1730,
+          "spd": 110,
+          "skill": "precision_aura",
+          "ultimate": "tacticians_order"
+        }
+      ]
+    },
+    {
+      "floor": 74,
+      "map": "amphoreus",
+      "name": "Tribbie's Threefold Trial",
+      "enemies": [
+        {
+          "name": "Tribbie",
+          "element": "Dark",
+          "weaknesses": ["Light"],
+          "hp": 22000,
+          "atk": 2540,
+          "def": 1760,
+          "spd": 106,
+          "skill": "echo_barrage",
+          "ultimate": "vulnerability_curse",
+          "echo_mode": "on_hit"
+        }
+      ]
+    },
+    {
       "floor": 1,
       "game_id": "wuthering_waves",
       "map": "huanglong",
