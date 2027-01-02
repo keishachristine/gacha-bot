@@ -7585,32 +7585,80 @@ async def team_recommendation(
                 (ctx.author.id, game["id"]),
             ).fetchall()
         }
+    all_characters = list(character_map.values())
     owned_characters = [
         character_map[char_id]
         for char_id in inventory
         if char_id in character_map
     ]
-    if not owned_characters:
-        await ctx.send("You don't own any characters in this collection yet.")
-        return
 
-    recommendations = _recommend_team(
+    planning_inventory = {
+        str(char["id"]): (1, MAX_LEVEL, MAX_ASCENSION)
+        for char in all_characters
+    }
+    ideal_recommendations = _recommend_team(
+        all_characters, enemies, planning_inventory, difficulty
+    )
+    owned_recommendations = _recommend_team(
         owned_characters, enemies, inventory, difficulty
     )
-    if not recommendations:
-        await ctx.send("No owned characters could be matched to this target.")
+    if not ideal_recommendations:
+        await ctx.send("No characters could be matched to this target.")
         return
+
+    owned_ideal = [
+        char["name"]
+        for char, _, _, _ in ideal_recommendations
+        if str(char["id"]) in inventory
+    ]
+    missing_ideal = [
+        char["name"]
+        for char, _, _, _ in ideal_recommendations
+        if str(char["id"]) not in inventory
+    ]
+    coverage = f"{len(owned_ideal)}/{len(ideal_recommendations)} ideal picks owned"
+    if missing_ideal:
+        coverage += " • Priority to obtain: " + ", ".join(missing_ideal)
 
     embed = discord.Embed(
         title=f"{ICONS['team']} Team Recommendation — {title}",
-        description="Recommended from characters you own, considering elemental advantage and role coverage.",
+        description=(
+            f"{coverage}\n"
+            "Ideal team uses a shared Lv.80/A6/V0 baseline; your available team uses current progression."
+        ),
         color=0x3498DB,
     )
-    for slot, (char, level, ascension, reason) in enumerate(recommendations, 1):
-        eidolon = min(max(0, inventory[char["id"]][0] - 1), MAX_EIDOLON)
+    ideal_lines = []
+    for slot, (char, _, _, reason) in enumerate(ideal_recommendations, 1):
+        owned_status = "✅ Owned" if str(char["id"]) in inventory else "🔒 Not owned"
+        ideal_lines.append(
+            f"**{slot}.** {el_icon(char['element'])} **{char['name']}** — {owned_status}\n"
+            f"└ {reason}"
+        )
+    embed.add_field(
+        name="Ideal team (full roster)",
+        value=_short_text("\n".join(ideal_lines), 1024),
+        inline=False,
+    )
+
+    if owned_recommendations:
+        owned_lines = []
+        for slot, (char, level, ascension, reason) in enumerate(owned_recommendations, 1):
+            copies = inventory[str(char["id"])][0]
+            eidolon = min(max(0, copies - 1), MAX_EIDOLON)
+            owned_lines.append(
+                f"**{slot}.** {el_icon(char['element'])} **{char['name']}** "
+                f"— Lv.{level} • V{eidolon} • A{ascension}\n└ {reason}"
+            )
         embed.add_field(
-            name=f"Slot {slot}: {el_icon(char['element'])} {char['name']}",
-            value=f"Lv.{level} • V{eidolon} • A{ascension}\n{reason}",
+            name="Best team from your roster",
+            value=_short_text("\n".join(owned_lines), 1024),
+            inline=False,
+        )
+    else:
+        embed.add_field(
+            name="Best team from your roster",
+            value="You don't own any characters in this collection yet.",
             inline=False,
         )
     embed.set_footer(
@@ -8581,7 +8629,7 @@ HELP_CATEGORIES = {
             ("level", "<name> [amount|max]", "Level up a character using shards"),
             ("ascend", "<name>", "Unlock the next level cap (20→30→…→80)"),
             ("team", "", "Manage your team and get raid/tower recommendations"),
-            ("team recommendation", "raid [id] | tower <1-12> [difficulty]", "Recommend a team from characters you own"),
+            ("team recommendation", "raid [id] | tower <1-12> [difficulty]", "Compare ideal and owned teams for raids/towers"),
         ],
     },
     "battle": {
