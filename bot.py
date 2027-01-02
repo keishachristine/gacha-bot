@@ -3854,6 +3854,7 @@ def build_character_embed(
     desc_line += f"Element: {el_icon(el)} **{el}**"
     if char.get("path"):
         desc_line += f" | Path: **{char['path']}**"
+    desc_line += f"\nRole: **{char.get('role') or 'Unassigned'}**"
     weak_list = ELEMENT_WEAK_VS.get(el, [])
     if weak_list:
         desc_line += f"\nWeak vs.: {format_element_list(weak_list)}"
@@ -6156,10 +6157,11 @@ def build_dex_list_embed(game: dict, chars: list[dict], page: int) -> discord.Em
     blocks = []
     for c in chunk:
         el = c.get("element", "Neutral")
+        role_line = f" • Role: {c['role']}" if c.get("role") else ""
         path_line = f" • Path: {c['path']}" if c.get("path") else ""
         blocks.append(
             f"**{c['name']}**\n"
-            f"{el_icon(el)} {el}{path_line}\n"
+            f"{el_icon(el)} {el}{role_line}{path_line}\n"
             f"{_dex_stats_line(c)}"
         )
 
@@ -6195,6 +6197,7 @@ def build_dex_detail_embed(
         title=char["name"],
         description=(
             f"{el_icon(el)} **{el}**{path_line}\n"
+            f"Role: **{char.get('role') or 'Unassigned'}**\n"
             f"Weak vs.: {weak_txt}\n"
             f"{_dex_stats_line(char)}"
         ),
