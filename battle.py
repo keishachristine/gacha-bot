@@ -2152,11 +2152,11 @@ def run_battle(
                                 attacker=unit, is_triggered=True, is_followup=True, label="Echo Barrage",
                             )
 
-                        # Verdant Field: pulihkan 6% damage dealt (cap 8% Max HP pemilik field)
+                        # Verdant Field: pulihkan 40% damage dealt (cap 12% Max HP pemilik field)
                         if state._action_dmg_dealt > 0 and state.living(unit.team):
                             vf_owner = state.alive_with_skill(unit.team, "verdant_field")
                             if vf_owner is not None:
-                                heal_raw = min(state._action_dmg_dealt * 0.06, vf_owner.max_hp * 0.08)
+                                heal_raw = min(state._action_dmg_dealt * 0.40, vf_owner.max_hp * 0.12)
                                 low_ally = _pick_lowest_hp_pct(state.allies_of(unit))
                                 healed, _ = _apply_heal(state, low_ally, heal_raw, healer=vf_owner)
                                 if healed > 0:

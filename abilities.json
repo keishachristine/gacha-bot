@@ -160,7 +160,7 @@
       "role": "Healer",
       "type": "passive",
       "energy_gain": 0,
-      "description": "At the start of battle, deploys a healing field (max 1 active per team). Whenever an ally attacks, restores HP equal to 6% of the damage dealt (capped at 8% of this character's Max HP per action). Ends if this character dies."
+      "description": "At the start of battle, deploys a healing field (max 1 active per team). Whenever an ally attacks, restores HP equal to 40% of the damage dealt (capped at 12% of this character's Max HP per action). Ends if this character dies."
     },
     "triage_mend": {
       "role": "Healer",
