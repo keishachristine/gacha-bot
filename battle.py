@@ -679,8 +679,25 @@ def _aura_tags(state: BattleState, side: str) -> list[str]:
         auras.append("Tailwind")
     if state.alive_with_skill(side, "elemental_resonance") is not None:
         auras.append("Resonance")
-    if state.alive_with_skill(opp, "wither_seal") is not None:
-        auras.append("Wither -25%")
+    wither_active = state.alive_with_skill(opp, "wither_seal") is not None
+    null_verdict_penalty = max(
+        (
+            sum(-mod["pct"] for mod in ally.heal_shield_mods if mod["pct"] < 0)
+            for ally in state.living(side)
+        ),
+        default=0.0,
+    )
+    if wither_active and null_verdict_penalty > 0:
+        total_penalty = 0.65 + null_verdict_penalty
+        effective_reduction = min(0.90, total_penalty)
+        auras.append(
+            f"Heal/Shield -65% + -{round(null_verdict_penalty * 100)}% "
+            f"(effective -{round(effective_reduction * 100)}%)"
+        )
+    elif wither_active:
+        auras.append("Wither -65%")
+    elif null_verdict_penalty > 0:
+        auras.append(f"Null Verdict -{round(null_verdict_penalty * 100)}%")
     return auras
 
 
@@ -776,7 +793,7 @@ def _incoming_heal_shield_mult(state: BattleState, target: Unit) -> float:
     opp = "enemy" if target.team == "player" else "player"
     penalty = 0.0
     if state.alive_with_skill(opp, "wither_seal") is not None:
-        penalty += 0.25
+        penalty += 0.65
     for m in target.heal_shield_mods:
         if m["pct"] < 0:
             penalty += abs(m["pct"])
