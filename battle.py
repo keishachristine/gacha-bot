@@ -916,6 +916,7 @@ def _cleanse_one_debuff(unit: Unit, can_cleanse_stun: bool = False) -> bool:
     Membersihkan 1 debuff aktif.
     - Tidak pernah menghapus Anti-Heal aura pasif (wither_seal).
     - Hanya menghapus Stun jika can_cleanse_stun=True (tacticians_order).
+    - Lock-On dari Marked Prey adalah mark, bukan debuff yang dapat dihapus.
     """
     if can_cleanse_stun and unit.stun_turns > 0:
         unit.stun_turns = 0
@@ -928,10 +929,6 @@ def _cleanse_one_debuff(unit: Unit, can_cleanse_stun: bool = False) -> bool:
         if m["turns"] is not None and m["pct"] < 0:
             unit.heal_shield_mods.pop(i)
             return True
-    if unit.lock_on_stacks > 0:
-        unit.lock_on_stacks = 0
-        unit.lock_on_owner_uid = None
-        return True
     if unit.dot_stacks > 0:
         unit.dot_stacks = 0
         return True

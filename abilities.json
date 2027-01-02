@@ -104,7 +104,7 @@
       "role": "Striker",
       "type": "passive",
       "energy_gain": 0,
-      "description": "Attacking the same enemy consecutively applies 1 stack of Lock-On debuff (+8% damage taken per stack, max 5 stacks / +40%). Resets to 0 if this character switches targets, if the target dies, or if the debuff is cleansed."
+      "description": "Attacking the same enemy consecutively applies 1 stack of Lock-On mark (+8% damage taken per stack, max 5 stacks / +40%). This mark is not a debuff and cannot be cleansed. Resets to 0 if this character switches targets or if the target dies."
     },
     "mercy_shot": {
       "role": "Striker",
