@@ -203,7 +203,7 @@ DEFAULT_BANNER_GAME = "honkai_star_rail"
 
 # Live playback tuning (keep TURN_DELAY >= 1.2s to avoid Discord rate limits)
 TURN_DELAY = 1.5
-MAX_LIVE_FRAMES = 40
+MAX_LIVE_FRAMES = 200
 LIVE_VIEW_TIMEOUT = 300
 VIEW_TIMEOUT = 180
 
@@ -2533,21 +2533,45 @@ def make_bar(current: int, maximum: int, length: int = 8) -> str:
     return "▰" * filled + "▱" * (length - filled)
 
 
+def _raid_hp_display_values(
+    raid_hp_state: tuple[int, int, int],
+    damage_dealt: int,
+) -> tuple[int, int, int, int]:
+    boss_hp, boss_max_hp, damage_cap = raid_hp_state
+    damage_cap = max(1, damage_cap)
+    damage_dealt = max(0, damage_dealt)
+    if damage_dealt < damage_cap:
+        remaining_cap = damage_cap - damage_dealt
+        return remaining_cap, damage_cap, remaining_cap, damage_cap
+
+    return boss_hp, damage_cap, boss_hp, boss_max_hp
+
+
 def format_side_snapshot(
     units: list[UnitSnapshot],
     auras: list[str],
     actor_uid: str | None = None,
     show_totals: bool = False,
+    raid_hp_state: tuple[int, int, int] | None = None,
+    raid_damage_dealt: int = 0,
 ) -> str:
     lines = []
     for u in units:
         marker = f"{ICONS['turn']} " if (not show_totals and u.uid == actor_uid) else ""
         tag_str = " " + " ".join(f"`{t}`" for t in u.tags) if u.tags else ""
         if u.alive:
-            bar = make_bar(u.hp, u.max_hp, 8)
+            hp_text = f"{u.hp}/{u.max_hp}"
+            if u.uid == "raid_boss" and raid_hp_state is not None:
+                hp, hp_max, bar_hp, bar_max = _raid_hp_display_values(
+                    raid_hp_state, raid_damage_dealt
+                )
+                hp_text = f"{hp}/{hp_max}"
+                bar = make_bar(bar_hp, bar_max, 8)
+            else:
+                bar = make_bar(u.hp, u.max_hp, 8)
             shield_txt = f" +{u.shield}{ICONS['def']}" if u.shield > 0 else ""
             lines.append(
-                f"{marker}{el_icon(u.element)} **{u.name}** `{bar}` {u.hp}/{u.max_hp}{shield_txt} "
+                f"{marker}{el_icon(u.element)} **{u.name}** `{bar}` {hp_text}{shield_txt} "
                 f"• {ICONS['energy']}`{u.energy}`{tag_str}"
             )
         else:
@@ -2617,6 +2641,8 @@ def _build_side_with_kits(
     auras,
     actor_uid: str | None,
     show_totals: bool,
+    raid_hp_state: tuple[int, int, int] | None = None,
+    raid_damage_dealt: int = 0,
 ) -> str:
     if not units:
         return format_side_snapshot(units, auras, actor_uid=actor_uid, show_totals=show_totals)
@@ -2633,7 +2659,12 @@ def _build_side_with_kits(
     blocks: list[str] = []
     for u in units:
         unit_text = format_side_snapshot(
-            [u], [], actor_uid=actor_uid, show_totals=show_totals
+            [u],
+            [],
+            actor_uid=actor_uid,
+            show_totals=show_totals,
+            raid_hp_state=raid_hp_state,
+            raid_damage_dealt=raid_damage_dealt,
         ).strip()
         kit_parts = []
         s_id = getattr(u, "skill_id", None)
@@ -2663,6 +2694,7 @@ def build_turn_embed(
     trimmed: bool = False,
     reward_text: str | None = None,
     skipped: bool = False,
+    raid_hp_state: tuple[int, int, int] | None = None,
 ) -> discord.Embed:
     is_final = snap.winner is not None
 
@@ -2696,6 +2728,7 @@ def build_turn_embed(
         footer = f"Turn {step_idx} • {result.mode.upper()} auto-battle"
 
     events_text = "\n".join(snap.events) if snap.events else "No actions."
+    raid_damage_dealt = sum(player.total_dmg_dealt for player in snap.players)
 
     embed = discord.Embed(title=header, color=color)
     embed.add_field(
@@ -2708,7 +2741,12 @@ def build_turn_embed(
     embed.add_field(
         name=f"{ICONS['enemy']} Enemies",
         value=_build_side_with_kits(
-            snap.enemies, snap.enemy_auras, actor_uid=snap.actor_uid, show_totals=is_final
+            snap.enemies,
+            snap.enemy_auras,
+            actor_uid=snap.actor_uid,
+            show_totals=is_final,
+            raid_hp_state=raid_hp_state,
+            raid_damage_dealt=raid_damage_dealt,
         ),
         inline=False,
     )
@@ -3213,6 +3251,7 @@ async def play_battle_live(
     result: BattleResult,
     reward_text: str | None = None,
     post_view: OwnerView | None = None,
+    raid_hp_state: tuple[int, int, int] | None = None,
 ) -> None:
     frames, trimmed = _select_live_frames(list(result.snapshots), MAX_LIVE_FRAMES)
 
@@ -3269,7 +3308,16 @@ async def play_battle_live(
 
     live_view = BattleLiveView(owner_id)
     send_kwargs = {
-        "embed": attach_vs(build_turn_embed(title, result, frames[0], 0, trimmed)),
+        "embed": attach_vs(
+            build_turn_embed(
+                title,
+                result,
+                frames[0],
+                0,
+                trimmed,
+                raid_hp_state=raid_hp_state,
+            )
+        ),
         "view": live_view,
     }
     if vs_bytes:
@@ -3298,7 +3346,16 @@ async def play_battle_live(
                     break
                 try:
                     await msg.edit(
-                        embed=attach_vs(build_turn_embed(title, result, snap, idx, trimmed))
+                        embed=attach_vs(
+                            build_turn_embed(
+                                title,
+                                result,
+                                snap,
+                                idx,
+                                trimmed,
+                                raid_hp_state=raid_hp_state,
+                            )
+                        )
                     )
                 except discord.NotFound:
                     live_view.finished = True
@@ -3316,6 +3373,7 @@ async def play_battle_live(
             trimmed,
             reward_text,
             skipped=was_skipped,
+            raid_hp_state=raid_hp_state,
         )
     )
 
