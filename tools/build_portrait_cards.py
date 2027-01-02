@@ -81,26 +81,28 @@ def build_cards(source_dir: Path, frame_dir: Path, output_dir: Path) -> tuple[in
                 character.get("name", "Unknown"),
                 element,
                 game_name,
-                540,
-                720,
+                1080,
+                1440,
                 frames,
                 resized_frames,
             )
             card.convert("RGB").save(
-                staged_dir / f"{character_id}.jpg",
-                format="JPEG",
-                quality=92,
-                optimize=True,
-                progressive=True,
+                staged_dir / f"{character_id}.webp",
+                format="WEBP",
+                quality=96,
+                method=6,
             )
 
         total_output_bytes = 0
         for character in characters:
             character_id = str(character["id"]).strip()
-            staged_path = staged_dir / f"{character_id}.jpg"
+            staged_path = staged_dir / f"{character_id}.webp"
             output_path = output_dir / staged_path.name
             total_output_bytes += staged_path.stat().st_size
             os.replace(staged_path, output_path)
+            legacy_path = output_dir / f"{character_id}.jpg"
+            if legacy_path.is_file():
+                legacy_path.unlink()
 
     return len(characters), total_source_bytes, total_output_bytes
 

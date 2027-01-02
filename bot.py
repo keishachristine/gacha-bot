@@ -2805,7 +2805,7 @@ def _find_local_character_card(character: dict) -> Path | None:
     char_id = str(character.get("id", "")).strip()
     if not char_id:
         return None
-    for extension in (".jpg", ".webp", ".png", ".jpeg"):
+    for extension in (".webp", ".png", ".jpg", ".jpeg"):
         portrait = portrait_dir / f"{char_id}{extension}"
         if portrait.is_file():
             return portrait
@@ -2820,7 +2820,7 @@ def _create_character_card_file(
     card_path = _find_local_character_card(char)
     if not card_path:
         return None
-    filename = f"character_{char['id']}_card.jpg"
+    filename = f"character_{char['id']}_card{card_path.suffix.lower()}"
     if not HAS_PIL or (width, height) == (540, 720):
         return discord.File(str(card_path), filename=filename)
 
@@ -2829,7 +2829,10 @@ def _create_character_card_file(
             (width, height), getattr(Image, "Resampling", Image).LANCZOS
         )
     buffer = BytesIO()
-    card.save(buffer, format="JPEG", quality=92, optimize=True)
+    if card_path.suffix.lower() == ".webp":
+        card.save(buffer, format="WEBP", quality=96, method=6)
+    else:
+        card.save(buffer, format="JPEG", quality=95, optimize=True)
     buffer.seek(0)
     return discord.File(buffer, filename=filename)
 

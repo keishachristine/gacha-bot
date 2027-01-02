@@ -12,7 +12,7 @@ from typing import Any
 # ============================================================
 MAX_ROUNDS = 20
 SUDDEN_DEATH_ROUND = 15
-WITHER_SEAL_HEAL_SHIELD_PENALTY = 0.75
+WITHER_SEAL_HEAL_SHIELD_PENALTY = 1.0
 
 # Toggle True DMG & DoT
 ENABLE_TRUE_DMG = True
@@ -689,12 +689,9 @@ def _aura_tags(state: BattleState, side: str) -> list[str]:
         default=0.0,
     )
     if wither_active and null_verdict_penalty > 0:
-        total_penalty = WITHER_SEAL_HEAL_SHIELD_PENALTY + null_verdict_penalty
-        effective_reduction = min(0.90, total_penalty)
         auras.append(
-            f"Heal/Shield -{round(WITHER_SEAL_HEAL_SHIELD_PENALTY * 100)}% "
-            f"+ -{round(null_verdict_penalty * 100)}% "
-            f"(effective -{round(effective_reduction * 100)}%)"
+            f"Wither -{round(WITHER_SEAL_HEAL_SHIELD_PENALTY * 100)}% "
+            "(Null Verdict does not stack)"
         )
     elif wither_active:
         auras.append(
@@ -795,9 +792,9 @@ def _grant_energy(unit: Unit, amount: int) -> int:
 
 def _incoming_heal_shield_mult(state: BattleState, target: Unit) -> float:
     opp = "enemy" if target.team == "player" else "player"
-    penalty = 0.0
     if state.alive_with_skill(opp, "wither_seal") is not None:
-        penalty += WITHER_SEAL_HEAL_SHIELD_PENALTY
+        return 1.0 - WITHER_SEAL_HEAL_SHIELD_PENALTY
+    penalty = 0.0
     for m in target.heal_shield_mods:
         if m["pct"] < 0:
             penalty += abs(m["pct"])

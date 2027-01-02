@@ -223,7 +223,7 @@
       "role": "Debuffer",
       "type": "passive",
       "energy_gain": 0,
-      "description": "At the start of battle, reduces all enemies' incoming healing and Shields by 75%. Cannot be cleansed. Ends if this character dies. Does not stack."
+      "description": "At the start of battle, prevents all incoming healing and Shields for all enemies (100% reduction). Cannot be cleansed. Ends if this character dies. Does not stack with Null Verdict."
     },
     "blight_stack": {
       "role": "Debuffer",
@@ -411,7 +411,7 @@
       "role": "Debuffer",
       "type": "ultimate",
       "energy_cost": 120,
-      "description": "Deals 130% ATK AoE damage to all enemies, removes up to 2 active buffs (excluding Passive Auras) from each enemy, drains 25 Energy, and inflicts Energy Lock (blocks Energy gain) and -35% incoming healing and Shields for 2 rounds. Stacks with Wither Seal."
+      "description": "Deals 130% ATK AoE damage to all enemies, removes up to 2 active buffs (excluding Passive Auras) from each enemy, drains 25 Energy, and inflicts Energy Lock (blocks Energy gain) and -35% incoming healing and Shields for 2 rounds. Does not stack with Wither Seal."
     },
     "absolute_freeze": {
       "role": "Debuffer",
