@@ -80,12 +80,12 @@
     "sunder_strike": {
       "role": "Bruiser",
       "type": "active",
-      "cooldown": 3,
+      "cooldown": 2,
       "start_round": 1,
       "energy_gain": 20,
       "descriptions": {
-        "atk": "Every 3 rounds (starting Round 1), hits 1 enemy for 145% of this character's ATK, ignoring 25% of their DEF, and gains 20 Energy. Heals self for 15% of the damage dealt (capped at 12% Max HP). Affected by Anti-Heal and Sudden Death.",
-        "hp": "Every 3 rounds (starting Round 1), hits 1 enemy for 22% of this character's Max HP, ignoring 25% of their DEF, and gains 20 Energy. Heals self for 15% of the damage dealt (capped at 12% Max HP). Affected by Anti-Heal and Sudden Death."
+        "atk": "Every 2 rounds (starting Round 1), hits 1 enemy for 145% of this character's ATK, ignoring 25% of their DEF, and gains 20 Energy. Heals self for 15% of the damage dealt (capped at 12% Max HP). Affected by Anti-Heal and Sudden Death.",
+        "hp": "Every 2 rounds (starting Round 1), hits 1 enemy for 22% of this character's Max HP, ignoring 25% of their DEF, and gains 20 Energy. Heals self for 15% of the damage dealt (capped at 12% Max HP). Affected by Anti-Heal and Sudden Death."
       }
     },
     "crimson_hunger": {
@@ -109,13 +109,13 @@
     "mercy_shot": {
       "role": "Striker",
       "type": "active",
-      "cooldown": 3,
+      "cooldown": 2,
       "start_round": 2,
       "energy_gain": {
         "on_cast": 20,
         "on_kill_bonus": 15
       },
-      "description": "Every 3 rounds (starting Round 2), hits 1 enemy for 175% ATK and gains 20 Energy. Deals 230% ATK instead if the target is at 35% HP or below. If this defeats the target, refunds 15 Energy and reduces this skill's cooldown by 1 round."
+      "description": "Every 2 rounds (starting Round 2), hits 1 enemy for 175% ATK and gains 20 Energy. Deals 230% ATK instead if the target is at 35% HP or below. If this defeats the target, refunds 15 Energy and reduces this skill's cooldown by 1 round."
     },
     "tempest_sweep": {
       "role": "Sweeper",
@@ -151,10 +151,10 @@
     "cleave_erosion": {
       "role": "Sweeper",
       "type": "active",
-      "cooldown": 3,
+      "cooldown": 2,
       "start_round": 2,
       "energy_gain": 20,
-      "description": "Every 3 rounds (starting Round 2), deals 120% ATK to the main target and 70% ATK to adjacent enemies, reduces their DEF by 12% for 2 rounds, and gains 20 Energy."
+      "description": "Every 2 rounds (starting Round 2), deals 120% ATK to the main target and 70% ATK to adjacent enemies, reduces their DEF by 12% for 2 rounds, and gains 20 Energy."
     },
     "verdant_field": {
       "role": "Healer",
@@ -165,13 +165,13 @@
     "triage_mend": {
       "role": "Healer",
       "type": "active",
-      "cooldown": 3,
+      "cooldown": 2,
       "start_round": 1,
       "energy_gain": 25,
       "descriptions": {
-        "hp": "Every 3 rounds (starting Round 1), heals the ally with the lowest HP% for 28% of this character's Max HP, cleanses 1 debuff, and gains 25 Energy. Always triggers on schedule even if no ally is low on HP. Cannot cleanse Stun or Anti-Heal auras.",
-        "def": "Every 3 rounds (starting Round 1), heals the ally with the lowest HP% for 55% of this character's DEF, cleanses 1 debuff, and gains 25 Energy. Always triggers on schedule even if no ally is low on HP. Cannot cleanse Stun or Anti-Heal auras.",
-        "atk": "Every 3 rounds (starting Round 1), heals the ally with the lowest HP% for 65% of this character's ATK, cleanses 1 debuff, and gains 25 Energy. Always triggers on schedule even if no ally is low on HP. Cannot cleanse Stun or Anti-Heal auras."
+        "hp": "Every 2 rounds (starting Round 1), heals the ally with the lowest HP% for 28% of this character's Max HP, cleanses 1 debuff, and gains 25 Energy. Always triggers on schedule even if no ally is low on HP. Cannot cleanse Stun or Anti-Heal auras.",
+        "def": "Every 2 rounds (starting Round 1), heals the ally with the lowest HP% for 55% of this character's DEF, cleanses 1 debuff, and gains 25 Energy. Always triggers on schedule even if no ally is low on HP. Cannot cleanse Stun or Anti-Heal auras.",
+        "atk": "Every 2 rounds (starting Round 1), heals the ally with the lowest HP% for 65% of this character's ATK, cleanses 1 debuff, and gains 25 Energy. Always triggers on schedule even if no ally is low on HP. Cannot cleanse Stun or Anti-Heal auras."
       }
     },
     "last_grace": {
@@ -183,10 +183,10 @@
     "overdose_barrier": {
       "role": "Healer",
       "type": "active",
-      "cooldown": 3,
+      "cooldown": 2,
       "start_round": 2,
       "energy_gain": 25,
-      "description": "Every 3 rounds (starting Round 2), heals all allies for 14% of this character's Max HP and gains 25 Energy. Converts 60% of any excess healing into a 2-round Shield, capped at 15% of each target's Max HP."
+      "description": "Every 2 rounds (starting Round 2), heals all allies for 14% of this character's Max HP and gains 25 Energy. Converts 60% of any excess healing into a 2-round Shield, capped at 15% of each target's Max HP."
     },
     "command_surge": {
       "role": "Buffer",
@@ -231,7 +231,7 @@
       "cooldown": 2,
       "start_round": 1,
       "energy_gain": 20,
-      "description": "Every 2 rounds (starting Round 1), applies 1 DoT stack to 1 enemy and gains 20 Energy. Each stack deals 0.5% of the target's Max HP every round. No stack limit and no damage cap against Raid Bosses."
+      "description": "Every 2 rounds (starting Round 1), applies 1 DoT stack to 1 enemy and gains 20 Energy. Each stack deals 1% of the target's Max HP every round and ignores DEF. No stack limit and no damage cap against Raid Bosses."
     },
     "paralysis_hex": {
       "role": "Debuffer",
@@ -247,18 +247,18 @@
     "rupture_detonate": {
       "role": "Debuffer",
       "type": "active",
-      "cooldown": 3,
+      "cooldown": 2,
       "start_round": 2,
       "energy_gain": 20,
-      "description": "Every 3 rounds (starting Round 2), hits 1 enemy for 85% ATK, immediately triggers all DoT stacks on that target for 75% of their damage without removing the stacks, and gains 20 Energy."
+      "description": "Every 2 rounds (starting Round 2), hits 1 enemy for 85% ATK, immediately triggers all DoT stacks on that target for 75% of their damage without removing the stacks, and gains 20 Energy."
     },
     "armor_shatter": {
       "role": "Debuffer",
       "type": "active",
-      "cooldown": 3,
+      "cooldown": 2,
       "start_round": 1,
       "energy_gain": 20,
-      "description": "Every 3 rounds (starting Round 1), removes 1 active buff (excluding Passive Auras) from 1 enemy, reduces their DEF by 20% for 2 rounds, and gains 20 Energy."
+      "description": "Every 2 rounds (starting Round 1), removes 1 active buff (excluding Passive Auras) from 1 enemy, reduces their DEF by 20% for 2 rounds, and gains 20 Energy."
     }
   },
   "ultimates": {
@@ -405,7 +405,7 @@
       "role": "Debuffer",
       "type": "ultimate",
       "energy_cost": 120,
-      "description": "Deals 110% ATK AoE damage to all enemies, applies 2 DoT stacks to each enemy (0.5% of target's Max HP per stack each round; no stack limit and no Raid Boss damage cap), and immediately triggers all active DoT stacks on each enemy for 100% of their damage without removing the stacks."
+      "description": "Deals 110% ATK AoE damage to all enemies, applies 2 DoT stacks to each enemy (1% of target's Max HP per stack each round, ignoring DEF; no stack limit and no Raid Boss damage cap), and immediately triggers all active DoT stacks on each enemy for 100% of their damage without removing the stacks."
     },
     "null_verdict": {
       "role": "Debuffer",

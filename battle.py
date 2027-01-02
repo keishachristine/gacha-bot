@@ -17,7 +17,7 @@ WITHER_SEAL_HEAL_SHIELD_PENALTY = 0.75
 # Toggle True DMG & DoT
 ENABLE_TRUE_DMG = True
 TRUE_DMG_FALLBACK_DEF_IGNORE = 0.0    # 0.0 = mitigasi DEF penuh saat True DMG dimatikan
-DOT_IGNORES_DEF = False               # Ubah ke True jika DoT blight_stack (0.5% Max HP) ingin bypass DEF
+DOT_IGNORES_DEF = True                # DoT damage scales from Max HP and ignores DEF
 
 # Raid rules
 RAID_AOE_SPLASH_MULT = 1.0            # 1.0 = 100% splash ke semua party
@@ -121,17 +121,17 @@ def normalize_role(role: str | None) -> str:
 # ============================================================
 DEFAULT_SKILL_SCHEDULES: dict[str, dict[str, Any]] = {
     "bastion_pulse": {"role": "Tank", "type": "active", "cooldown": 3, "start_round": 1, "energy_gain": 20},
-    "sunder_strike": {"role": "Bruiser", "type": "active", "cooldown": 3, "start_round": 1, "energy_gain": 20},
-    "mercy_shot": {"role": "Striker", "type": "active", "cooldown": 3, "start_round": 2, "energy_gain": {"on_cast": 20, "on_kill_bonus": 15}},
+    "sunder_strike": {"role": "Bruiser", "type": "active", "cooldown": 2, "start_round": 1, "energy_gain": 20},
+    "mercy_shot": {"role": "Striker", "type": "active", "cooldown": 2, "start_round": 2, "energy_gain": {"on_cast": 20, "on_kill_bonus": 15}},
     "tempest_sweep": {"role": "Sweeper", "type": "active", "cooldown": 2, "start_round": 1, "energy_gain": 20},
-    "cleave_erosion": {"role": "Sweeper", "type": "active", "cooldown": 3, "start_round": 2, "energy_gain": 20},
-    "triage_mend": {"role": "Healer", "type": "active", "cooldown": 3, "start_round": 1, "energy_gain": 25},
-    "overdose_barrier": {"role": "Healer", "type": "active", "cooldown": 3, "start_round": 2, "energy_gain": 25},
+    "cleave_erosion": {"role": "Sweeper", "type": "active", "cooldown": 2, "start_round": 2, "energy_gain": 20},
+    "triage_mend": {"role": "Healer", "type": "active", "cooldown": 2, "start_round": 1, "energy_gain": 25},
+    "overdose_barrier": {"role": "Healer", "type": "active", "cooldown": 2, "start_round": 2, "energy_gain": 25},
     "command_surge": {"role": "Buffer", "type": "active", "cooldown": 3, "start_round": 1, "energy_gain": {"self": 20, "highest_atk_ally": 15}},
     "blight_stack": {"role": "Debuffer", "type": "active", "cooldown": 2, "start_round": 1, "energy_gain": 20},
     "paralysis_hex": {"role": "Debuffer", "type": "active", "cooldown": 3, "start_round": 1, "energy_gain": {"on_success": 20, "on_fail": 10}},
-    "rupture_detonate": {"role": "Debuffer", "type": "active", "cooldown": 3, "start_round": 2, "energy_gain": 20},
-    "armor_shatter": {"role": "Debuffer", "type": "active", "cooldown": 3, "start_round": 1, "energy_gain": 20},
+    "rupture_detonate": {"role": "Debuffer", "type": "active", "cooldown": 2, "start_round": 2, "energy_gain": 20},
+    "armor_shatter": {"role": "Debuffer", "type": "active", "cooldown": 2, "start_round": 1, "energy_gain": 20},
 }
 
 DEFAULT_ULT_COSTS: dict[str, int] = {
@@ -425,7 +425,7 @@ class Unit:
     temp_lifesteal_turns: int = 0
     temp_lifesteal_pct: float = 0.0  # unyielding_stance: 0.20
 
-    dot_stacks: int = 0              # blight_stack / plague_eruption (0.5% Max HP/stack)
+    dot_stacks: int = 0              # blight_stack / plague_eruption (1% Max HP/stack)
     lock_on_stacks: int = 0          # marked_prey (+8%/stack, max 5)
     lock_on_owner_uid: str | None = None
     lock_on_target_uid: str | None = None
@@ -1033,7 +1033,7 @@ def _clear_lock_on_on_death(state: BattleState, dead_unit: Unit) -> None:
 
 
 def _dot_damage_per_round(target: Unit) -> float:
-    return target.max_hp * 0.005 * max(0, target.dot_stacks)
+    return target.max_hp * 0.01 * max(0, target.dot_stacks)
 
 
 def _trigger_dots(state: BattleState, target: Unit, attacker: Unit | None, factor: float, label: str) -> None:
