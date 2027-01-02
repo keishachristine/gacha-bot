@@ -1207,6 +1207,7 @@ def build_raid_embed(
     bar = make_bar(cur_hp, max_hp, 14)
     pct = (cur_hp / max_hp * 100) if max_hp > 0 else 0.0
     dmg_cap = max(1, round(max_hp * t["dmg_cap_pct"]))
+    attack_cap = dmg_cap * 2
     if total_dmg > 0:
         hp_bar = bar
         hp_display = cur_hp
@@ -1267,7 +1268,8 @@ def build_raid_embed(
         title=f"{ICONS['enemy']} Raid #{raid_id}: {boss_name} [{t['label']} • {state_txt}]",
         description=(
             f"Host: {host_txt} • {vis_txt} • Party: **`{len(members)}/{t['max_party']}`** • "
-            f"Cap/attack: **`{dmg_cap:,}`** DMG (`{int(t['dmg_cap_pct']*100)}%`)\n"
+            f"Cap/stage: **`{dmg_cap:,}`** DMG • Max/attack: **`{attack_cap:,}`** "
+            f"(`{int(t['dmg_cap_pct']*100)}%` × 2)\n"
             f"Element: {el_icon(element)} **{element}** • Skill: **{get_ability_name(char.get('skill') if char else None)}** "
             f"| Ult: **{get_ability_name(char.get('ultimate') if char else None)}**"
             f"{weak_line}\n"
@@ -1888,16 +1890,22 @@ async def execute_raid_attack(
 
         t = RAID_TIERS.get(tier_key, RAID_TIERS["easy"])
         dmg_cap = max(1, round(max_hp * t["dmg_cap_pct"]))
-        capped_dmg = min(raw_dmg, dmg_cap)
-        was_capped = raw_dmg > dmg_cap
-        cap_note = f" (capped from {raw_dmg:,})" if was_capped else ""
+        attack_cap = dmg_cap * 2
+        capped_dmg = min(raw_dmg, attack_cap)
+        was_capped = raw_dmg > attack_cap
+        cap_note = (
+            f" (capped from {raw_dmg:,} at {attack_cap:,})"
+            if was_capped
+            else ""
+        )
 
         # Preview reward_text untuk ditampilkan di akhir animasi / saat klik Skip (belum commit DB)
         preview_actual_dmg = max(0, min(cur_hp, capped_dmg))
         preview_new_hp = max(0, cur_hp - preview_actual_dmg)
         preview_defeated = preview_actual_dmg > 0 and preview_new_hp == 0
         raid_hp_text = (
-            f"Damage cap used: `{preview_actual_dmg:,}/{dmg_cap:,}`\n"
+            f"Damage cap used: `{preview_actual_dmg:,}/{attack_cap:,}` "
+            f"(`{dmg_cap:,}` × 2)\n"
             f"Boss HP/cap: `{preview_new_hp:,}/{dmg_cap:,}`"
         )
 
@@ -1934,7 +1942,7 @@ async def execute_raid_attack(
         await play_battle_live(
             channel,
             user.id,
-            f"Raid #{raid_id} [{t['label']}]: {char['name']} (Cap {dmg_cap:,} DMG)",
+            f"Raid #{raid_id} [{t['label']}]: {char['name']} (Cap {attack_cap:,} DMG)",
             result,
             reward_text=reward_text,
             raid_hp_state=(cur_hp, max_hp, dmg_cap),

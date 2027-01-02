@@ -2544,7 +2544,9 @@ def _raid_hp_display_values(
         remaining_cap = damage_cap - damage_dealt
         return remaining_cap, damage_cap, remaining_cap, damage_cap
 
-    return boss_hp, damage_cap, boss_hp, boss_max_hp
+    counted_damage = min(damage_dealt, damage_cap * 2)
+    remaining_boss_hp = max(0, boss_hp - counted_damage)
+    return remaining_boss_hp, damage_cap, remaining_boss_hp, boss_max_hp
 
 
 def format_side_snapshot(
@@ -2728,7 +2730,12 @@ def build_turn_embed(
         footer = f"Turn {step_idx} • {result.mode.upper()} auto-battle"
 
     events_text = "\n".join(snap.events) if snap.events else "No actions."
-    raid_damage_dealt = sum(player.total_dmg_dealt for player in snap.players)
+    raid_boss = next((enemy for enemy in snap.enemies if enemy.uid == "raid_boss"), None)
+    raid_damage_dealt = (
+        max(0, raid_boss.max_hp - raid_boss.hp)
+        if raid_boss is not None
+        else 0
+    )
 
     embed = discord.Embed(title=header, color=color)
     embed.add_field(
