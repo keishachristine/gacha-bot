@@ -7374,6 +7374,175 @@ async def team_clear(ctx, slot: int | None = None):
             await ctx.send("Slot must be between `1` and `4`.")
 
 
+_HEALING_OR_SHIELD_ABILITIES = {
+    "bastion_pulse",
+    "crimson_hunger",
+    "earthbreaker_impact",
+    "final_execution",
+    "fortress_overdrive",
+    "miracle_revival",
+    "overdose_barrier",
+    "sacrifice_bulwark",
+    "sanctuary_pulse",
+    "sunder_strike",
+    "triage_mend",
+    "unyielding_stance",
+    "verdant_field",
+    "vital_renewal",
+}
+
+_GENERAL_DAMAGE_BUFF_SKILLS = {
+    "command_surge",
+    "precision_aura",
+    "tailwind_cadence",
+}
+_GENERAL_DAMAGE_BUFF_ULTIMATES = {
+    "energy_catalyst",
+    "grand_fanfare",
+    "tacticians_order",
+}
+_GENERAL_DEFENSE_DOWN_SKILLS = {"armor_shatter", "cleave_erosion"}
+_GENERAL_DEFENSE_DOWN_ULTIMATES = {"shatter_wave", "vulnerability_curse"}
+
+
+def _general_synergy_score(
+    char: dict,
+    roles: set[str],
+    chosen: list[tuple[dict, set[str]]],
+) -> float:
+    skill_id = char.get("skill")
+    ult_id = char.get("ultimate")
+    has_damage_role = bool(roles & {"Striker", "Bruiser", "Sweeper"})
+    has_damage_buff = (
+        skill_id in _GENERAL_DAMAGE_BUFF_SKILLS
+        or ult_id in _GENERAL_DAMAGE_BUFF_ULTIMATES
+    )
+    has_defense_down = (
+        skill_id in _GENERAL_DEFENSE_DOWN_SKILLS
+        or ult_id in _GENERAL_DEFENSE_DOWN_ULTIMATES
+    )
+    has_dot_builder = skill_id == "blight_stack"
+    has_dot_trigger = skill_id == "rupture_detonate" or ult_id == "plague_eruption"
+
+    chosen_has_damage = any(
+        selected_roles & {"Striker", "Bruiser", "Sweeper"}
+        for _, selected_roles in chosen
+    )
+    chosen_has_buff = any(
+        selected.get("skill") in _GENERAL_DAMAGE_BUFF_SKILLS
+        or selected.get("ultimate") in _GENERAL_DAMAGE_BUFF_ULTIMATES
+        for selected, _ in chosen
+    )
+    chosen_has_defense_down = any(
+        selected.get("skill") in _GENERAL_DEFENSE_DOWN_SKILLS
+        or selected.get("ultimate") in _GENERAL_DEFENSE_DOWN_ULTIMATES
+        for selected, _ in chosen
+    )
+    chosen_has_dot_builder = any(
+        selected.get("skill") == "blight_stack"
+        for selected, _ in chosen
+    )
+    chosen_has_dot_trigger = any(
+        selected.get("skill") == "rupture_detonate"
+        or selected.get("ultimate") == "plague_eruption"
+        for selected, _ in chosen
+    )
+
+    score = 0.0
+    if (has_damage_role and chosen_has_buff) or (has_damage_buff and chosen_has_damage):
+        score += 1.5
+    if (has_damage_role and chosen_has_defense_down) or (has_defense_down and chosen_has_damage):
+        score += 1.5
+    if (has_dot_builder and chosen_has_dot_trigger) or (has_dot_trigger and chosen_has_dot_builder):
+        score += 4.0
+    if skill_id == "blight_stack" and ult_id == "plague_eruption":
+        score += 4.0
+    if skill_id == "marked_prey" and ult_id == "phantom_flurry":
+        score += 2.0
+    return score
+
+
+def _general_team_synergy_notes(
+    recommendations: list[tuple[dict, int, int, str]],
+) -> list[str]:
+    characters = [entry[0] for entry in recommendations]
+    damage_names = [
+        char["name"]
+        for char in characters
+        if {role.strip() for role in str(char.get("role", "")).split("/")}
+        & {"Striker", "Bruiser", "Sweeper"}
+    ]
+    notes = []
+
+    buff_sources = []
+    for char in characters:
+        abilities = [
+            ability_id
+            for ability_id in (char.get("skill"), char.get("ultimate"))
+            if ability_id in _GENERAL_DAMAGE_BUFF_SKILLS | _GENERAL_DAMAGE_BUFF_ULTIMATES
+        ]
+        if abilities:
+            buff_sources.append(
+                f"{char['name']} ({', '.join(get_ability_name(ability) for ability in abilities)})"
+            )
+    if buff_sources and damage_names:
+        notes.append(
+            "Team buffs from "
+            + ", ".join(buff_sources)
+            + " support damage roles: "
+            + ", ".join(damage_names)
+            + "."
+        )
+
+    defense_down_sources = []
+    for char in characters:
+        abilities = [
+            ability_id
+            for ability_id in (char.get("skill"), char.get("ultimate"))
+            if ability_id in _GENERAL_DEFENSE_DOWN_SKILLS | _GENERAL_DEFENSE_DOWN_ULTIMATES
+        ]
+        if abilities:
+            defense_down_sources.append(
+                f"{char['name']} ({', '.join(get_ability_name(ability) for ability in abilities)})"
+            )
+    if defense_down_sources and damage_names:
+        notes.append(
+            "Defense reduction from "
+            + ", ".join(defense_down_sources)
+            + " benefits damage roles: "
+            + ", ".join(damage_names)
+            + "."
+        )
+
+    dot_builders = [char for char in characters if char.get("skill") == "blight_stack"]
+    dot_triggers = [
+        char
+        for char in characters
+        if char.get("skill") == "rupture_detonate"
+        or char.get("ultimate") == "plague_eruption"
+    ]
+    if dot_builders and dot_triggers:
+        builder_names = ", ".join(char["name"] for char in dot_builders)
+        trigger_names = ", ".join(char["name"] for char in dot_triggers)
+        notes.append(
+            f"DoT combo: {builder_names} builds stacks; {trigger_names} detonates them."
+        )
+
+    lock_on_combos = [
+        char
+        for char in characters
+        if char.get("skill") == "marked_prey"
+        and char.get("ultimate") == "phantom_flurry"
+    ]
+    for char in lock_on_combos:
+        notes.append(
+            f"Lock-On combo: {char['name']}'s Marked Prey builds stacks during "
+            "Phantom Flurry's consecutive hits."
+        )
+
+    return notes or ["Role coverage is balanced; no explicit kit combo was detected."]
+
+
 def _recommend_team(
     characters: list[dict],
     enemies: list[dict],
@@ -7393,6 +7562,12 @@ def _recommend_team(
         role_weights["Healer"] += 1.0
         role_weights["Tank"] += 1.0
 
+    enemy_has_healing_or_shielding = any(
+        enemy.get(ability_slot) in _HEALING_OR_SHIELD_ABILITIES
+        for enemy in enemies
+        for ability_slot in ("skill", "ultimate")
+    )
+
     candidates = []
     for char in characters:
         char_id = str(char.get("id", ""))
@@ -7405,6 +7580,8 @@ def _recommend_team(
             for role in str(char.get("role", "")).split("/")
             if role.strip()
         }
+        if char.get("skill") == "wither_seal" and not enemy_has_healing_or_shielding:
+            roles.discard("Debuffer")
         advantage_targets = {
             index
             for index, enemy in enumerate(enemies)
@@ -7418,6 +7595,7 @@ def _recommend_team(
         )
 
     recommendations = []
+    chosen: list[tuple[dict, set[str]]] = []
     chosen_ids: set[str] = set()
     covered_roles: set[str] = set()
     covered_targets: set[int] = set()
@@ -7438,6 +7616,8 @@ def _recommend_team(
                 for role in roles
             )
             score += min(1.0, stats["atk"] / 2000 + stats["hp"] / 10000)
+            if not enemies:
+                score += _general_synergy_score(char, roles, chosen)
             tie_break = (score, int(char.get("rarity", 0)), stats["atk"], char["name"])
             if best_score is None or tie_break > best_score:
                 best = candidate
@@ -7447,6 +7627,7 @@ def _recommend_team(
             break
         char, level, ascension, _, roles, advantage_targets = best
         chosen_ids.add(char["id"])
+        chosen.append((char, roles))
         covered_roles.update(roles)
         covered_targets.update(advantage_targets)
         strong_against = [
@@ -7458,6 +7639,8 @@ def _recommend_team(
             reason.append("Strong vs. " + ", ".join(strong_against))
         if roles:
             reason.append("Role: " + "/".join(sorted(roles)))
+        if char.get("skill") == "wither_seal" and not enemy_has_healing_or_shielding:
+            reason.append("Wither Seal has no heal/shield target")
         recommendations.append(
             (char, level, ascension, " • ".join(reason) or "Adds team coverage")
         )
@@ -7480,8 +7663,11 @@ async def team_recommendation(
     enemies: list[dict] = []
     title = ""
     difficulty = "easy"
+    general_mode = not target_key
 
-    if target_key == "raid":
+    if general_mode:
+        title = "General Team Synergy"
+    elif target_key == "raid":
         raid_id = None
         if len(arguments) > 1:
             await ctx.send(f"Use `{PREFIX}team recommendation raid [raid id]`.")
@@ -7567,7 +7753,7 @@ async def team_recommendation(
         )
     else:
         await ctx.send(
-            f"Choose a target: `{PREFIX}team recommendation raid [id]` or "
+            f"Omit the target for a general team, or choose `{PREFIX}team recommendation raid [id]` or "
             f"`{PREFIX}team recommendation tower <1-{TOWER_COUNT}> [difficulty]`."
         )
         return
@@ -7624,15 +7810,23 @@ async def team_recommendation(
         title=f"{ICONS['team']} Team Recommendation — {title}",
         description=(
             f"{coverage}\n"
-            "Ideal team uses a shared Lv.80/A6/V0 baseline; your available team uses current progression."
+            + (
+                "Element is ignored. Ideal team uses a shared Lv.80/A6/V0 baseline; "
+                "your available team uses current progression. This is a role/kit heuristic, not a battle simulation."
+                if general_mode
+                else "Ideal team uses a shared Lv.80/A6/V0 baseline; your available team uses current progression."
+            )
         ),
         color=0x3498DB,
     )
     ideal_lines = []
     for slot, (char, _, _, reason) in enumerate(ideal_recommendations, 1):
         owned_status = "✅ Owned" if str(char["id"]) in inventory else "🔒 Not owned"
+        skill_name = get_ability_name(char.get("skill"))
+        ult_name = get_ability_name(char.get("ultimate"))
         ideal_lines.append(
             f"**{slot}.** {el_icon(char['element'])} **{char['name']}** — {owned_status}\n"
+            f"└ Skill: **{skill_name}** • Ult: **{ult_name}**\n"
             f"└ {reason}"
         )
     embed.add_field(
@@ -7640,21 +7834,41 @@ async def team_recommendation(
         value=_short_text("\n".join(ideal_lines), 1024),
         inline=False,
     )
+    if general_mode:
+        synergy_notes = _general_team_synergy_notes(ideal_recommendations)
+        embed.add_field(
+            name="Why the kits work together",
+            value=_short_text("\n".join(f"• {note}" for note in synergy_notes), 1024),
+            inline=False,
+        )
 
     if owned_recommendations:
         owned_lines = []
         for slot, (char, level, ascension, reason) in enumerate(owned_recommendations, 1):
             copies = inventory[str(char["id"])][0]
             eidolon = min(max(0, copies - 1), MAX_EIDOLON)
+            skill_name = get_ability_name(char.get("skill"))
+            ult_name = get_ability_name(char.get("ultimate"))
             owned_lines.append(
                 f"**{slot}.** {el_icon(char['element'])} **{char['name']}** "
-                f"— Lv.{level} • V{eidolon} • A{ascension}\n└ {reason}"
+                f"— Lv.{level} • V{eidolon} • A{ascension}\n"
+                f"└ Skill: **{skill_name}** • Ult: **{ult_name}**\n"
+                f"└ {reason}"
             )
         embed.add_field(
             name="Best team from your roster",
             value=_short_text("\n".join(owned_lines), 1024),
             inline=False,
         )
+        if general_mode:
+            owned_synergy_notes = _general_team_synergy_notes(owned_recommendations)
+            embed.add_field(
+                name="Your roster's kit synergy",
+                value=_short_text(
+                    "\n".join(f"• {note}" for note in owned_synergy_notes), 1024
+                ),
+                inline=False,
+            )
     else:
         embed.add_field(
             name="Best team from your roster",
@@ -7662,8 +7876,12 @@ async def team_recommendation(
             inline=False,
         )
     embed.set_footer(
-        text=f"Assign with {PREFIX}team set <slot> <name> • "
-        f"Element advantage: 1.5x damage; otherwise 0.5x"
+        text=(
+            f"Assign with {PREFIX}team set <slot> <name> • Element matchup ignored"
+            if general_mode
+            else f"Assign with {PREFIX}team set <slot> <name> • "
+            "Element advantage: 1.5x damage; otherwise 0.5x"
+        )
     )
     await ctx.send(embed=embed)
 
@@ -8629,7 +8847,7 @@ HELP_CATEGORIES = {
             ("level", "<name> [amount|max]", "Level up a character using shards"),
             ("ascend", "<name>", "Unlock the next level cap (20→30→…→80)"),
             ("team", "", "Manage your team and get raid/tower recommendations"),
-            ("team recommendation", "raid [id] | tower <1-12> [difficulty]", "Compare ideal and owned teams for raids/towers"),
+            ("team recommendation", "[raid [id] | tower <1-12> [difficulty]]", "Recommend a general skill-synergy or target-specific team"),
         ],
     },
     "battle": {
