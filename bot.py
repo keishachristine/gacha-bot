@@ -7391,156 +7391,198 @@ _HEALING_OR_SHIELD_ABILITIES = {
     "vital_renewal",
 }
 
-_GENERAL_DAMAGE_BUFF_SKILLS = {
-    "command_surge",
-    "precision_aura",
-    "tailwind_cadence",
-}
-_GENERAL_DAMAGE_BUFF_ULTIMATES = {
-    "energy_catalyst",
-    "grand_fanfare",
-    "tacticians_order",
-}
-_GENERAL_DEFENSE_DOWN_SKILLS = {"armor_shatter", "cleave_erosion"}
-_GENERAL_DEFENSE_DOWN_ULTIMATES = {"shatter_wave", "vulnerability_curse"}
+_GENERAL_TEAM_BLUEPRINTS = (
+    {
+        "title": "DoT Engine",
+        "focus": "Stack damage over time, then trigger it for burst damage.",
+        "slots": (
+            ("DoT builder", ("blight_stack",)),
+            ("DoT trigger (choose one)", ("plague_eruption", "rupture_detonate")),
+            ("Damage amplifier", ("grand_fanfare", "vulnerability_curse")),
+            ("Sustain", (), "Any Healer or Tank kit."),
+        ),
+        "synergy": (
+            "Blight Stack builds persistent DoT. Plague Eruption applies more stacks "
+            "and triggers all stacks at full damage; Rupture Detonate triggers existing "
+            "stacks for 75% damage without removing them."
+        ),
+    },
+    {
+        "title": "Highest-ATK Hypercarry",
+        "focus": "Concentrate support on one high-ATK damage dealer.",
+        "slots": (
+            ("Main damage dealer", (), "Choose a high-ATK Striker or Bruiser."),
+            ("ATK and Energy support", ("command_surge",)),
+            ("ATK, Crit, SPD, cleanse, and Energy support", ("tacticians_order",)),
+            ("Sustain", (), "Any Healer or Tank kit."),
+        ),
+        "synergy": (
+            "Command Surge and Tactician's Order both prioritize the living ally with "
+            "the highest ATK, focusing their buffs and Energy on the same carry."
+        ),
+    },
+    {
+        "title": "Critical Multi-Hit Burst",
+        "focus": "Set up team-wide Crit buffs before a multi-hit Ultimate.",
+        "slots": (
+            ("Team Crit aura", ("precision_aura",)),
+            ("Timed Crit and ATK burst", ("grand_fanfare",)),
+            ("Multi-hit damage dealer", ("phantom_flurry",)),
+            ("Sustain", (), "Any Healer or Tank kit."),
+        ),
+        "synergy": (
+            "Precision Aura gives the team Crit Rate and Crit DMG from the start. "
+            "Grand Fanfare adds a timed Crit/ATK window, while Phantom Flurry lands "
+            "four hits and gains Crit Rate on each hit."
+        ),
+    },
+    {
+        "title": "Lock-On Boss Killer",
+        "focus": "Build a single-target damage-taken debuff through consecutive hits.",
+        "slots": (
+            ("Core Striker kit (same kit)", ("marked_prey", "phantom_flurry"), "and"),
+            ("Damage window", ("vulnerability_curse", "armor_shatter")),
+            ("ATK or Crit support", ("command_surge", "precision_aura")),
+            ("Sustain", (), "Any Healer or Tank kit."),
+        ),
+        "synergy": (
+            "Marked Prey increases damage taken as Lock-On stacks build. Phantom "
+            "Flurry's four consecutive hits each count toward those stacks."
+        ),
+    },
+    {
+        "title": "AoE Kill Chain",
+        "focus": "Turn enemy defeats into extra damage across the remaining group.",
+        "slots": (
+            ("On-defeat chain damage", ("chain_spark",)),
+            ("AoE wave finisher", ("domino_barrage",)),
+            ("ATK or team damage support", ("command_surge", "grand_fanfare")),
+            ("Sustain", ()),
+        ),
+        "synergy": (
+            "Domino Barrage pressures several enemies at once. When an enemy is "
+            "defeated, Chain Spark damages the remaining enemies and gains Energy."
+        ),
+    },
+    {
+        "title": "Speed and Energy Cycle",
+        "focus": "Improve team tempo and help the team reach Ultimates sooner.",
+        "slots": (
+            ("Team SPD aura", ("tailwind_cadence",)),
+            ("Team SPD and Energy", ("energy_catalyst",)),
+            ("High-impact Ultimate damage dealer", (), "Choose a strong Ultimate kit."),
+            ("Sustain", (), "Any Healer or Tank kit."),
+        ),
+        "synergy": (
+            "Tailwind Cadence raises team SPD throughout the battle. Energy Catalyst "
+            "adds a temporary SPD boost and restores Energy to allies."
+        ),
+    },
+    {
+        "title": "Defense-Down Burst Window",
+        "focus": "Amplify a short burst window for the whole team.",
+        "slots": (
+            ("Defense-down opener (choose one)", ("armor_shatter", "vulnerability_curse")),
+            ("Team damage burst", ("grand_fanfare",)),
+            ("High-damage dealer", (), "Choose a burst-focused Striker, Bruiser, or Sweeper."),
+            ("Sustain", (), "Any Healer or Tank kit."),
+        ),
+        "synergy": (
+            "Armor Shatter lowers enemy DEF; Vulnerability Curse lowers DEF and "
+            "increases all damage the target takes. Pair either opening with a "
+            "high-damage window and team-wide buffs."
+        ),
+    },
+)
 
 
-def _general_synergy_score(
-    char: dict,
-    roles: set[str],
-    chosen: list[tuple[dict, set[str]]],
-) -> float:
-    skill_id = char.get("skill")
-    ult_id = char.get("ultimate")
-    has_damage_role = bool(roles & {"Striker", "Bruiser", "Sweeper"})
-    has_damage_buff = (
-        skill_id in _GENERAL_DAMAGE_BUFF_SKILLS
-        or ult_id in _GENERAL_DAMAGE_BUFF_ULTIMATES
-    )
-    has_defense_down = (
-        skill_id in _GENERAL_DEFENSE_DOWN_SKILLS
-        or ult_id in _GENERAL_DEFENSE_DOWN_ULTIMATES
-    )
-    has_dot_builder = skill_id == "blight_stack"
-    has_dot_trigger = skill_id == "rupture_detonate" or ult_id == "plague_eruption"
+def _build_general_team_blueprint_embeds() -> list[discord.Embed]:
+    pages = []
+    total_pages = len(_GENERAL_TEAM_BLUEPRINTS)
+    for page, blueprint in enumerate(_GENERAL_TEAM_BLUEPRINTS, 1):
+        slot_lines = []
+        for component in blueprint["slots"]:
+            label, ability_ids = component[:2]
+            slot_note = component[2] if len(component) > 2 else "or"
+            if not ability_ids:
+                slot_lines.append(f"**{label}:** {slot_note}")
+                continue
+            options = []
+            for ability_id in ability_ids:
+                ability = ABILITIES.get(ability_id)
+                if not ability:
+                    raise ValueError(
+                        f"Team blueprint references unknown ability `{ability_id}`."
+                    )
+                ability_slot = str(ability.get("slot", "ability")).title()
+                options.append(f"**{get_ability_name(ability_id)}** ({ability_slot})")
+            connector = " + " if slot_note == "and" else " or "
+            slot_lines.append(f"**{label}:** {connector.join(options)}")
 
-    chosen_has_damage = any(
-        selected_roles & {"Striker", "Bruiser", "Sweeper"}
-        for _, selected_roles in chosen
-    )
-    chosen_has_buff = any(
-        selected.get("skill") in _GENERAL_DAMAGE_BUFF_SKILLS
-        or selected.get("ultimate") in _GENERAL_DAMAGE_BUFF_ULTIMATES
-        for selected, _ in chosen
-    )
-    chosen_has_defense_down = any(
-        selected.get("skill") in _GENERAL_DEFENSE_DOWN_SKILLS
-        or selected.get("ultimate") in _GENERAL_DEFENSE_DOWN_ULTIMATES
-        for selected, _ in chosen
-    )
-    chosen_has_dot_builder = any(
-        selected.get("skill") == "blight_stack"
-        for selected, _ in chosen
-    )
-    chosen_has_dot_trigger = any(
-        selected.get("skill") == "rupture_detonate"
-        or selected.get("ultimate") == "plague_eruption"
-        for selected, _ in chosen
-    )
-
-    score = 0.0
-    if (has_damage_role and chosen_has_buff) or (has_damage_buff and chosen_has_damage):
-        score += 1.5
-    if (has_damage_role and chosen_has_defense_down) or (has_defense_down and chosen_has_damage):
-        score += 1.5
-    if (has_dot_builder and chosen_has_dot_trigger) or (has_dot_trigger and chosen_has_dot_builder):
-        score += 4.0
-    if skill_id == "blight_stack" and ult_id == "plague_eruption":
-        score += 4.0
-    if skill_id == "marked_prey" and ult_id == "phantom_flurry":
-        score += 2.0
-    return score
+        embed = discord.Embed(
+            title=f"Team Synergy Blueprint — {blueprint['title']}",
+            description=(
+                f"{blueprint['focus']}\n"
+                "Choose any characters with these kits. Character names and elements "
+                "are intentionally not used."
+            ),
+            color=0x3498DB,
+        )
+        embed.add_field(
+            name="Suggested team slots",
+            value="\n".join(slot_lines),
+            inline=False,
+        )
+        embed.add_field(
+            name="Why this synergy works",
+            value=blueprint["synergy"],
+            inline=False,
+        )
+        embed.set_footer(text=f"Blueprint {page}/{total_pages} • Use ◀ and ▶ to browse")
+        pages.append(embed)
+    return pages
 
 
-def _general_team_synergy_notes(
-    recommendations: list[tuple[dict, int, int, str]],
-) -> list[str]:
-    characters = [entry[0] for entry in recommendations]
-    damage_names = [
-        char["name"]
-        for char in characters
-        if {role.strip() for role in str(char.get("role", "")).split("/")}
-        & {"Striker", "Bruiser", "Sweeper"}
-    ]
-    notes = []
+class TeamBlueprintView(OwnerView):
+    def __init__(self, owner_id: int, pages: list[discord.Embed]):
+        if not pages:
+            raise ValueError("Team blueprint pagination requires at least one page.")
+        super().__init__(owner_id)
+        self.pages = pages
+        self.page = 0
+        self._sync_buttons()
 
-    buff_sources = []
-    for char in characters:
-        abilities = [
-            ability_id
-            for ability_id in (char.get("skill"), char.get("ultimate"))
-            if ability_id in _GENERAL_DAMAGE_BUFF_SKILLS | _GENERAL_DAMAGE_BUFF_ULTIMATES
-        ]
-        if abilities:
-            buff_sources.append(
-                f"{char['name']} ({', '.join(get_ability_name(ability) for ability in abilities)})"
-            )
-    if buff_sources and damage_names:
-        notes.append(
-            "Team buffs from "
-            + ", ".join(buff_sources)
-            + " support damage roles: "
-            + ", ".join(damage_names)
-            + "."
+    def _sync_buttons(self) -> None:
+        self.previous_btn.disabled = self.page <= 0
+        self.page_btn.label = f"{self.page + 1}/{len(self.pages)}"
+        self.next_btn.disabled = self.page >= len(self.pages) - 1
+
+    async def _show_page(self, interaction: discord.Interaction) -> None:
+        self._sync_buttons()
+        await interaction.response.edit_message(
+            embed=self.pages[self.page],
+            view=self,
         )
 
-    defense_down_sources = []
-    for char in characters:
-        abilities = [
-            ability_id
-            for ability_id in (char.get("skill"), char.get("ultimate"))
-            if ability_id in _GENERAL_DEFENSE_DOWN_SKILLS | _GENERAL_DEFENSE_DOWN_ULTIMATES
-        ]
-        if abilities:
-            defense_down_sources.append(
-                f"{char['name']} ({', '.join(get_ability_name(ability) for ability in abilities)})"
-            )
-    if defense_down_sources and damage_names:
-        notes.append(
-            "Defense reduction from "
-            + ", ".join(defense_down_sources)
-            + " benefits damage roles: "
-            + ", ".join(damage_names)
-            + "."
-        )
+    @discord.ui.button(label="◀", style=discord.ButtonStyle.secondary)
+    async def previous_btn(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ):
+        self.page = max(0, self.page - 1)
+        await self._show_page(interaction)
 
-    dot_builders = [char for char in characters if char.get("skill") == "blight_stack"]
-    dot_triggers = [
-        char
-        for char in characters
-        if char.get("skill") == "rupture_detonate"
-        or char.get("ultimate") == "plague_eruption"
-    ]
-    if dot_builders and dot_triggers:
-        builder_names = ", ".join(char["name"] for char in dot_builders)
-        trigger_names = ", ".join(char["name"] for char in dot_triggers)
-        notes.append(
-            f"DoT combo: {builder_names} builds stacks; {trigger_names} detonates them."
-        )
+    @discord.ui.button(label="1/1", style=discord.ButtonStyle.secondary, disabled=True)
+    async def page_btn(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ):
+        await interaction.response.defer()
 
-    lock_on_combos = [
-        char
-        for char in characters
-        if char.get("skill") == "marked_prey"
-        and char.get("ultimate") == "phantom_flurry"
-    ]
-    for char in lock_on_combos:
-        notes.append(
-            f"Lock-On combo: {char['name']}'s Marked Prey builds stacks during "
-            "Phantom Flurry's consecutive hits."
-        )
-
-    return notes or ["Role coverage is balanced; no explicit kit combo was detected."]
+    @discord.ui.button(label="▶", style=discord.ButtonStyle.secondary)
+    async def next_btn(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ):
+        self.page = min(len(self.pages) - 1, self.page + 1)
+        await self._show_page(interaction)
 
 
 def _recommend_team(
@@ -7595,7 +7637,6 @@ def _recommend_team(
         )
 
     recommendations = []
-    chosen: list[tuple[dict, set[str]]] = []
     chosen_ids: set[str] = set()
     covered_roles: set[str] = set()
     covered_targets: set[int] = set()
@@ -7616,8 +7657,6 @@ def _recommend_team(
                 for role in roles
             )
             score += min(1.0, stats["atk"] / 2000 + stats["hp"] / 10000)
-            if not enemies:
-                score += _general_synergy_score(char, roles, chosen)
             tie_break = (score, int(char.get("rarity", 0)), stats["atk"], char["name"])
             if best_score is None or tie_break > best_score:
                 best = candidate
@@ -7627,7 +7666,6 @@ def _recommend_team(
             break
         char, level, ascension, _, roles, advantage_targets = best
         chosen_ids.add(char["id"])
-        chosen.append((char, roles))
         covered_roles.update(roles)
         covered_targets.update(advantage_targets)
         strong_against = [
@@ -7654,20 +7692,30 @@ async def team_recommendation(
     *,
     query: str = "",
 ):
+    target_key = (target or "").strip().lower()
+    if not target_key:
+        if query.strip():
+            await ctx.send(
+                f"Use `{PREFIX}team recommendation` for synergy blueprints, "
+                f"`{PREFIX}team recommendation raid [id]`, or "
+                f"`{PREFIX}team recommendation tower <1-{TOWER_COUNT}> [difficulty]`."
+            )
+            return
+        pages = _build_general_team_blueprint_embeds()
+        view = TeamBlueprintView(ctx.author.id, pages)
+        view.message = await ctx.send(embed=pages[0], view=view)
+        return
+
     game = resolve_game(DEFAULT_GAME)
     if not game:
         await ctx.send("The shared collection is unavailable.")
         return
-    target_key = (target or "").strip().lower()
     arguments = query.split()
     enemies: list[dict] = []
     title = ""
     difficulty = "easy"
-    general_mode = not target_key
 
-    if general_mode:
-        title = "General Team Synergy"
-    elif target_key == "raid":
+    if target_key == "raid":
         raid_id = None
         if len(arguments) > 1:
             await ctx.send(f"Use `{PREFIX}team recommendation raid [raid id]`.")
@@ -7753,7 +7801,8 @@ async def team_recommendation(
         )
     else:
         await ctx.send(
-            f"Omit the target for a general team, or choose `{PREFIX}team recommendation raid [id]` or "
+            f"Use `{PREFIX}team recommendation` for synergy blueprints, "
+            f"`{PREFIX}team recommendation raid [id]`, or "
             f"`{PREFIX}team recommendation tower <1-{TOWER_COUNT}> [difficulty]`."
         )
         return
@@ -7810,12 +7859,7 @@ async def team_recommendation(
         title=f"{ICONS['team']} Team Recommendation — {title}",
         description=(
             f"{coverage}\n"
-            + (
-                "Element is ignored. Ideal team uses a shared Lv.80/A6/V0 baseline; "
-                "your available team uses current progression. This is a role/kit heuristic, not a battle simulation."
-                if general_mode
-                else "Ideal team uses a shared Lv.80/A6/V0 baseline; your available team uses current progression."
-            )
+            "Ideal team uses a shared Lv.80/A6/V0 baseline; your available team uses current progression."
         ),
         color=0x3498DB,
     )
@@ -7834,14 +7878,6 @@ async def team_recommendation(
         value=_short_text("\n".join(ideal_lines), 1024),
         inline=False,
     )
-    if general_mode:
-        synergy_notes = _general_team_synergy_notes(ideal_recommendations)
-        embed.add_field(
-            name="Why the kits work together",
-            value=_short_text("\n".join(f"• {note}" for note in synergy_notes), 1024),
-            inline=False,
-        )
-
     if owned_recommendations:
         owned_lines = []
         for slot, (char, level, ascension, reason) in enumerate(owned_recommendations, 1):
@@ -7860,15 +7896,6 @@ async def team_recommendation(
             value=_short_text("\n".join(owned_lines), 1024),
             inline=False,
         )
-        if general_mode:
-            owned_synergy_notes = _general_team_synergy_notes(owned_recommendations)
-            embed.add_field(
-                name="Your roster's kit synergy",
-                value=_short_text(
-                    "\n".join(f"• {note}" for note in owned_synergy_notes), 1024
-                ),
-                inline=False,
-            )
     else:
         embed.add_field(
             name="Best team from your roster",
@@ -7876,12 +7903,8 @@ async def team_recommendation(
             inline=False,
         )
     embed.set_footer(
-        text=(
-            f"Assign with {PREFIX}team set <slot> <name> • Element matchup ignored"
-            if general_mode
-            else f"Assign with {PREFIX}team set <slot> <name> • "
-            "Element advantage: 1.5x damage; otherwise 0.5x"
-        )
+        text=f"Assign with {PREFIX}team set <slot> <name> • "
+        "Element advantage: 1.5x damage; otherwise 0.5x"
     )
     await ctx.send(embed=embed)
 
@@ -8847,7 +8870,7 @@ HELP_CATEGORIES = {
             ("level", "<name> [amount|max]", "Level up a character using shards"),
             ("ascend", "<name>", "Unlock the next level cap (20→30→…→80)"),
             ("team", "", "Manage your team and get raid/tower recommendations"),
-            ("team recommendation", "[raid [id] | tower <1-12> [difficulty]]", "Recommend a general skill-synergy or target-specific team"),
+            ("team recommendation", "[raid [id] | tower <1-12> [difficulty]]", "Browse multiple synergy blueprints or get a target-specific team"),
         ],
     },
     "battle": {
