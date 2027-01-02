@@ -2829,7 +2829,7 @@ def _create_character_card_file(
             (width, height), getattr(Image, "Resampling", Image).LANCZOS
         )
     buffer = BytesIO()
-    card.save(buffer, format="JPEG", quality=86, optimize=True)
+    card.save(buffer, format="JPEG", quality=92, optimize=True)
     buffer.seek(0)
     return discord.File(buffer, filename=filename)
 

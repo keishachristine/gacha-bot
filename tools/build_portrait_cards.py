@@ -89,7 +89,7 @@ def build_cards(source_dir: Path, frame_dir: Path, output_dir: Path) -> tuple[in
             card.convert("RGB").save(
                 staged_dir / f"{character_id}.jpg",
                 format="JPEG",
-                quality=86,
+                quality=92,
                 optimize=True,
                 progressive=True,
             )

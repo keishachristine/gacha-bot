@@ -223,7 +223,7 @@
       "role": "Debuffer",
       "type": "passive",
       "energy_gain": 0,
-      "description": "At the start of battle, reduces all enemies' incoming healing and Shields by 65%. Cannot be cleansed. Ends if this character dies. Does not stack."
+      "description": "At the start of battle, reduces all enemies' incoming healing and Shields by 75%. Cannot be cleansed. Ends if this character dies. Does not stack."
     },
     "blight_stack": {
       "role": "Debuffer",
