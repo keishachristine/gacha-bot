@@ -61,9 +61,9 @@ create_character_card_file: Callable[[dict], discord.File | None] | None = None
 RAID_TIERS = {
     "easy": {
         "label": "Easy",
-        "hp_mult": 20.0,
-        "atk_mult": 1.55,
-        "def_mult": 1.55,
+        "hp_mult": 22.0,
+        "atk_mult": 1.60,
+        "def_mult": 1.50,
         "spd_mult": 1.10,
         "dmg_cap_pct": 0.30,
         "max_party": 5,
@@ -78,9 +78,9 @@ RAID_TIERS = {
     },
     "medium": {
         "label": "Medium",
-        "hp_mult": 32.0,
-        "atk_mult": 2.10,
-        "def_mult": 1.95,
+        "hp_mult": 36.0,
+        "atk_mult": 2.20,
+        "def_mult": 1.85,
         "spd_mult": 1.15,
         "dmg_cap_pct": 0.24,
         "max_party": 5,
@@ -95,9 +95,9 @@ RAID_TIERS = {
     },
     "hard": {
         "label": "Hard",
-        "hp_mult": 65.0,
-        "atk_mult": 2.90,
-        "def_mult": 2.70,
+        "hp_mult": 75.0,
+        "atk_mult": 3.05,
+        "def_mult": 2.50,
         "spd_mult": 1.30,
         "dmg_cap_pct": 0.19,
         "max_party": 5,
@@ -112,9 +112,9 @@ RAID_TIERS = {
     },
     "impossible": {
         "label": "Impossible",
-        "hp_mult": 130.0,
-        "atk_mult": 4.35,
-        "def_mult": 3.90,
+        "hp_mult": 150.0,
+        "atk_mult": 4.60,
+        "def_mult": 3.00,
         "spd_mult": 1.45,
         "dmg_cap_pct": 0.17,
         "max_party": 5,
@@ -1208,16 +1208,10 @@ def build_raid_embed(
     pct = (cur_hp / max_hp * 100) if max_hp > 0 else 0.0
     dmg_cap = max(1, round(max_hp * t["dmg_cap_pct"]))
     attack_cap = dmg_cap * 2
-    if total_dmg > 0:
-        hp_bar = bar
-        hp_display = cur_hp
-        hp_display_max = dmg_cap
-        hp_pct = pct
-    else:
-        hp_bar = make_bar(dmg_cap, dmg_cap, 14)
-        hp_display = dmg_cap
-        hp_display_max = dmg_cap
-        hp_pct = 100.0
+    hp_bar = bar
+    hp_display = cur_hp
+    hp_display_max = max_hp
+    hp_pct = pct
 
     weaknesses = ELEMENT_WEAK_VS.get(element, [])
     weak_line = (
