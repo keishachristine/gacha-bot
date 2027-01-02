@@ -191,13 +191,13 @@
     "command_surge": {
       "role": "Buffer",
       "type": "active",
-      "cooldown": 3,
+      "cooldown": 2,
       "start_round": 1,
       "energy_gain": {
         "self": 20,
         "highest_atk_ally": 15
       },
-      "description": "Every 3 rounds (starting Round 1), grants +50% ATK and +15 Energy to the ally with the highest ATK, and gains 20 Energy. The ATK buff is removed after that ally finishes 1 attack (not wasted if their turn is skipped by Stun)."
+      "description": "Every 2 rounds (starting Round 1), grants +50% ATK and +15 Energy to the ally with the highest ATK, and gains 20 Energy. The ATK buff is removed after that ally finishes 1 attack (not wasted if their turn is skipped by Stun)."
     },
     "precision_aura": {
       "role": "Buffer",
@@ -231,7 +231,7 @@
       "cooldown": 2,
       "start_round": 1,
       "energy_gain": 20,
-      "description": "Every 2 rounds (starting Round 1), applies 1 DoT stack to 1 enemy and gains 20 Energy. Each stack deals 1% of the target's Max HP every round and ignores DEF. No stack limit and no damage cap against Raid Bosses."
+      "description": "Every 2 rounds (starting Round 1), applies 1 DoT stack to 1 enemy (maximum 5 stacks per target) and gains 20 Energy. Each stack deals 1% of the target's Max HP every round and ignores DEF."
     },
     "paralysis_hex": {
       "role": "Debuffer",
@@ -250,7 +250,7 @@
       "cooldown": 2,
       "start_round": 2,
       "energy_gain": 20,
-      "description": "Every 2 rounds (starting Round 2), hits 1 enemy for 85% ATK, immediately triggers all DoT stacks on that target for 75% of their damage without removing the stacks, and gains 20 Energy."
+      "description": "Every 2 rounds (starting Round 2), hits 1 enemy for 85% ATK, immediately triggers its DoT (maximum 5 stacks per target) for 75% of its damage without removing the stacks, and gains 20 Energy."
     },
     "armor_shatter": {
       "role": "Debuffer",
@@ -405,7 +405,7 @@
       "role": "Debuffer",
       "type": "ultimate",
       "energy_cost": 120,
-      "description": "Deals 110% ATK AoE damage to all enemies, applies 2 DoT stacks to each enemy (1% of target's Max HP per stack each round, ignoring DEF; no stack limit and no Raid Boss damage cap), and immediately triggers all active DoT stacks on each enemy for 100% of their damage without removing the stacks."
+      "description": "Deals 110% ATK AoE damage to all enemies, applies 2 DoT stacks to each enemy (maximum 5 stacks per target; each stack deals 1% of target's Max HP per round and ignores DEF), and immediately triggers all active DoT stacks on each enemy for 100% of their damage without removing the stacks."
     },
     "null_verdict": {
       "role": "Debuffer",

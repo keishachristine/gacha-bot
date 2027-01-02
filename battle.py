@@ -28,7 +28,9 @@ DEFAULT_CRIT_RATE = 0.20              # 20% crit rate default
 DEFAULT_CRIT_DMG = 1.50               # 150% crit damage default
 WEAKNESS_CRIT_BONUS = 0.10            # +10% crit rate saat mengenai weakness
 WEAKNESS_DMG_MULT = 1.50              # 1.5x damage saat mengenai weakness
-NON_WEAKNESS_DMG_MULT = 0.50          # 0.5x damage saat tidak mengenai weakness
+ELEMENTAL_DISADVANTAGE_DMG_MULT = 0.50
+NEUTRAL_ELEMENT_DMG_MULT = 1.0
+MAX_DOT_STACKS = 5
 MAX_EVASION = 0.30                    # cap dodge maksimal 30%
 ULT_GRAZE_MULT = 0.50                 # ultimate yang ke-dodge tetap masuk 50% (GRAZED)
 
@@ -127,7 +129,7 @@ DEFAULT_SKILL_SCHEDULES: dict[str, dict[str, Any]] = {
     "cleave_erosion": {"role": "Sweeper", "type": "active", "cooldown": 2, "start_round": 2, "energy_gain": 20},
     "triage_mend": {"role": "Healer", "type": "active", "cooldown": 2, "start_round": 1, "energy_gain": 25},
     "overdose_barrier": {"role": "Healer", "type": "active", "cooldown": 2, "start_round": 2, "energy_gain": 25},
-    "command_surge": {"role": "Buffer", "type": "active", "cooldown": 3, "start_round": 1, "energy_gain": {"self": 20, "highest_atk_ally": 15}},
+    "command_surge": {"role": "Buffer", "type": "active", "cooldown": 2, "start_round": 1, "energy_gain": {"self": 20, "highest_atk_ally": 15}},
     "blight_stack": {"role": "Debuffer", "type": "active", "cooldown": 2, "start_round": 1, "energy_gain": 20},
     "paralysis_hex": {"role": "Debuffer", "type": "active", "cooldown": 3, "start_round": 1, "energy_gain": {"on_success": 20, "on_fail": 10}},
     "rupture_detonate": {"role": "Debuffer", "type": "active", "cooldown": 2, "start_round": 2, "energy_gain": 20},
@@ -807,6 +809,14 @@ def _has_elem_advantage(attacker: Unit, target: Unit) -> bool:
     return tgt_el in ELEMENT_STRONG_VS.get(atk_el, [])
 
 
+def _elemental_damage_multiplier(attacker: Unit, target: Unit) -> float:
+    if _has_elem_advantage(attacker, target):
+        return WEAKNESS_DMG_MULT
+    if _has_elem_advantage(target, attacker):
+        return ELEMENTAL_DISADVANTAGE_DMG_MULT
+    return NEUTRAL_ELEMENT_DMG_MULT
+
+
 def _eff_crit_rate(state: BattleState, attacker: Unit, weak_hit: bool, extra_cr: float = 0.0) -> float:
     cr = attacker.eff_crit_rate + extra_cr
     if state.alive_with_skill(attacker.team, "precision_aura") is not None:
@@ -1030,7 +1040,7 @@ def _clear_lock_on_on_death(state: BattleState, dead_unit: Unit) -> None:
 
 
 def _dot_damage_per_round(target: Unit) -> float:
-    return target.max_hp * 0.01 * max(0, target.dot_stacks)
+    return target.max_hp * 0.01 * min(MAX_DOT_STACKS, max(0, target.dot_stacks))
 
 
 def _trigger_dots(state: BattleState, target: Unit, attacker: Unit | None, factor: float, label: str) -> None:
@@ -1245,7 +1255,7 @@ def _apply_damage(
 
     if attacker is not None and attacker.team != target.team:
         weak_hit = _has_elem_advantage(attacker, target)
-        dmg *= WEAKNESS_DMG_MULT if weak_hit else NON_WEAKNESS_DMG_MULT
+        dmg *= _elemental_damage_multiplier(attacker, target)
         if weak_hit and state.alive_with_skill(attacker.team, "elemental_resonance") is not None:
             dmg *= 1.15
 
@@ -1537,7 +1547,7 @@ def _cast_skill(state: BattleState, caster: Unit) -> None:
 
     elif sid == "blight_stack":
         target = _pick_lowest_hp_pct(enemies, respect_taunt=True)
-        target.dot_stacks += 1
+        target.dot_stacks = min(MAX_DOT_STACKS, target.dot_stacks + 1)
         state.log(
             f"**{caster.name}** `({spd} SPD)` uses **Blight Stack** on **{target.name}** "
             f"*(DoT `{target.dot_stacks}` stacks)*"
@@ -1840,7 +1850,7 @@ def _cast_ultimate(state: BattleState, caster: Unit) -> None:
                 continue
             _apply_damage(state, e, caster.atk * 1.10, attacker=caster, label="Plague Eruption")
             if e.alive:
-                e.dot_stacks += 2
+                e.dot_stacks = min(MAX_DOT_STACKS, e.dot_stacks + 2)
                 _trigger_dots(state, e, caster, 1.0, "Plague DoT")
 
     elif uid == "null_verdict":

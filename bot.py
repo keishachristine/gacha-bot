@@ -3923,8 +3923,8 @@ def build_character_embed(
             nxt_eb = get_eidolon_bonus(char, cur_eid + 1)
             eid_lines.append(f"**Next (V{cur_eid + 1}):** {format_eidolon_bonuses(nxt_eb, prev=eb)}")
         else:
-            eid_lines.append("**Max Vesper Reached (V6)**")
-        embed.add_field(name=f"{ICONS['star']} Vesper Bonus", value="\n".join(eid_lines), inline=False)
+            eid_lines.append("**Max Vestige Reached (V6)**")
+        embed.add_field(name=f"{ICONS['star']} Vestige Bonus", value="\n".join(eid_lines), inline=False)
 
     embed.add_field(name=f"{ICONS['skill']} Skill", value=format_ability(char.get("skill"), title_only=True), inline=False)
     embed.add_field(name=f"{ICONS['ult']} Ultimate", value=format_ability(char.get("ultimate"), title_only=True), inline=False)
